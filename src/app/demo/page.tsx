@@ -1,20 +1,12 @@
 import type { Metadata } from "next";
-import { DemoWorkspaceClient } from "@/components/landing/demo-workspace-client";
-import { Footer } from "@/components/layout/footer";
+import { GuestDemoHub } from "@/components/dashboard/guest-demo-hub";
 
 export const metadata: Metadata = {
-  title: "Interactive Guest Demo",
+  title: "Guest Judge Demo Workspace",
   description:
-    "Explore TripReflow's Fog Mode connection simulator, multi-hop route search, and Journey Digital Twin without signing in.",
+    "Explore Scenario A (Official Fog Mode), Scenario B (IIT Bombay to Google Hackathon), and the full TripReflow SaaS dashboard without registration.",
 };
 
 export default function DemoPage() {
-  return (
-    <>
-      <main id="main-content" className="flex-1">
-        <DemoWorkspaceClient />
-      </main>
-      <Footer />
-    </>
-  );
+  return <GuestDemoHub />;
 }

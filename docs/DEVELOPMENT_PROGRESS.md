@@ -2,7 +2,7 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Last Updated:** 2026-12-20 (IST — Phase 2B Checkpoint 2: Station Matching, Cognito Auth Architecture & DynamoDB Repository)
+**Last Updated:** 2026-12-20 (IST — Phase 2B Checkpoint 3: Onboarding, SaaS Dashboard, Settings & Guest Scenarios)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -13,10 +13,11 @@ This living engineering report is updated on every meaningful push and audited a
 
 ## 1. Current Development Phase
 
-- **Phase 2B — Authentication, Onboarding, SaaS Dashboard, Guest Scenarios & Routing Corrections (`In progress`)**
-  - **Milestone 1 (`Completed`, `Tested`):** Structured 7-category station/location matching fixing all Nexa review findings (`33202db`).
-  - **Milestone 2 & 3 (`Completed`, `Tested`, `Requires external API` for live Cognito/DynamoDB traffic):** Production-oriented Amazon Cognito authentication routes (Email/Password, 6-digit verification, resend cooldown, Forgot/Reset Password, Google OAuth PKCE callback at `/api/auth/callback/cognito`, AES-256-GCM HTTP-only session cookies, token refresh, CSRF & open-redirect protection), upgraded auth UX, Edge route protection middleware, and typed AWS SDK v3 DynamoDB single-table repository with strict Cognito `sub` ownership enforcement.
-  - **Milestones 4–8 (`In progress`):** 4-step Onboarding wizard, responsive SaaS Dashboard shell & all sidebar routes, Settings with persistent Light/Dark/System themes, Scenario A & B Guest Demo judge workspace, and AWS/Auth/Database setup guides.
+- **Phase 2B — Authentication, Onboarding, SaaS Dashboard, Guest Scenarios & Routing Corrections (`In progress — Final Documentation Step`)**
+  - **Milestone 1 (`Completed`, `Tested`):** Structured 7-category station/location matching (`33202db`).
+  - **Milestone 2 & 3 (`Completed`, `Tested`, `Requires external API` for live pool/table):** Amazon Cognito auth routes, PKCE Google OAuth callback (`/api/auth/callback/cognito`), AES-256-GCM HTTP-only session cookies, upgraded auth UX, and DynamoDB single-table repository (`d799eb2`).
+  - **Milestones 4–7 (`Completed`, `Tested`):** Light/Dark/System `ThemeProvider`, 4-step `/onboarding` wizard, `/settings` profile & preference center, collapsible SaaS `DashboardShell`, `/dashboard` home with Recharts analytics & Digital Twin, all 17 sidebar workspace routes, and `/demo` Scenario A & Scenario B Judge Workspace.
+  - **Milestone 8 (`In progress`):** `.env.example`, `docs/AWS_SETUP.md`, `docs/AUTH_SETUP.md`, and `docs/DATABASE_SETUP.md`.
 
 ---
 
