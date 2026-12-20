@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* TripReflow Premium Light Theme */
+    --background: 0 0% 100%;          /* #FFFFFF Pure White */
+    --foreground: 222 47% 11%;        /* #0F172A Primary Text */
+
+    --card: 0 0% 100%;                /* #FFFFFF */
+    --card-foreground: 222 47% 11%;   /* #0F172A */
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 221 83% 53%;           /* #2563EB Royal Blue */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 40% 98%;         /* #F8FAFC Ice White */
+    --secondary-foreground: 214 73% 12%; /* #081B33 Midnight Navy */
+
+    --muted: 210 40% 96.5%;
+    --muted-foreground: 215 19% 35%;  /* #475569 Secondary Text */
+
+    --accent: 175 100% 36%;           /* #00B8A9 Travel Teal */
+    --accent-foreground: 214 73% 12%;
+
+    --destructive: 347 77% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 32% 91%;            /* #E2E8F0 */
+    --input: 214 32% 89%;
+    --ring: 221 83% 53%;              /* #2563EB */
+
+    --radius: 0.75rem;
+
+    /* Explicit Brand Custom Properties */
+    --brand-midnight: #081B33;
+    --brand-royal: #2563EB;
+    --brand-teal: #00B8A9;
+    --brand-teal-accessible: #007F75;
+    --brand-ice: #F8FAFC;
+    --brand-surface: #FFFFFF;
+    --brand-text-primary: #0F172A;
+    --brand-text-secondary: #475569;
+  }
+
+  /* Prepared Dark Mode Tokens for Future Theme Toggle */
+  .dark {
+    --background: 214 73% 9%;         /* Deep Midnight #061527 */
+    --foreground: 210 40% 98%;        /* #F8FAFC */
+
+    --card: 214 65% 12%;              /* #0A1E38 */
+    --card-foreground: 210 40% 98%;
+
+    --popover: 214 65% 12%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 217 91% 60%;           /* Accessible Luminous Royal Blue */
+    --primary-foreground: 214 73% 9%;
+
+    --secondary: 215 45% 16%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 215 40% 16%;
+    --muted-foreground: 215 20% 72%;
+
+    --accent: 175 100% 39%;           /* #00C7B7 */
+    --accent-foreground: 214 73% 9%;
+
+    --destructive: 350 80% 58%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 215 35% 20%;
+    --input: 215 35% 22%;
+    --ring: 175 100% 39%;
+
+    --brand-midnight: #040F1E;
+    --brand-royal: #3B82F6;
+    --brand-teal: #00C7B7;
+    --brand-teal-accessible: #2DD4BF;
+    --brand-ice: #0A1E38;
+    --brand-surface: #0D2544;
+    --brand-text-primary: #F8FAFC;
+    --brand-text-secondary: #94A3B8;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans selection:bg-brand-royal/15 selection:text-brand-midnight;
+    overflow-x: clip;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bg-subtle-grid {
+    background-image: linear-gradient(to right, rgba(8, 27, 51, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(8, 27, 51, 0.035) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+}
