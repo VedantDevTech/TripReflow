@@ -118,12 +118,21 @@ export function getServerIntegrationReadiness(): IntegrationReadiness {
     process.env.RAIL_PROVIDER_API_KEY
   );
 
+  const openMeteoUrl = (
+    process.env.OPEN_METEO_FORECAST_URL?.trim() ||
+    process.env.OPEN_METEO_BASE_URL?.trim() ||
+    "https://api.open-meteo.com/v1/forecast"
+  ).toLowerCase();
+
   return {
     cognitoEmailAuth: auth.isEmailAuthReady,
     cognitoGoogleOAuth: auth.isGoogleOAuthReady,
     dynamoDbPersistence: dynamo.isReady,
     bedrockMissionPlanner: hasBedrock,
-    openMeteoLiveWeather: isConfiguredValue(process.env.OPEN_METEO_BASE_URL),
+    openMeteoLiveWeather:
+      openMeteoUrl.startsWith("https://") &&
+      openMeteoUrl !== "disabled" &&
+      openMeteoUrl !== "false",
     authorizedTransitFeeds: hasTransitProvider,
   };
 }

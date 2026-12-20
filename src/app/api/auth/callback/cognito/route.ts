@@ -16,7 +16,7 @@ import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
 /**
  * Confirmed Amazon Cognito OAuth 2.0 Authorization Code + PKCE callback handler:
  * - Local:      http://localhost:3001/api/auth/callback/cognito
- * - Production: https://tripreflow.velourastores.in/api/auth/callback/cognito
+ * - Production: https://tripreflow.vedantai.me/api/auth/callback/cognito
  */
 export async function GET(request: NextRequest) {
   const loginErrorRedirect = (code: string) => {

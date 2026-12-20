@@ -208,7 +208,7 @@ export function AuthShell({
               >
                 <span className="inline-flex items-center gap-2">
                   <Clock className="h-3.5 w-3.5 text-brand-royal shrink-0" />
-                  <span>Amazon Cognito credentials pending — sign-in disabled.</span>
+                  <span>Account sign-in awaits cloud setup — Guest Demo is ready.</span>
                 </span>
                 <Link
                   href="/demo"

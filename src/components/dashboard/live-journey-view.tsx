@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { buildPuneMumbaiDelhiCorridorMap } from "@/components/maps/corridor-presets";
 import { JourneyGeoMap } from "@/components/maps/journey-geo-map";
 import { DIGITAL_TWIN_SCENARIOS } from "@/data/demo/digital-twin";
+import type { WorkspaceSectionId } from "@/config/dashboard-nav";
 import type { SavedJourneyRecord } from "@/types/account";
 import { cn, formatINR } from "@/lib/utils";
 
@@ -39,9 +40,11 @@ const MARKER_TO_NODE_MATCH: Record<string, string[]> = {
 export function LiveJourneyView({
   mode,
   journeys,
+  onNavigateSection,
 }: {
   mode: "authenticated" | "guest";
   journeys: SavedJourneyRecord[];
+  onNavigateSection?: (section: WorkspaceSectionId) => void;
 }) {
   const [scenarioState, setScenarioState] = React.useState<
     "normal" | "disrupted" | "recovered"
@@ -413,7 +416,16 @@ export function LiveJourneyView({
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Preview Recovered Corridor
                 </Button>
-                {mode === "authenticated" && (
+                {mode === "guest" && onNavigateSection ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onNavigateSection("recovery")}
+                  >
+                    Compare All Backups
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : (
                   <Button size="sm" variant="outline" asChild>
                     <Link href="/recovery">
                       Compare All Backups

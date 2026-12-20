@@ -56,6 +56,7 @@ export interface WorkspaceSectionRendererProps {
   expenses: TravelExpenseRecord[];
   notifications: TravellerNotificationRecord[];
   onMarkAllNotificationsRead?: () => void;
+  onNavigateSection?: (section: WorkspaceSectionId) => void;
 }
 
 export function WorkspaceSectionRenderer({
@@ -65,6 +66,7 @@ export function WorkspaceSectionRenderer({
   expenses,
   notifications,
   onMarkAllNotificationsRead,
+  onNavigateSection,
 }: WorkspaceSectionRendererProps) {
   switch (section) {
     case "plan":
@@ -74,7 +76,13 @@ export function WorkspaceSectionRenderer({
     case "routes":
       return <RouteExplorerWorkspace />;
     case "live-journey":
-      return <LiveJourneyView mode={mode} journeys={journeys} />;
+      return (
+        <LiveJourneyView
+          mode={mode}
+          journeys={journeys}
+          onNavigateSection={onNavigateSection}
+        />
+      );
     case "weather":
       return <WeatherIntelligenceView />;
     case "recovery":
@@ -84,7 +92,13 @@ export function WorkspaceSectionRenderer({
     case "assistant":
       return <AiCopilotWorkspace />;
     case "journeys":
-      return <MyJourneysWorkspace mode={mode} journeys={journeys} />;
+      return (
+        <MyJourneysWorkspace
+          mode={mode}
+          journeys={journeys}
+          onNavigateSection={onNavigateSection}
+        />
+      );
     case "documents":
       return <DocumentsPreviewWorkspace />;
     case "expenses":
@@ -904,9 +918,11 @@ function AiCopilotWorkspace() {
 function MyJourneysWorkspace({
   mode,
   journeys,
+  onNavigateSection,
 }: {
   mode: "authenticated" | "guest";
   journeys: SavedJourneyRecord[];
+  onNavigateSection?: (section: WorkspaceSectionId) => void;
 }) {
   return (
     <div className="space-y-6">
@@ -958,9 +974,15 @@ function MyJourneysWorkspace({
           <p className="text-xs text-muted-foreground max-w-md mx-auto">
             Your account starts completely clean—no sample trips are mixed into your personal list. Use Plan Journey to search connected routes.
           </p>
-          <Button size="sm" asChild>
-            <Link href="/plan">Search Routes</Link>
-          </Button>
+          {mode === "guest" && onNavigateSection ? (
+            <Button size="sm" onClick={() => onNavigateSection("plan")}>
+              Search Routes
+            </Button>
+          ) : (
+            <Button size="sm" asChild>
+              <Link href="/plan">Search Routes</Link>
+            </Button>
+          )}
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 # TripReflow — AWS Architecture & Environment Setup Guide
 
-This guide documents how to configure Amazon Web Services (AWS) resources for **TripReflow** in both local development (`http://localhost:3001`) and production deployment on **AWS EC2** (`https://tripreflow.velourastores.in`).
+This guide documents how to configure Amazon Web Services (AWS) resources for **TripReflow** in both local development (`http://localhost:3001`) and production deployment on **AWS EC2** (`https://tripreflow.vedantai.me`).
 
 > **Important Security Policy:** Never commit `.env`, `.env.local`, AWS access keys, Cognito client secrets, Google OAuth secrets, or `AUTH_SESSION_SECRET` to Git. All server secrets remain strictly server-only (never prefixed with `NEXT_PUBLIC_`).
 
@@ -105,14 +105,14 @@ Attach the following IAM policy to your **EC2 Instance Profile** in production (
    npm run dev
    ```
 
-### Production AWS EC2 (`https://tripreflow.velourastores.in`)
+### Production AWS EC2 (`https://tripreflow.vedantai.me`)
 1. Attach the IAM Instance Role above to the EC2 instance (do **not** store long-lived `AWS_ACCESS_KEY_ID` keys on EC2).
 2. Set production environment variables:
    - `NODE_ENV=production`
    - `PORT=3001`
-   - `NEXT_PUBLIC_APP_URL=https://tripreflow.velourastores.in`
-   - `COGNITO_REDIRECT_URI=https://tripreflow.velourastores.in/api/auth/callback/cognito`
-   - `COGNITO_LOGOUT_URI=https://tripreflow.velourastores.in/login`
+   - `NEXT_PUBLIC_APP_URL=https://tripreflow.vedantai.me`
+   - `COGNITO_REDIRECT_URI=https://tripreflow.vedantai.me/api/auth/callback/cognito`
+   - `COGNITO_LOGOUT_URI=https://tripreflow.vedantai.me/login`
    - `DYNAMODB_MAIN_TABLE=tripreflow-main-prod`
 3. Build and run the Next.js server:
    ```bash
@@ -120,4 +120,4 @@ Attach the following IAM policy to your **EC2 Instance Profile** in production (
    npm run build
    npm run start
    ```
-4. Configure Nginx / Application Load Balancer to terminate HTTPS (`443`) for `tripreflow.velourastores.in` and reverse-proxy traffic to `http://127.0.0.1:3001` with `X-Forwarded-Proto: https` and `Host` headers preserved.
+4. Configure Nginx / Application Load Balancer to terminate HTTPS (`443`) for `tripreflow.vedantai.me` and reverse-proxy traffic to `http://127.0.0.1:3001` with `X-Forwarded-Proto: https` and `Host` headers preserved.

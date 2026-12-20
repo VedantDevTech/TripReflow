@@ -672,12 +672,19 @@ export function DashboardHome({
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button size="sm" asChild>
-                  <Link href="/plan">
+                {mode === "guest" && onNavigateSection ? (
+                  <Button size="sm" onClick={() => onNavigateSection("plan")}>
                     <Plus className="h-4 w-4" />
                     Plan Your First Journey
-                  </Link>
-                </Button>
+                  </Button>
+                ) : (
+                  <Button size="sm" asChild>
+                    <Link href="/plan">
+                      <Plus className="h-4 w-4" />
+                      Plan Your First Journey
+                    </Link>
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" asChild>
                   <Link href="/demo">Explore Sample Scenarios</Link>
                 </Button>
@@ -837,9 +844,12 @@ export function DashboardHome({
         ) : (
           <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
             You haven&apos;t saved any upcoming journeys yet. Search a route on{" "}
-            <Link href="/plan" className="font-semibold text-primary hover:underline">
-              Plan Journey
-            </Link>{" "}
+            {renderSectionTrigger(
+              "plan",
+              "/plan",
+              <span>Plan Journey</span>,
+              "font-semibold text-primary hover:underline"
+            )}{" "}
             to add your first connected itinerary.
           </div>
         )}

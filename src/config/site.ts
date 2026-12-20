@@ -1,5 +1,10 @@
 export const SITE_CONFIG = {
   name: "TripReflow",
+  version: "0.3.0",
+  url: "https://tripreflow.vedantai.me",
+  guestDemoUrl: "https://tripreflow.vedantai.me/demo",
+  localUrl: "http://localhost:3001",
+  repoUrl: "https://github.com/VedantDevTech/TripReflow",
   tagline: "Plans Change. Journeys Continue.",
   secondaryTagline: "No Direct Route Doesn't Mean No Journey.",
   fullTitle:

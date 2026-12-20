@@ -206,6 +206,7 @@ export function GuestDemoHub() {
           expenses={expenses}
           notifications={notifications}
           onMarkAllNotificationsRead={handleMarkAllRead}
+          onNavigateSection={handleSelectSidebarSection}
         />
       )}
     </DashboardShell>

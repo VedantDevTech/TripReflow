@@ -1,6 +1,6 @@
 {
   "name": "tripreflow",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "TripReflow — AI-Powered Multimodal Journey Planning, Schedule Optimization and Predictive Disruption Recovery Platform",
   "scripts": {

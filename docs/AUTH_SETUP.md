@@ -15,7 +15,7 @@ These exact URLs are confirmed against TripReflow's OAuth Route Handlers (`src/a
   ```
 - **Production:**
   ```text
-  https://tripreflow.velourastores.in/api/auth/callback/cognito
+  https://tripreflow.vedantai.me/api/auth/callback/cognito
   ```
 
 ### Application Sign-Out URLs (Configure in Cognito App Client -> Hosted UI -> Allowed sign-out URLs)
@@ -25,7 +25,7 @@ These exact URLs are confirmed against TripReflow's OAuth Route Handlers (`src/a
   ```
 - **Production:**
   ```text
-  https://tripreflow.velourastores.in/login
+  https://tripreflow.vedantai.me/login
   ```
 
 ### Exact Google Cloud Console Authorized Redirect URI (Configure in Google Cloud -> Credentials -> OAuth 2.0 Client ID)
@@ -33,7 +33,7 @@ Google redirects back to your **Amazon Cognito User Pool Domain**, which then re
 ```text
 https://<your-cognito-domain-prefix>.auth.<aws-region>.amazoncognito.com/oauth2/idpresponse
 ```
-*(If using a custom Cognito domain such as `auth.tripreflow.velourastores.in`, use `https://auth.tripreflow.velourastores.in/oauth2/idpresponse`.)*
+*(If using a custom Cognito domain such as `auth.tripreflow.vedantai.me`, use `https://auth.tripreflow.vedantai.me/oauth2/idpresponse`.)*
 
 ### Required OAuth 2.0 Grant & Scopes
 - **OAuth 2.0 Grant Type:** `Authorization code grant` (with `S256` PKCE enforced automatically by TripReflow)
@@ -78,10 +78,10 @@ https://<your-cognito-domain-prefix>.auth.<aws-region>.amazoncognito.com/oauth2/
    - **Hosted UI settings:**
      - Allowed callback URLs:
        - `http://localhost:3001/api/auth/callback/cognito`
-       - `https://tripreflow.velourastores.in/api/auth/callback/cognito`
+       - `https://tripreflow.vedantai.me/api/auth/callback/cognito`
      - Allowed sign-out URLs:
        - `http://localhost:3001/login`
-       - `https://tripreflow.velourastores.in/login`
+       - `https://tripreflow.vedantai.me/login`
      - Identity providers: `Cognito user pool` and `Google`
      - OAuth 2.0 grant types: `Authorization code grant`
      - OpenID Connect scopes: `openid`, `email`, `profile`

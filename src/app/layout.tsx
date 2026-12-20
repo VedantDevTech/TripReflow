@@ -5,13 +5,49 @@ import { ThemeProvider } from "@/components/shared/theme-provider";
 import { SITE_CONFIG } from "@/config/site";
 import "./globals.css";
 
+function resolveMetadataBase(): URL {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    try {
+      return new URL(configured);
+    } catch {
+      return new URL(SITE_CONFIG.url);
+    }
+  }
+  return new URL(SITE_CONFIG.url);
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: {
     default: `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`,
     template: `%s | ${SITE_CONFIG.name}`,
   },
   description: SITE_CONFIG.fullTitle,
   applicationName: SITE_CONFIG.name,
+  alternates: {
+    canonical: "/",
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/brand/favicon.svg",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: SITE_CONFIG.url,
+    siteName: SITE_CONFIG.name,
+    title: `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`,
+    description: SITE_CONFIG.description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`,
+    description: SITE_CONFIG.description,
+  },
   keywords: [
     "TripReflow",
     "Multimodal Journey Planning",
