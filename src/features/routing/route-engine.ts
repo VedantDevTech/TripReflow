@@ -9,24 +9,36 @@ import {
 } from "@/lib/utils";
 import type {
   CandidateRoute,
+  ConnectingTerminalTransfer,
   EvaluatedCandidateRoute,
   EvaluatedLegSchedule,
   InfeasibleCandidateRoute,
   JourneyLeg,
+  NearbyStationRouteAlternative,
+  NearbyTerminalConnector,
   RouteInfeasibilityCode,
   SearchModeFilter,
   StationHub,
   TravelPreference,
 } from "@/types/journey";
 
+export type RouteSearchStatus =
+  | "matched"
+  | "nearby_alternatives_only"
+  | "no_feasible_route"
+  | "unknown_location"
+  | "unsupported_coverage";
+
 export interface RouteSearchEvaluation {
-  status: "matched" | "no_feasible_route" | "unsupported_coverage";
+  status: RouteSearchStatus;
   originHub: StationHub | null;
   destinationHub: StationHub | null;
+  unrecognizedInputs: string[];
   passengers: number;
   departureDateISO: string;
   resolvedDeadlineSummary: string | null;
   routes: EvaluatedCandidateRoute[];
+  nearbyAlternatives: NearbyStationRouteAlternative[];
   infeasibleRoutes: InfeasibleCandidateRoute[];
   coverageMessage?: string;
 }
@@ -34,23 +46,193 @@ export interface RouteSearchEvaluation {
 const DEFAULT_DEMO_DATE_ISO = "2026-12-21";
 
 /**
- * Evaluates multi-hop candidate routes against all traveller inputs:
- * - Origin & destination hub resolution
- * - Mode filter
- * - Departure calendar date (operating day-of-week + midnight/year rollovers)
- * - Earliest departure time on departure date
- * - Mandatory intermediate stop / hub (`viaStop`)
- * - Full arrival deadline (explicit deadline date + time, or automatic midnight rollover)
- * - Passenger count with mode-appropriate fare scaling (per-seat vs shared cab/auto capacity)
+ * Normalizes a location string for deterministic matching (lowercase, collapsed whitespace,
+ * trimmed punctuation). Never performs fuzzy substring guessing.
+ */
+export function normalizeLocationText(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[.,/#!$%^&*;:{}=\-_~()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Resolves a user query (or explicit location ID) strictly against structured location records:
+ * 1. Explicit `locationId` exact match
+ * 2. Exact `id` match
+ * 3. Exact `city` normalized name / city alias match (so "Pune" resolves to city-level `city-pune`)
+ * 4. Exact station/airport/terminal `normalizedName` or `"Name (CODE)"` match
+ * 5. Exact station/airport `code` match (e.g. "PNQ" -> Pune Airport, "PUNE" -> Pune Junction, "SWGT" -> Swargate)
+ * 6. Exact curated `aliases` match
  *
- * Never silently returns deadline-violating or constraint-violating routes as `matched`.
- * Instead, returns explicit `status: "no_feasible_route"` with `infeasibleRoutes` and exact shortfalls.
+ * Partial/substring matching is strictly prohibited here so unknown strings like "Puneville"
+ * never silently resolve to "Pune", and "Pune Airport" never resolves to "Pune Junction".
+ */
+export function resolveStationHub(
+  stations: StationHub[],
+  rawQuery: string,
+  explicitLocationId?: string
+): StationHub | null {
+  if (explicitLocationId) {
+    const byExplicitId = stations.find((s) => s.id === explicitLocationId);
+    if (byExplicitId) return byExplicitId;
+  }
+
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return null;
+
+  const lowerRaw = trimmed.toLowerCase();
+  const normalized = normalizeLocationText(trimmed);
+  if (!normalized) return null;
+
+  // 1. Exact ID match
+  const byId = stations.find((s) => s.id.toLowerCase() === lowerRaw);
+  if (byId) return byId;
+
+  // 2. If user entered an uppercase/explicit code or "Name (CODE)" format, check exact formatted display strings first
+  const byFormattedDisplay = stations.find(
+    (s) =>
+      `${s.name} (${s.code})`.toLowerCase() === lowerRaw ||
+      `${s.city} (${s.code})`.toLowerCase() === lowerRaw
+  );
+  if (byFormattedDisplay) return byFormattedDisplay;
+
+  // 3. Exact match on City-category normalizedName (so "Pune" -> city-pune)
+  const exactCity = stations.find(
+    (s) =>
+      s.category === "city" &&
+      (s.normalizedName === normalized ||
+        normalizeLocationText(s.city) === normalized)
+  );
+  if (exactCity && trimmed !== trimmed.toUpperCase()) {
+    return exactCity;
+  }
+
+  // 4. Exact match on non-city station/terminal/airport code (e.g. "PUNE" uppercase -> rail-pune-jn, "PNQ" -> air-pune-pnq)
+  const byNonCityCode = stations.find(
+    (s) => s.category !== "city" && s.code.toLowerCase() === lowerRaw
+  );
+  if (byNonCityCode) {
+    // Special case: if user typed lowercase/Mixed "Pune", prefer `city-pune` over code "PUNE"
+    if (
+      exactCity &&
+      lowerRaw === exactCity.normalizedName &&
+      trimmed !== trimmed.toUpperCase()
+    ) {
+      return exactCity;
+    }
+    return byNonCityCode;
+  }
+
+  if (exactCity) return exactCity;
+
+  // 5. Exact match on any location's normalizedName or full name
+  const byExactName = stations.find(
+    (s) =>
+      s.normalizedName === normalized ||
+      normalizeLocationText(s.name) === normalized
+  );
+  if (byExactName) return byExactName;
+
+  // 6. Exact match on city-level code (e.g. "PUNE-ALL")
+  const byAnyCode = stations.find((s) => s.code.toLowerCase() === lowerRaw);
+  if (byAnyCode) return byAnyCode;
+
+  // 7. Exact match on curated aliases
+  const byAlias = stations.find((s) =>
+    s.aliases.some((alias) => normalizeLocationText(alias) === normalized)
+  );
+  if (byAlias) return byAlias;
+
+  return null;
+}
+
+/**
+ * Autocomplete-only suggestion matcher.
+ * Uses prefix and substring scoring against known names, codes, cities, and aliases,
+ * never coercing arbitrary unknown inputs during search submission.
+ */
+export function suggestLocations(
+  stations: StationHub[],
+  rawQuery: string,
+  limit = 8
+): StationHub[] {
+  const q = normalizeLocationText(rawQuery);
+  if (!q) {
+    return stations.slice(0, limit);
+  }
+
+  const scored: { station: StationHub; score: number }[] = [];
+
+  for (const station of stations) {
+    const normName = station.normalizedName;
+    const normFull = normalizeLocationText(station.name);
+    const normCity = normalizeLocationText(station.city);
+    const normCode = station.code.toLowerCase();
+    const normAliases = station.aliases.map(normalizeLocationText);
+
+    let score = 0;
+
+    if (
+      normName === q ||
+      normCode === q ||
+      normFull === q ||
+      normAliases.includes(q)
+    ) {
+      score = 100 + (station.category === "city" ? 5 : 0);
+    } else if (
+      normName.startsWith(q) ||
+      normCode.startsWith(q) ||
+      normCity.startsWith(q)
+    ) {
+      score = 80 + (station.category === "city" ? 4 : 0);
+    } else if (
+      normFull.startsWith(q) ||
+      normAliases.some((a) => a.startsWith(q)) ||
+      normFull.split(" ").some((token) => token.startsWith(q))
+    ) {
+      score = 65;
+    } else if (
+      normFull.includes(q) ||
+      normAliases.some((a) => a.includes(q))
+    ) {
+      score = 45;
+    }
+
+    if (score > 0) {
+      scored.push({ station, score });
+    }
+  }
+
+  return scored
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        Number(b.station.isDemoSupported) - Number(a.station.isDemoSupported) ||
+        a.station.name.localeCompare(b.station.name)
+    )
+    .slice(0, limit)
+    .map((item) => item.station);
+}
+
+/**
+ * Evaluates multi-hop candidate routes with strict structured location matching:
+ * - Unknown inputs ("Puneville") return `status: "unknown_location"` without silent city fallback
+ * - City-level queries ("Pune") match all terminals in that city
+ * - Station/Airport/Terminal-specific queries ("Pune Junction", "Pune Airport", "Swargate")
+ *   match ONLY departures/arrivals serving that specific terminal in `routes`
+ * - Routes from other nearby terminals in the same city are separated into `nearbyAlternatives`
+ *   with explicit first-mile/last-mile connecting transport time, distance, and INR cost
  */
 export function searchAndRankDemoRoutes(params: {
   stations: StationHub[];
   catalog: CandidateRoute[];
   fromInput: string;
   toInput: string;
+  fromLocationId?: string;
+  toLocationId?: string;
   modeFilter: SearchModeFilter;
   preference: TravelPreference;
   departureDateISO?: string;
@@ -65,6 +247,8 @@ export function searchAndRankDemoRoutes(params: {
     catalog,
     fromInput,
     toInput,
+    fromLocationId,
+    toLocationId,
     modeFilter,
     preference,
     departureDateISO = DEFAULT_DEMO_DATE_ISO,
@@ -80,26 +264,61 @@ export function searchAndRankDemoRoutes(params: {
     ? departureDateISO
     : DEFAULT_DEMO_DATE_ISO;
 
-  const originHub = resolveStationHub(stations, fromInput);
-  const destinationHub = resolveStationHub(stations, toInput);
+  const originHub = resolveStationHub(stations, fromInput, fromLocationId);
+  const destinationHub = resolveStationHub(stations, toInput, toLocationId);
 
-  if (
-    !originHub ||
-    !destinationHub ||
-    !originHub.isDemoSupported ||
-    !destinationHub.isDemoSupported
-  ) {
+  if (!originHub || !destinationHub) {
+    const unrecognizedInputs: string[] = [];
+    if (!originHub && fromInput.trim()) unrecognizedInputs.push(fromInput.trim());
+    if (!destinationHub && toInput.trim()) unrecognizedInputs.push(toInput.trim());
+
     return {
-      status: "unsupported_coverage",
+      status: "unknown_location",
       originHub,
       destinationHub,
+      unrecognizedInputs,
       passengers,
       departureDateISO: safeDepartureDateISO,
       resolvedDeadlineSummary: null,
       routes: [],
+      nearbyAlternatives: [],
+      infeasibleRoutes: [],
+      coverageMessage: `We could not match ${unrecognizedInputs
+        .map((u) => `"${u}"`)
+        .join(" or ")} to a recognized city, railway station, airport, metro station, or bus terminal. Choose a location from suggestions without spelling guesswork.`,
+    };
+  }
+
+  if (!originHub.isDemoSupported || !destinationHub.isDemoSupported) {
+    return {
+      status: "unsupported_coverage",
+      originHub,
+      destinationHub,
+      unrecognizedInputs: [],
+      passengers,
+      departureDateISO: safeDepartureDateISO,
+      resolvedDeadlineSummary: null,
+      routes: [],
+      nearbyAlternatives: [],
       infeasibleRoutes: [],
       coverageMessage:
         "Live provider coverage for this city pair is pending Phase 2 authorized transit integration. Try demonstrated corridors such as Pune → Delhi, Mumbai → Pune, Nashik → Bengaluru, or Pune → Goa.",
+    };
+  }
+
+  if (originHub.parentCityId === destinationHub.parentCityId && originHub.city === destinationHub.city) {
+    return {
+      status: "no_feasible_route",
+      originHub,
+      destinationHub,
+      unrecognizedInputs: [],
+      passengers,
+      departureDateISO: safeDepartureDateISO,
+      resolvedDeadlineSummary: null,
+      routes: [],
+      nearbyAlternatives: [],
+      infeasibleRoutes: [],
+      coverageMessage: `${originHub.name} and ${destinationHub.name} are both inside ${originHub.city}. Select an intercity destination to search connected journeys.`,
     };
   }
 
@@ -114,12 +333,14 @@ export function searchAndRankDemoRoutes(params: {
       status: "unsupported_coverage",
       originHub,
       destinationHub,
+      unrecognizedInputs: [],
       passengers,
       departureDateISO: safeDepartureDateISO,
       resolvedDeadlineSummary: null,
       routes: [],
+      nearbyAlternatives: [],
       infeasibleRoutes: [],
-      coverageMessage: `Demonstration schedules between ${originHub.city} and ${destinationHub.city} are not preloaded in the local Phase 1 dataset. Authorized live route aggregation is scheduled for Phase 2. Try Pune → Delhi, Mumbai → Pune, Nashik → Bengaluru, or Pune → Goa.`,
+      coverageMessage: `Sample schedules between ${originHub.city} and ${destinationHub.city} are pending Phase 2 live route integration. Try Pune → Delhi, Mumbai → Pune, Nashik → Bengaluru, or Pune → Goa.`,
     };
   }
 
@@ -140,8 +361,18 @@ export function searchAndRankDemoRoutes(params: {
 
   const feasible: EvaluatedCandidateRoute[] = [];
   const infeasible: InfeasibleCandidateRoute[] = [];
+  const nearbyAlternatives: NearbyStationRouteAlternative[] = [];
 
   for (const candidate of corridorMatches) {
+    const matchesOriginDirectly = doesRouteMatchLocationDirectly(
+      candidate.originLocationIds,
+      originHub
+    );
+    const matchesDestinationDirectly = doesRouteMatchLocationDirectly(
+      candidate.destinationLocationIds,
+      destinationHub
+    );
+
     const evaluated = evaluateRouteScheduleAndFares({
       route: candidate,
       departureDateISO: safeDepartureDateISO,
@@ -149,12 +380,102 @@ export function searchAndRankDemoRoutes(params: {
       deadlineOffsetMinutes: resolvedDeadline?.offsetMinutes ?? null,
     });
 
+    // If station-specific search does NOT match this route's terminal directly,
+    // evaluate whether it is reachable as a separated Nearby Terminal Alternative!
+    if (!matchesOriginDirectly || !matchesDestinationDirectly) {
+      const originConnector = matchesOriginDirectly
+        ? null
+        : findBestTerminalConnector({
+            selectedHub: originHub,
+            routeTerminalIds: candidate.originLocationIds ?? [],
+            direction: "origin_access",
+            passengers,
+          });
+
+      const destinationConnector = matchesDestinationDirectly
+        ? null
+        : findBestTerminalConnector({
+            selectedHub: destinationHub,
+            routeTerminalIds: candidate.destinationLocationIds ?? [],
+            direction: "destination_egress",
+            passengers,
+          });
+
+      const canConnectOrigin = matchesOriginDirectly || originConnector !== null;
+      const canConnectDestination =
+        matchesDestinationDirectly || destinationConnector !== null;
+
+      if (canConnectOrigin && canConnectDestination) {
+        // Also respect mode filter, operating day, viaStop, and adjusted departure/arrival constraints
+        const passesOperatingDay =
+          !candidate.operatingDaysOfWeek ||
+          candidate.operatingDaysOfWeek.includes(dayOfWeek);
+        const passesMode =
+          modeFilter === "all" ||
+          candidate.primaryFilterCategory.includes(modeFilter);
+        const passesVia =
+          normalizedVia.length === 0 ||
+          routeMatchesViaStop(candidate, normalizedVia);
+
+        const originAccessDuration = originConnector?.durationMinutes ?? 0;
+        const destEgressDuration = destinationConnector?.durationMinutes ?? 0;
+
+        const effectiveLeaveOriginOffset =
+          evaluated.firstDepartureOffsetMinutes - originAccessDuration;
+        const effectiveReachDestOffset =
+          evaluated.finalArrivalOffsetMinutes + destEgressDuration;
+
+        const passesDepTime =
+          requestedDepartureOffset === null ||
+          effectiveLeaveOriginOffset >= requestedDepartureOffset;
+        const passesDeadline =
+          resolvedDeadline === null ||
+          effectiveReachDestOffset <= resolvedDeadline.offsetMinutes;
+
+        if (
+          passesOperatingDay &&
+          passesMode &&
+          passesVia &&
+          passesDepTime &&
+          passesDeadline
+        ) {
+          const connectingDurationMinutes =
+            originAccessDuration + destEgressDuration;
+          const connectingGroupCostINR =
+            (originConnector?.groupCostINR ?? 0) +
+            (destinationConnector?.groupCostINR ?? 0);
+
+          const explanationParts: string[] = [];
+          if (originConnector) {
+            explanationParts.push(originConnector.summary);
+          }
+          if (destinationConnector) {
+            explanationParts.push(destinationConnector.summary);
+          }
+
+          nearbyAlternatives.push({
+            route: evaluated,
+            originConnector,
+            destinationConnector,
+            connectingDurationMinutes,
+            connectingGroupCostINR,
+            adjustedTotalDurationMinutes:
+              evaluated.totalDurationMinutes + connectingDurationMinutes,
+            adjustedTotalGroupCostINR:
+              evaluated.totalGroupCostINR + connectingGroupCostINR,
+            explanation: explanationParts.join(" + "),
+          });
+        }
+      }
+      continue;
+    }
+
+    // Direct station / city match: validate schedule, mode, via, and deadline constraints
     const codes: RouteInfeasibilityCode[] = [];
     const reasons: string[] = [];
     let deadlineShortfallMinutes: number | null = null;
     let departureWindowShortfallMinutes: number | null = null;
 
-    // 1. Operating Day Check
     if (
       candidate.operatingDaysOfWeek &&
       !candidate.operatingDaysOfWeek.includes(dayOfWeek)
@@ -165,7 +486,6 @@ export function searchAndRankDemoRoutes(params: {
       );
     }
 
-    // 2. Mode Filter Check
     if (
       modeFilter !== "all" &&
       !candidate.primaryFilterCategory.includes(modeFilter)
@@ -176,15 +496,16 @@ export function searchAndRankDemoRoutes(params: {
       );
     }
 
-    // 3. Mandatory Intermediate Stop Check (`viaStop`)
-    if (normalizedVia.length > 0 && !routeMatchesViaStop(candidate, normalizedVia)) {
+    if (
+      normalizedVia.length > 0 &&
+      !routeMatchesViaStop(candidate, normalizedVia)
+    ) {
       codes.push("missing_intermediate_stop");
       reasons.push(
         `Does not pass through requested intermediate stop "${normalizedVia}".`
       );
     }
 
-    // 4. Requested Departure Time Check
     if (
       requestedDepartureOffset !== null &&
       evaluated.firstDepartureOffsetMinutes < requestedDepartureOffset
@@ -203,7 +524,6 @@ export function searchAndRankDemoRoutes(params: {
       );
     }
 
-    // 5. Full Date-Aware Arrival Deadline Check
     if (
       resolvedDeadline !== null &&
       evaluated.finalArrivalOffsetMinutes > resolvedDeadline.offsetMinutes
@@ -214,9 +534,9 @@ export function searchAndRankDemoRoutes(params: {
       reasons.push(
         `Arrives ${evaluated.arrivalDateISO} at ${
           formatMinutesFromMidnight(evaluated.finalArrivalOffsetMinutes).time12h
-        } — misses ${resolvedDeadline.summaryLabel} deadline by ${formatDurationMinutes(
-          deadlineShortfallMinutes
-        )}.`
+        } — misses ${
+          resolvedDeadline.summaryLabel
+        } deadline by ${formatDurationMinutes(deadlineShortfallMinutes)}.`
       );
     }
 
@@ -233,9 +553,17 @@ export function searchAndRankDemoRoutes(params: {
     }
   }
 
-  // Sort infeasible options by smallest deadline shortfall first, then preference
+  nearbyAlternatives.sort(
+    (a, b) =>
+      a.adjustedTotalGroupCostINR - b.adjustedTotalGroupCostINR ||
+      a.adjustedTotalDurationMinutes - b.adjustedTotalDurationMinutes
+  );
+
   infeasible.sort((a, b) => {
-    if (a.deadlineShortfallMinutes !== null && b.deadlineShortfallMinutes !== null) {
+    if (
+      a.deadlineShortfallMinutes !== null &&
+      b.deadlineShortfallMinutes !== null
+    ) {
       return a.deadlineShortfallMinutes - b.deadlineShortfallMinutes;
     }
     if (a.deadlineShortfallMinutes !== null) return -1;
@@ -243,34 +571,127 @@ export function searchAndRankDemoRoutes(params: {
     return computeBalancedScore(a) - computeBalancedScore(b);
   });
 
-  if (feasible.length === 0) {
+  if (feasible.length > 0) {
     return {
-      status: "no_feasible_route",
+      status: "matched",
       originHub,
       destinationHub,
+      unrecognizedInputs: [],
+      passengers,
+      departureDateISO: safeDepartureDateISO,
+      resolvedDeadlineSummary: resolvedDeadline?.summaryLabel ?? null,
+      routes: sortRoutesByPreference(feasible, preference),
+      nearbyAlternatives,
+      infeasibleRoutes: infeasible,
+    };
+  }
+
+  if (nearbyAlternatives.length > 0 && infeasible.length === 0) {
+    return {
+      status: "nearby_alternatives_only",
+      originHub,
+      destinationHub,
+      unrecognizedInputs: [],
       passengers,
       departureDateISO: safeDepartureDateISO,
       resolvedDeadlineSummary: resolvedDeadline?.summaryLabel ?? null,
       routes: [],
-      infeasibleRoutes: infeasible,
-      coverageMessage: buildNoFeasibleMessage({
-        infeasible,
-        resolvedDeadlineSummary: resolvedDeadline?.summaryLabel ?? null,
-        viaStop: normalizedVia,
-        modeFilter,
-      }),
+      nearbyAlternatives,
+      infeasibleRoutes: [],
+      coverageMessage: `No sample services depart directly from ${originHub.name} to ${destinationHub.name}. Nearby terminal connections in ${originHub.city}/${destinationHub.city} are listed separately below with connecting ride time and cost.`,
     };
   }
 
   return {
-    status: "matched",
+    status: "no_feasible_route",
     originHub,
     destinationHub,
+    unrecognizedInputs: [],
     passengers,
     departureDateISO: safeDepartureDateISO,
     resolvedDeadlineSummary: resolvedDeadline?.summaryLabel ?? null,
-    routes: sortRoutesByPreference(feasible, preference),
+    routes: [],
+    nearbyAlternatives,
     infeasibleRoutes: infeasible,
+    coverageMessage: buildNoFeasibleMessage({
+      infeasible,
+      resolvedDeadlineSummary: resolvedDeadline?.summaryLabel ?? null,
+      viaStop: normalizedVia,
+      modeFilter,
+    }),
+  };
+}
+
+function doesRouteMatchLocationDirectly(
+  routeLocationIds: string[] | undefined,
+  selectedHub: StationHub
+): boolean {
+  // City-level searches intentionally cover all stations, airports, and bus terminals in that city
+  if (selectedHub.category === "city") {
+    return true;
+  }
+  if (!routeLocationIds || routeLocationIds.length === 0) {
+    return false;
+  }
+  return routeLocationIds.includes(selectedHub.id);
+}
+
+function findBestTerminalConnector(params: {
+  selectedHub: StationHub;
+  routeTerminalIds: string[];
+  direction: "origin_access" | "destination_egress";
+  passengers: number;
+}): ConnectingTerminalTransfer | null {
+  const { selectedHub, routeTerminalIds, direction, passengers } = params;
+  if (!selectedHub.nearbyConnectors || routeTerminalIds.length === 0) {
+    return null;
+  }
+
+  const matchingConnectors = selectedHub.nearbyConnectors.filter((conn) =>
+    routeTerminalIds.includes(conn.targetLocationId)
+  );
+  if (matchingConnectors.length === 0) return null;
+
+  matchingConnectors.sort(
+    (a, b) => a.durationMinutes - b.durationMinutes || a.estimatedFareINR - b.estimatedFareINR
+  );
+  const best: NearbyTerminalConnector = matchingConnectors[0]!;
+  const groupCostINR =
+    best.pricingModel === "per_vehicle"
+      ? Math.ceil(passengers / (best.vehicleCapacity ?? 3)) *
+        best.estimatedFareINR
+      : passengers * best.estimatedFareINR;
+
+  if (direction === "origin_access") {
+    return {
+      direction,
+      fromLocationId: selectedHub.id,
+      fromName: selectedHub.name,
+      fromCode: selectedHub.code,
+      toLocationId: best.targetLocationId,
+      toName: best.targetName,
+      toCode: best.targetCode,
+      mode: best.mode,
+      durationMinutes: best.durationMinutes,
+      distanceKm: best.distanceKm,
+      groupCostINR,
+      summary: best.summary,
+    };
+  }
+
+  return {
+    direction,
+    fromLocationId: best.targetLocationId,
+    fromName: best.targetName,
+    fromCode: best.targetCode,
+    toLocationId: selectedHub.id,
+    toName: selectedHub.name,
+    toCode: selectedHub.code,
+    mode: best.mode,
+    durationMinutes: best.durationMinutes,
+    distanceKm: best.distanceKm,
+    groupCostINR,
+    summary: `Connect from ${best.targetName} to ${selectedHub.name} (${best.durationMinutes}m, ${best.distanceKm} km)`,
   };
 }
 
@@ -298,8 +719,6 @@ function resolveArrivalDeadlineOffset(params: {
     dayOffset = diffCalendarDaysISO(arrivalDeadlineDateISO, departureDateISO);
     deadlineDateISO = arrivalDeadlineDateISO;
   } else {
-    // If no explicit deadline date was given and the deadline clock is earlier than
-    // the requested departure time (e.g. depart 22:00, arrive by 08:45), roll to +1 day.
     const rawClock = parseClockToMinutes(arrivalDeadline24, 0);
     if (requestedDepartureOffset !== null && rawClock < requestedDepartureOffset) {
       dayOffset = 1;
@@ -317,10 +736,6 @@ function resolveArrivalDeadlineOffset(params: {
   };
 }
 
-/**
- * Computes monotonic multi-day leg timestamps (handling midnight rollovers even when
- * explicit day offsets are omitted) and calculates accurate passenger group fares.
- */
 export function evaluateRouteScheduleAndFares(params: {
   route: CandidateRoute;
   departureDateISO: string;
@@ -448,26 +863,23 @@ export function routeMatchesViaStop(
   route: CandidateRoute,
   viaQuery: string
 ): boolean {
-  const q = viaQuery.trim().toLowerCase();
+  const q = normalizeLocationText(viaQuery);
   if (!q) return true;
 
   if (
-    route.intermediateHubs?.some(
-      (hub) =>
-        hub.toLowerCase() === q ||
-        hub.toLowerCase().includes(q) ||
-        q.includes(hub.toLowerCase())
-    )
+    route.intermediateHubs?.some((hub) => {
+      const normHub = normalizeLocationText(hub);
+      return normHub === q || normHub.includes(q);
+    })
   ) {
     return true;
   }
 
-  // Also check intermediate leg endpoints (excluding initial origin and final destination)
   for (let i = 0; i < route.legs.length; i += 1) {
     const leg = route.legs[i]!;
     if (i > 0) {
       if (
-        leg.fromStation.toLowerCase().includes(q) ||
+        normalizeLocationText(leg.fromStation) === q ||
         leg.fromCode.toLowerCase() === q
       ) {
         return true;
@@ -475,7 +887,7 @@ export function routeMatchesViaStop(
     }
     if (i < route.legs.length - 1) {
       if (
-        leg.toStation.toLowerCase().includes(q) ||
+        normalizeLocationText(leg.toStation) === q ||
         leg.toCode.toLowerCase() === q
       ) {
         return true;
@@ -512,33 +924,6 @@ function buildNoFeasibleMessage(params: {
   }
 
   return "No sample route matched all of your selected timing preferences. Closest options are listed below.";
-}
-
-export function resolveStationHub(
-  stations: StationHub[],
-  rawQuery: string
-): StationHub | null {
-  const normalized = rawQuery.trim().toLowerCase();
-  if (!normalized) return null;
-
-  const exact = stations.find(
-    (s) =>
-      s.city.toLowerCase() === normalized ||
-      s.code.toLowerCase() === normalized ||
-      s.name.toLowerCase() === normalized ||
-      `${s.city} (${s.code})`.toLowerCase() === normalized
-  );
-  if (exact) return exact;
-
-  return (
-    stations.find(
-      (s) =>
-        normalized.includes(s.city.toLowerCase()) ||
-        s.city.toLowerCase().includes(normalized) ||
-        s.name.toLowerCase().includes(normalized) ||
-        normalized.includes(s.code.toLowerCase())
-    ) ?? null
-  );
 }
 
 export function sortRoutesByPreference(

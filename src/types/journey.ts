@@ -40,14 +40,41 @@ export type ConnectionRiskStatus =
 
 export type ReliabilityTier = "high" | "moderate" | "variable";
 
+export type LocationCategory =
+  | "city"
+  | "railway_station"
+  | "bus_terminal"
+  | "airport"
+  | "metro_station"
+  | "locality"
+  | "interchange";
+
+export interface NearbyTerminalConnector {
+  targetLocationId: string;
+  targetName: string;
+  targetCode: string;
+  mode: TransportMode;
+  durationMinutes: number;
+  distanceKm: number;
+  estimatedFareINR: number;
+  pricingModel: "per_passenger" | "per_vehicle";
+  vehicleCapacity?: number;
+  summary: string;
+}
+
 export interface StationHub {
   id: string;
   code: string;
   name: string;
+  normalizedName: string;
+  category: LocationCategory;
   city: string;
+  parentCityId: string;
   state: string;
+  aliases: string[];
   supportedModes: TransportMode[];
   nearbyHubCodes?: string[];
+  nearbyConnectors?: NearbyTerminalConnector[];
   isDemoSupported: boolean;
 }
 
@@ -78,6 +105,10 @@ export interface CandidateRoute {
   id: string;
   originCity: string;
   destinationCity: string;
+  /** Exact origin terminal/station location IDs where this route begins */
+  originLocationIds?: string[];
+  /** Exact destination terminal/station location IDs where this route terminates */
+  destinationLocationIds?: string[];
   viaSummary: string;
   /** Intermediate hub names/codes visited along this route for stopover matching */
   intermediateHubs?: string[];
@@ -141,6 +172,32 @@ export interface InfeasibleCandidateRoute extends EvaluatedCandidateRoute {
   deadlineShortfallMinutes: number | null;
   /** Positive minutes before requested departure time when this service leaves */
   departureWindowShortfallMinutes: number | null;
+}
+
+export interface ConnectingTerminalTransfer {
+  direction: "origin_access" | "destination_egress";
+  fromLocationId: string;
+  fromName: string;
+  fromCode: string;
+  toLocationId: string;
+  toName: string;
+  toCode: string;
+  mode: TransportMode;
+  durationMinutes: number;
+  distanceKm: number;
+  groupCostINR: number;
+  summary: string;
+}
+
+export interface NearbyStationRouteAlternative {
+  route: EvaluatedCandidateRoute;
+  originConnector: ConnectingTerminalTransfer | null;
+  destinationConnector: ConnectingTerminalTransfer | null;
+  connectingDurationMinutes: number;
+  connectingGroupCostINR: number;
+  adjustedTotalDurationMinutes: number;
+  adjustedTotalGroupCostINR: number;
+  explanation: string;
 }
 
 export interface JourneyCheckpoint {
