@@ -15,8 +15,9 @@ This living engineering report is updated on every meaningful push and audited a
 
 - **Phase 3A — Live Weather, Interactive Geographical Maps, Recovery Corrections & Journey Intelligence (`In progress`)**
   - **Milestone 1 (`Completed`, `Tested`):** Fixed both Nexa review findings on `f519b42` (Issue A: immutable scheduled departures, station exit + terminal transfer + walking + boarding buffer + booking cutoff reachability, on-demand vs. fixed-schedule separation; Issue B: pre-selection budget validation, over-budget auto-apply block, explicit approval gate) + Shared Failure Detection (`Module 24`) + Stay Aboard vs. Switch Early (`Module 26`). (`cfc4db2`).
-  - **Milestone 2 (`Completed`, `Tested`):** Server-side Open-Meteo live weather provider (`src/lib/providers/open-meteo-weather.ts` + `/api/weather` with TTL caching, request deduplication, retry, timeout, coordinate validation, and freshness states) + Winter Weather Intelligence Engine & Route-Level Weather Analysis (`src/features/weather/index.ts` + `tests/weather-intelligence.test.ts`, `54/54` tests passing).
-  - **Milestones 3–9 (`In progress`):** Verified geographic coordinates + Open-Meteo city geocoding, Leaflet + OpenStreetMap interactive maps, `/weather`, `/live-journey`, `/recovery`, enhanced Founder Demo map, and 10-domain transportation provider interfaces.
+  - **Milestone 2 (`Completed`, `Tested`):** Server-side Open-Meteo live weather provider (`src/lib/providers/open-meteo-weather.ts` + `/api/weather`) + Winter Weather Intelligence Engine & Route-Level Weather Analysis (`60939a8`).
+  - **Milestone 3 (`Completed`, `Tested`):** Verified WGS84 geographical coordinates across all required Mumbai, Pune, Delhi, Ahmedabad, Vadodara, Surat, Nashik, Bengaluru, Goa, and Lonavala hubs + clearly labelled approximate non-residential Pune home centroid + Open-Meteo city geocoding (`/api/geocode`) + custom map pin creation (`57/57` tests passing).
+  - **Milestones 4–9 (`In progress`):** Leaflet + React Leaflet interactive geographical maps, `/weather`, `/live-journey`, `/recovery`, enhanced Founder Demo map, and 10-domain transportation provider interfaces.
 
 ---
 
