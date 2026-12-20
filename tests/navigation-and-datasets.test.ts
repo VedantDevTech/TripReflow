@@ -15,6 +15,11 @@ import {
   PROBLEM_SOLUTION_STORIES,
   SIGNATURE_FEATURES,
 } from "@/data/demo/content";
+import {
+  DIGITAL_TWIN_SCENARIOS,
+  HERO_CORRIDOR_DEMO,
+  HERO_STATION_SPOTS,
+} from "@/data/demo/digital-twin";
 
 const VALID_ACTIVE_PATHS = new Set([
   "/",
@@ -127,5 +132,23 @@ describe("Landing Section Dataset Completeness", () => {
     expect(SIGNATURE_FEATURES).toHaveLength(9);
     expect(HOW_IT_WORKS_STEPS).toHaveLength(4);
     expect(LANDING_FAQ_ITEMS).toHaveLength(9);
+  });
+
+  it("enforces Phase 2A human-friendly traveller terminology across hero and digital twin datasets", () => {
+    expect(HERO_CORRIDOR_DEMO.badge).toBe("Interactive Journey Demo");
+    expect(DIGITAL_TWIN_SCENARIOS.normal.label).toBe("On time");
+    expect(HERO_STATION_SPOTS).toHaveLength(5);
+
+    const serializedPublicDemoText = JSON.stringify({
+      HERO_CORRIDOR_DEMO,
+      DIGITAL_TWIN_SCENARIOS,
+      PROBLEM_SOLUTION_STORIES,
+      SIGNATURE_FEATURES,
+      LANDING_FAQ_ITEMS,
+    });
+    expect(serializedPublicDemoText).not.toContain("Cab Bridge");
+    expect(serializedPublicDemoText).not.toContain("Nominal Operations");
+    expect(serializedPublicDemoText).not.toContain("Amazon Cognito");
+    expect(serializedPublicDemoText).not.toContain("Amazon Bedrock");
   });
 });

@@ -2,122 +2,124 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Last Updated:** 2026-12-20 (IST — Post-Nexa Phase 1 Audit Remediation)
+**Last Updated:** 2026-12-20 (IST — Phase 2A Premium UI/UX Refinement)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
 
-> **Transparency Principle:** Simulated demonstration datasets and scripted previews are never claimed as production-ready live integrations. Deterministic domain algorithms are tested against local demonstration schedules until Phase 2/3 external APIs and cloud persistence are connected.
+> **Transparency Principle:** Simulated demonstration datasets and scripted previews are never claimed as production-ready live integrations. Deterministic domain algorithms are tested against local demonstration schedules until Phase 2B/3 external APIs and cloud persistence are connected.
 
 ---
 
 ## 1. Current Development Phase
 
-- **Phase 1 — Foundation, Scalable Architecture, Brand System, Interactive Public Platform & Nexa Audit Hardening (`Completed` / `Verified`)**
-- Remediated all five Phase 1 audit items identified by independent code review (arrival-deadline `no_feasible_route` handling with midnight/date rollover, full search-parameter integration & passenger/vehicle fare math, dynamic alternative-specific Last Safe Decision Window, 6-constraint Recovery Engine validation, and 10 new regression tests).
+- **Phase 2A — Premium Commercial UI/UX & Human-Friendly Language Refinement (`Completed` / `Verified`)**
+- Preserved all Phase 1 domain engines, Nexa audit corrections, and 25 unit/regression tests while elevating the visual hierarchy, hero desktop-viewport ergonomics, interactive corridor transportation visualization, customer-facing plain-English copy, and split-screen authentication UX.
 
 ---
 
 ## 2. Completed Features
 
 - **Project & Build Foundation (`Completed`, `Tested`):** Next.js 15 App Router (`-p 3001`), React 19, strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), Tailwind CSS 3.4, `shadcn/ui` Radix primitives, `motion/react` with reduced-motion support, ESLint, and Vitest.
-- **Original TripReflow SVG Brand Identity & Design Tokens (`Completed`, `Tested`):** Custom SVG brand suite (`public/brand/*`, `src/app/icon.svg`, `<TripReflowLogo />`), Midnight Navy (`#081B33`), Royal Blue (`#2563EB`), Travel Teal (`#00B8A9`) + WCAG AA Accessible Teal (`#007F75` / `#00665E`), bundled Geist Sans & Geist Mono (`tabular-nums`), light theme + `.dark` CSS tokens.
-- **Date-Aware Multimodal Search & Deadline Engine (`Completed`, `Tested` — Operating on `Simulated` Demo Schedules):**
-  - Connects all form inputs (`modeFilter`, `fromLocation`, `toLocation`, mandatory `viaStop`, `departureDate`, `departureTime`, `arrivalDeadlineDate`, `arrivalDeadline`, `passengers`, and `preference`) directly to `searchAndRankDemoRoutes` (`src/features/routing/route-engine.ts`).
-  - Handles multi-day leg progression and midnight/year-end calendar rollovers (`2026-12-31` → `2027-01-01`).
-  - Never silently returns deadline-violating routes as `matched`; returns explicit `status: "no_feasible_route"` with `routes: []` and separates `infeasibleRoutes` carrying exact `deadlineShortfallMinutes` and `infeasibilityReasons`.
-  - Computes multi-passenger group fares distinguishing per-seat tickets (rail, flight, bus, metro) from shared-capacity vehicles (cabs up to 4 passengers, autos up to 3 passengers).
-- **Deterministic Fog Mode Transfer, Dynamic Decision Window & Recovery Engine (`Completed`, `Tested` — Operating on `Simulated` Demo Alternatives):**
-  - Exact transfer arithmetic (`Effective Arrival`, `Effective Departure`, `Available Transfer`, `Remaining Buffer / Shortfall`) in `src/features/simulation/transfer-engine.ts`.
-  - Replaced static 45-minute subtraction with dynamic, alternative-specific **Last Safe Decision Window** (`src/features/recovery/index.ts`) computed from alternative departure time, transfer duration, booking cutoff, station/airport reporting lead, weather + telemetry uncertainty buffer, and current journey checkpoint position.
-  - Validates recovery alternatives across 6 constraints: reachable intermediate station sequence, departure feasibility (rejecting already-departed services), transfer + reporting lead slack, destination arrival deadlines, incremental passenger/vehicle budget caps, and seat/berth inventory availability.
-- **13-Section Interactive Public Landing Page, `/demo` Guest Sandbox, Configuration-Aware Auth Entry Screens (`/login`, `/signup`, `/forgot-password`), and Legal Pages (`/privacy`, `/terms`) (`Completed`, `Tested`).**
+- **Original TripReflow Brand Identity & Design Tokens (`Completed`, `Tested`):** Custom SVG brand suite (`public/brand/*`, `src/app/icon.svg`, `<TripReflowLogo />`), Midnight Navy (`#081B33`), Royal Blue (`#2563EB`), Travel Teal (`#00B8A9`) + WCAG AA Accessible Teal (`#007F75` / `#00665E`), bundled Geist Sans & Geist Mono (`tabular-nums`), consistent `rounded-xl` controls, and prepared `.dark` CSS tokens.
+- **Phase 2A Upgraded Interactive Transportation Visualization (`Completed`, `Simulated`, `Tested`):**
+  - Compact above-the-fold split-layout Hero (`src/components/landing/hero-section.tsx`) fitting desktop/laptop viewports (`1366px`, `1440px`, `1920px`).
+  - Geographical SVG background contours (Western India Arabian Sea coastline, Sahyadri/Western Ghats elevation arcs, northern plains reference lines).
+  - Animated vector train movement along the active corridor + connecting-cab badge on the `Kalyan → Vasai Road` bypass arc, respecting `useReducedMotion()`.
+  - Interactive keyboard-focusable and hoverable station nodes (`Pune`, `Kalyan Jn`, `Mumbai Central`, `Vasai Road`, `New Delhi`) plus clickable Lonavala winter-fog disruption indicator with live station transfer inspector bar.
+  - Clear visual legend distinguishing **Original route** vs. **Alternative connection** with smooth animated transitions between **On time** and **Fog delay (+55m)**.
+- **Phase 2A Customer-Facing Human-Friendly Language Overhaul (`Completed`, `Tested`):**
+  - Audited every public page (`/`, `/demo`, `/login`, `/signup`, `/forgot-password`, `/privacy`, `/terms`) and replaced developer/system jargon (`Multi-hop route synthesis` → `Connected travel routes`, `Winter fog buffer engine` → `Winter delay alerts`, `Intermediate hub recovery` → `Alternative connections`, `Nominal` → `On time`, `Interactive Corridor Demo` → `Interactive Journey Demo`, `Cab Bridge` → `Connecting cab`, `Decision Guidance` → `Recommended Next Step`, `Train Telemetry Freshness` → `Live Update Status`, etc.).
+  - Replaced negative shortfall notation (`-50 min`, `-15m Shortfall`) across UI cards with clear natural phrasing (`Misses connection by 50 min`, `Mumbai transfer missed by 15m`, `Arrives 3h after your deadline`).
+  - Replaced the developer route-path table on `/demo` with a traveller-friendly **Coming Next** feature preview while keeping `PLATFORM_ROUTE_REGISTRY` intact in `src/config/navigation.ts`.
+- **Phase 2A Split-Screen Authentication Refinement (`Completed`, `Requires external API`):**
+  - Upgraded `AuthShell` (`src/components/shared/auth-shell.tsx`) with an original subtle connected-route SVG illustration on the Midnight Navy panel, balanced vertical centering, and a compact availability bar replacing the large yellow configuration banner.
+  - Upgraded `LoginForm`, `SignupForm`, and `ForgotPasswordForm` (`src/components/shared/auth-forms.tsx`) with password visibility toggles (`Eye`/`EyeOff`), `Remember me` checkbox, `mode: "onTouched"` inline validation, accessible `aria-invalid`/`aria-describedby`/`role="alert"` error states, `Loader2` loading states, prominent Guest Demo access, and honest disabled states (`Available Soon`) while cloud auth is unconfigured.
+- **Deterministic Search, Dynamic Last Safe Decision Window & 6-Constraint Recovery Engines (`Completed`, `Tested` — Operating on `Simulated` Demo Data):** All Phase 1 + Nexa audit mathematical engines remain intact and verified.
 
 ---
 
 ## 3. Features In Progress
 
-- **Transition Planning for Phase 2 External Data Adapters (`In progress` — Architectural Preparation):** Provider contracts (`src/lib/providers/types.ts`) and AWS readiness checks (`src/lib/aws/config.ts`) are prepared; live HTTP provider wiring begins in Phase 2.
+- **Phase 2B Live Provider & Cloud Authentication Wiring (`Planned` / `Next Phase`):** Connecting Amazon Cognito, DynamoDB, Open-Meteo, and authorized transit APIs to transition disabled auth actions and sample routes to live data.
 
 ---
 
-## 4. Modified Files (Current Audit Remediation Milestone)
+## 4. Modified Files (Phase 2A Milestone)
 
-- `src/types/journey.ts` — Added `EvaluatedCandidateRoute`, `InfeasibleCandidateRoute`, `JourneyCheckpoint`, `DecisionWindowEvaluation`, `EvaluatedRecoveryAlternative`, and enriched `RecoveryAlternative` / `CandidateRoute` fields.
-- `src/lib/utils/index.ts` — Added UTC-safe ISO calendar date arithmetic (`parseISODateUTC`, `addCalendarDaysISO`, `diffCalendarDaysISO`, `getDayOfWeekISO`).
-- `src/lib/validation/schemas.ts` — Added `arrivalDeadlineDate` validation to `journeySearchSchema`.
-- `src/data/demo/search-routes.ts` — Added explicit `intermediateHubs`, `operatingDaysOfWeek`, and `pricingModel` / `vehicleCapacity` metadata on demonstration legs.
-- `src/data/demo/fog-simulator.ts` — Added ordered Leg 1 `checkpoints` (`PUNE` → `LNL` → `KYN` → `TNA` → `DDR` → `MMCT`) and structured transfer, booking cutoff, reporting lead, and seat inventory metadata on demo recovery alternatives (including a sold-out control item).
-- `src/features/routing/route-engine.ts` — Fixed arrival-deadline bug (`no_feasible_route` + shortfall separation), integrated `departureDateISO`, `departureTime24`, `viaStop`, and multi-passenger fare calculation, and added monotonic midnight rollover handling.
-- `src/features/recovery/index.ts` — Implemented `evaluateRecoveryOptions` and dynamic alternative-specific Last Safe Decision Window calculation across all 6 feasibility dimensions.
-- `src/features/simulation/transfer-engine.ts` — Integrated dynamic decision-window and recovery evaluation into `evaluateTransferConnection`, handling expired/unavailable recovery states.
-- `src/components/landing/journey-search-section.tsx` — Connected all form inputs (`departureDate`, `departureTime`, `arrivalDeadlineDate`, `arrivalDeadline`, `viaStop`, `passengers`) to `searchAndRankDemoRoutes` and added UI rendering for `no_feasible_route` and separated infeasible shortfalls.
-- `src/components/landing/fog-simulator-section.tsx` — Added Current Train 1 Position selector and Max Recovery Extra Spend filter; rendered dynamic per-alternative decision deadlines and separated feasible vs. excluded/expired/sold-out alternatives.
-- `tests/nexa-audit-regressions.test.ts` — Added 10 regression tests covering all 7 Nexa review scenarios.
-- `docs/DEVELOPMENT_PROGRESS.md` — Updated engineering status ledger accurately.
-
----
-
-## 5. Pending Requirements (Phase 2 & Phase 3)
-
-- Live transit timetable, fare, seat-availability, and train running-status integrations (`Requires external API`).
-- Live Open-Meteo visibility and fog weather API ingestion (`Requires external API`).
-- Interactive Leaflet + OpenStreetMap corridor route maps (`Planned — Phase 2`).
-- Amazon Cognito authentication + Google OAuth session handling (`Requires external API`).
-- Amazon DynamoDB persistence for user journeys, change history, and shared vehicle caches (`Planned — Phase 2`).
-- Amazon Bedrock natural-language Mission Planner & Multilingual Travel Copilot (`Requires external API — Phase 3`).
-- EventBridge, SQS, Lambda, SNS background disruption monitoring and S3 ticket PNR document extraction (`Planned — Phase 3`).
-- Implementation of authenticated workspace routes (`/dashboard`, `/plan`, `/mission-planner`, `/routes`, `/live-journey`, `/recovery`, `/simulator`, `/weather`, `/assistant`, `/journeys`, `/documents`, `/expenses`, `/groups`, `/community`, `/notifications`, `/settings`).
+- `src/components/landing/hero-section.tsx` — Refined hero viewport proportions and upgraded interactive geographical SVG corridor map with station hover/focus inspection, animated train/cab icons, legend, and reduced-motion support.
+- `src/data/demo/digital-twin.ts` — Added `HERO_STATION_SPOTS` metadata and updated Hero & Digital Twin copy to plain traveller language (`On time`, `Interactive Journey Demo`, `Connecting cab`).
+- `src/data/demo/content.ts` — Rewrote Problem Stories, Signature Features, How It Works, and FAQ answers in clear, non-technical traveller language while preserving honest demo disclosures.
+- `src/data/demo/dashboard.ts` & `src/components/landing/dashboard-preview-section.tsx` — Updated dashboard labels and Copilot English response to natural missed-connection phrasing.
+- `src/data/demo/multimodal.ts` & `src/components/landing/multimodal-comparison-section.tsx` — Refined category badges and plain-English descriptions.
+- `src/data/demo/fog-simulator.ts`, `src/features/simulation/transfer-engine.ts`, `src/features/recovery/index.ts`, & `src/components/landing/fog-simulator-section.tsx` — Replaced negative shortfall notation and telemetry jargon with natural-language missed-connection phrasing while preserving engine properties for programmatic tests.
+- `src/features/routing/route-engine.ts` & `src/components/landing/journey-search-section.tsx` — Refined no-match and pending-city messages into clear traveller language.
+- `src/components/landing/mission-planner-section.tsx`, `src/components/landing/digital-twin-section.tsx`, & `src/components/landing/demo-workspace-client.tsx` — Removed developer architecture copy from public views and unified card/control styling.
+- `src/components/ui/button.tsx` — Standardized `rounded-xl` button geometry to match form inputs.
+- `src/lib/validation/schemas.ts`, `src/components/shared/auth-shell.tsx`, `src/components/shared/auth-forms.tsx`, `src/app/(auth)/login/page.tsx`, `src/app/(auth)/signup/page.tsx`, `src/app/(auth)/forgot-password/page.tsx` — Refined split-screen auth UX, route illustration, password visibility toggle, remember-me control, accessible inline errors, and honest disabled states.
+- `src/app/privacy/page.tsx` & `src/app/terms/page.tsx` — Updated informational copy for clarity and consistency.
+- `tests/navigation-and-datasets.test.ts` — Added Phase 2A terminology & station-spot regression assertions.
+- `docs/DEVELOPMENT_PROGRESS.md` — Updated engineering progress ledger.
 
 ---
 
-## 6. Working Frontend Routes (Phase 1)
+## 5. Pending Requirements (Phase 2B & Phase 3)
+
+- Live Amazon Cognito & Google OAuth backend session integration (`Requires external API`).
+- Amazon DynamoDB persistence for saved trips and shared transit caches (`Planned`).
+- Live Open-Meteo fog/visibility API integration (`Requires external API`).
+- Interactive Leaflet + OpenStreetMap corridor route maps (`Planned`).
+- Authorized Rail, Flight, Metro, and Bus schedule/running-status API adapters (`Requires external API`).
+- Amazon Bedrock live natural-language trip planning & multilingual assistant (`Requires external API — Phase 3`).
+- Authenticated workspace pages (`/dashboard`, `/plan`, `/mission-planner`, `/routes`, `/live-journey`, `/recovery`, `/simulator`, `/weather`, `/assistant`, `/journeys`, `/documents`, `/expenses`, `/groups`, `/community`, `/notifications`, `/settings`).
+
+---
+
+## 6. Working Frontend Routes
 
 | Route | HTTP Status | Backing Data / Mode | Description |
 |---|---|---|---|
-| `/` | `200 OK` | Deterministic engines + `Simulated` demo datasets | 13-section public landing experience |
-| `/demo` | `200 OK` | Deterministic engines + `Simulated` demo datasets | Zero-login tabbed Guest Sandbox |
-| `/login` | `200 OK` | Client Zod validation + server env readiness check | Auth entry screen (`Requires external API` for Cognito session) |
-| `/signup` | `200 OK` | Client Zod validation + server env readiness check | Registration entry screen (`Requires external API` for Cognito) |
-| `/forgot-password` | `200 OK` | Client Zod validation + server env readiness check | Password recovery entry screen (`Requires external API`) |
-| `/privacy` | `200 OK` | Static informational | Phase 1 Privacy Policy |
-| `/terms` | `200 OK` | Static informational | Phase 1 Terms of Service |
-| `/icon.svg` | `200 OK` | Static SVG asset | Brand vector favicon |
+| `/` | `200 OK` | Deterministic engines + `Simulated` sample datasets | Polished 13-section public landing page |
+| `/demo` | `200 OK` | Deterministic engines + `Simulated` sample datasets | Zero-login interactive Guest Demo |
+| `/login` | `200 OK` | Inline Zod validation + honest disabled submit (`Requires external API`) | Split-screen Sign In with password toggle & Remember me |
+| `/signup` | `200 OK` | Inline Zod validation + honest disabled submit (`Requires external API`) | Split-screen Create Account with password toggle |
+| `/forgot-password` | `200 OK` | Inline Zod validation + honest disabled submit (`Requires external API`) | Split-screen Password Reset |
+| `/privacy` | `200 OK` | Static informational | Clear traveller Privacy Policy |
+| `/terms` | `200 OK` | Static informational | Clear traveller Terms of Service |
+| `/icon.svg` | `200 OK` | Static SVG asset | Vector brand favicon |
 
 ---
 
 ## 7. Backend Implementation Status
 
-- **Next.js App Router Node Server (`Completed`):** Configured on port `3001` without static export lock-in.
-- **Server Environment Readiness Check (`Completed`):** `getServerIntegrationReadiness()` in `src/lib/aws/config.ts`.
-- **Cloud Database, Auth Callbacks, API Route Handlers & Background Workers (`Planned` / `Requires external API`):** Not yet provisioned or wired to external services; zero cloud resources deployed per instructions.
+- **Next.js 15 Node Server (`Completed`):** Runs on port `3001` (`next dev -p 3001` / `next start -p 3001`) ready for AWS EC2 deployment.
+- **Server Environment Readiness Check (`Completed`):** `getServerIntegrationReadiness()` in `src/lib/aws/config.ts` controls whether auth submit actions are enabled or honestly disabled.
+- **Database, Auth Session & Background Workers (`Planned` / `Requires external API`):** Scheduled for Phase 2B/3; zero paid cloud infrastructure deployed.
 
 ---
 
 ## 8. API Integration Status
 
-| Service / Provider | Status | Current Phase 1 Behavior |
+| Service / Provider | Status | Current Behavior |
 |---|---|---|
-| **Authorized Rail / Bus / Metro / Flight APIs** | `Requires external API` | Uses labeled local demo catalog (`src/data/demo/`); rejects unsupported cities honestly |
-| **Open-Meteo Weather API** | `Requires external API` | Visibility classifier implemented & tested; UI uses manual weather selector in simulator |
-| **Amazon Cognito & Google OAuth** | `Requires external API` | Displays transparent configuration banner; never fakes login or stores passwords |
-| **Amazon DynamoDB** | `Planned` | Stateless browser session in Phase 1 |
-| **Amazon Bedrock** | `Requires external API` | Scripted Mission Planner & Copilot previews clearly badged as simulated |
-| **EventBridge / SQS / SNS / Lambda / S3** | `Planned` | Documented in `.env.example` and `docs/API_INTEGRATIONS.md` |
+| **Amazon Cognito & Google OAuth** | `Requires external API` | Compact availability notice shown; auth submit buttons honestly disabled until configured |
+| **Authorized Rail / Bus / Metro / Flight APIs** | `Requires external API` | Operates on labeled sample routes; unsupported cities show a friendly "coming soon" state |
+| **Open-Meteo Weather API** | `Requires external API` | Visibility classifier tested; simulator provides interactive weather buttons |
+| **Amazon DynamoDB** | `Planned` | Browser-session state in Phase 2A |
+| **Amazon Bedrock** | `Requires external API` | Clearly labeled sample trip plan & multilingual preview |
 
 ---
 
 ## 9. Real versus Simulated Functionality
 
-### Real Deterministic Logic (Implemented & Unit-Tested in TypeScript)
-- Date-aware multi-leg timestamp progression, midnight/year-end rollover math, arrival-deadline shortfall calculation, `no_feasible_route` detection, mandatory `viaStop` matching, departure-time cutoff filtering, and per-seat vs. shared-vehicle multi-passenger fare calculation (`src/features/routing/route-engine.ts`).
-- Transfer margin arithmetic (`Effective Arrival`, `Effective Departure`, `Available Transfer`, `Remaining Buffer / Shortfall`), weather/freshness safety cushions, dynamic alternative-specific Last Safe Decision Window calculation, and 6-constraint recovery feasibility evaluation (`src/features/simulation/transfer-engine.ts`, `src/features/recovery/index.ts`).
-- Zod schema validation on search and auth entry forms (`src/lib/validation/schemas.ts`).
+### Real Deterministic Functionality (`Completed`, `Tested`)
+- Date-aware multi-leg schedule progression, midnight/year-end rollovers, `no_feasible_route` detection with exact minute differences, stopover hub matching, departure-time filtering, and per-seat vs. shared-vehicle group fare math (`src/features/routing/route-engine.ts`).
+- Transfer margin arithmetic, weather/update safety cushions, dynamic alternative-specific Last Safe Decision Window calculation, and 6-constraint recovery validation (`src/features/simulation/transfer-engine.ts`, `src/features/recovery/index.ts`).
+- Interactive SVG station hover/focus inspection, password visibility toggles, inline accessible form validation, and reduced-motion adaptations.
 
-### Simulated / Scripted Functionality (Not Production-Live)
-- All schedules, train numbers, fares, seat counts, and corridor checkpoints in `src/data/demo/*` are static illustrative demonstration datasets (`isIllustrativeDemo: true`).
-- Route search operates over the local demo catalog rather than a live nationwide multi-operator graph solver.
-- Hero corridor toggle, Journey Digital Twin scenarios, Dashboard preview metrics, AI Mission Planner itinerary, and Multilingual Copilot responses are scripted demonstrations.
+### Simulated / Sample Functionality (Clearly Disclosed in UI)
+- Corridor timetables, train numbers, platform numbers, fares, and seat counts in `src/data/demo/*` are static illustrative sample datasets.
+- Smart Trip Planner (9-step IIT Bombay → Coditas Pune plan), Connected Journey Tracker scenarios, and Dashboard previews use scripted sample data.
 
 ---
 
@@ -138,10 +140,10 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `3` test files passed, `25/25` tests passed (`0` failures).**
+- **Result:** **PASS — `3` test files passed, `26/26` tests passed (`0` failures).**
   - `tests/transfer-engine.test.ts` (`10` passed)
-  - `tests/navigation-and-datasets.test.ts` (`5` passed)
-  - `tests/nexa-audit-regressions.test.ts` (`10` passed — covers `no_feasible_route` deadline shortfalls, `2026-12-31` → `2027-01-01` midnight rollover, implicit leg midnight rollover, 3-pax vs 5-pax shared-cab/per-seat fares, seat-count inventory rejection, mandatory `viaStop` filtering, uncertainty-shifted dynamic decision deadlines, unreachable passed stations & already-departed alternatives, dual-train delay propagation, and recovery arrival-deadline + budget-cap exclusions)
+  - `tests/nexa-audit-regressions.test.ts` (`10` passed)
+  - `tests/navigation-and-datasets.test.ts` (`6` passed — includes Phase 2A plain-language & hero station-spot assertions)
 
 ---
 
@@ -154,24 +156,23 @@ This living engineering report is updated on every meaningful push and audited a
 
 ## 14. Known Bugs
 
-- **None currently open.** All 5 issues from Nexa's Phase 1 review have been resolved and locked down with automated regression tests.
+- **None identified** across TypeScript, ESLint, Vitest (`26/26`), or production build checks.
 
 ---
 
 ## 15. Technical Limitations
 
-1. **Demonstration Catalog Scope:** Search and recovery engines evaluate preloaded corridor records (`Pune`, `Mumbai`, `Delhi`, `Nashik`, `Bengaluru`, `Goa`) rather than live external carrier databases; dynamic graph construction across arbitrary station pairs requires Phase 2 transit feed ingestion.
-2. **Client-Memory State Only:** Simulator sliders and search filters reset on full page reload until URL query persistence and DynamoDB storage are added in Phase 2.
-3. **No Live Auth or Booking:** Cognito authentication, live PNR parsing, and partner booking handoffs require external credentials in later phases.
+1. **Sample Route Coverage:** Only preloaded sample corridors (`Pune`, `Mumbai`, `Delhi`, `Nashik`, `Bengaluru`, `Goa`) return itineraries until live transit APIs are connected.
+2. **Authentication Disabled Pending Backend Setup:** Sign-in, registration, and password reset buttons remain intentionally disabled until Amazon Cognito credentials are configured in the next phase; Guest Demo works without login.
+3. **Session Persistence:** Interactive simulator and search selections live in client state until URL sync and DynamoDB persistence are added.
 
 ---
 
-## 16. Next Development Steps
+## 16. Next Development Steps (Phase 2B)
 
-1. Build Phase 2 standalone `/simulator` and `/routes` workspaces with URL search-param synchronization for shareable scenarios.
-2. Implement server-side Open-Meteo weather Route Handler (`/api/weather`) to drive corridor visibility and fog cushions from live meteorological data.
-3. Integrate Leaflet + OpenStreetMap interactive corridor mapping and expand multi-hop graph routing over normalized GTFS/rail datasets.
-4. Connect Amazon Cognito and Amazon DynamoDB for authenticated traveller accounts and persistent Journey Digital Twins.
+1. Connect **Amazon Cognito** (Email/Password + federated Google OAuth) and server session handling to activate `/login`, `/signup`, `/forgot-password`, and `/dashboard`.
+2. Wire **Amazon DynamoDB** tables to persist saved journeys and active delay-monitoring subscriptions.
+3. Integrate **Open-Meteo** live weather/fog visibility Route Handlers and **Leaflet + OpenStreetMap** interactive route maps.
 
 ---
 
@@ -179,30 +180,30 @@ This living engineering report is updated on every meaningful push and audited a
 
 | # | Module | Classification | Notes |
 |---|---|---|---|
-| 01 | Intelligent Multimodal Journey Planner | `Simulated` (Demo catalog), `Requires external API`, `Tested` | Engine filters/ranks real constraints over demo routes |
-| 02 | Natural-Language AI Mission Planner | `Simulated` (Scripted preview), `Requires external API` | Live Bedrock generation planned in Phase 3 |
-| 03 | Journey Digital Twin | `Simulated` (Interactive scenarios), `Planned` (DynamoDB) | Stateful persistence planned in Phase 2 |
-| 04 | Predictive Connection Risk Engine | `Completed` (Deterministic core math), `Tested` | Requires live train telemetry API in Phase 2 |
-| 05 | Intelligent Journey Recovery Engine | `Completed` (6-constraint validator), `Simulated` (Demo options), `Tested` | Validates station, time, transfer, deadline, budget & seats |
-| 06 | Last Safe Decision Window | `Completed` (Dynamic per-alternative cutoff), `Tested` | Driven by departure, transfer, booking, reporting & uncertainty |
-| 07 | Sleep & Personal Schedule Optimization | `Simulated` (Mission preview), `Planned` (Solver) | Phase 2/3 |
-| 08 | Reverse Journey Planning | `Completed` (Date-aware `arriveBy` filter & shortfall), `Tested` | Full graph backward-search planned in Phase 2 |
-| 09 | Interactive What-If Simulator | `Completed`, `Tested` | Phase 1 |
-| 10 | Winter Weather & Fog Intelligence | `Completed` (Cushion & visibility rules), `Requires external API` (Open-Meteo), `Tested` | Phase 1 rules + Phase 2 live API |
-| 11 | Data Confidence & Reliability Engine | `Completed`, `Tested` | Grades `live`, `recent`, `stale`, `insufficient` |
+| 01 | Intelligent Multimodal Journey Planner | `Simulated` (Sample catalog), `Requires external API`, `Tested` | Real date/stop/deadline/fare engine over sample routes |
+| 02 | Natural-Language AI Mission Planner | `Simulated` (Sample preview), `Requires external API` | Live Bedrock generation planned in Phase 3 |
+| 03 | Journey Digital Twin | `Simulated` (Interactive tracker preview), `Planned` (DynamoDB) | Persistence planned in Phase 2B |
+| 04 | Predictive Connection Risk Engine | `Completed` (Deterministic core math), `Tested` | Live train feed planned in Phase 2B |
+| 05 | Intelligent Journey Recovery Engine | `Completed` (6-constraint validator), `Simulated` (Sample options), `Tested` | Validates stop, departure, transfer, deadline, budget & seats |
+| 06 | Last Safe Decision Window | `Completed` (Dynamic per-option cutoff), `Tested` | Driven by departure, transfer, booking, reporting & uncertainty |
+| 07 | Sleep & Personal Schedule Optimization | `Simulated` (Sample 9-step plan), `Planned` (Solver) | Phase 2B/3 |
+| 08 | Reverse Journey Planning | `Completed` (Date-aware `arriveBy` filter & difference), `Tested` | Full graph solver planned in Phase 2B |
+| 09 | Interactive What-If Simulator | `Completed`, `Tested` | Phase 1 + Phase 2A UX polish |
+| 10 | Winter Weather & Fog Intelligence | `Completed` (Cushion & visibility rules), `Requires external API` (Open-Meteo), `Tested` | Live API in Phase 2B |
+| 11 | Data Confidence & Reliability Engine | `Completed`, `Tested` | Human-friendly live/recent/older/offline states |
 | 12 | Journey Resilience Score | `Completed` (Deterministic composite index), `Tested` | Phase 1 |
-| 13 | Multilingual AI Travel Copilot | `Simulated` (Scripted EN/HI/MR preview), `Requires external API` | Phase 3 (Bedrock) |
-| 14 | Ticket & Travel Document Intelligence | `Planned`, `Requires external API` | Phase 3 (S3 + parser) |
-| 15 | Family & Group Journey Management | `In progress` (Multi-passenger seat/vehicle fare & inventory math `Completed`, `Tested`; shared group workspace `Planned`) | Phase 1 math + Phase 3 collaboration |
+| 13 | Multilingual AI Travel Copilot | `Simulated` (EN/HI/MR preview), `Requires external API` | Phase 3 |
+| 14 | Ticket & Travel Document Intelligence | `Planned`, `Requires external API` | Phase 3 |
+| 15 | Family & Group Journey Management | `In progress` (Multi-passenger seat/vehicle fare & seat checks `Completed`, `Tested`; shared trips `Planned`) | Phase 1/2A + Phase 3 |
 | 16 | Community Disruption Intelligence | `Planned` | Phase 3 |
-| 17 | Travel Financial Intelligence | `In progress` (Group fare & recovery budget cap `Completed`, `Tested`; TDR rules `Planned`) | Phase 1 + Phase 2 |
+| 17 | Travel Financial Intelligence | `In progress` (Group fares & recovery budget cap `Completed`, `Tested`; TDR rules `Planned`) | Phase 1/2A + Phase 2B |
 | 18 | Smart Notifications & Offline Access | `Planned`, `Requires external API` (SNS) | Phase 3 |
-| 19 | Multi-Hop Interconnected Route Discovery | `Simulated` (Curated hub routes + `viaStop` filter), `Requires external API`, `Tested` | Full graph search planned in Phase 2 |
-| 20 | Multimodal Transportation Comparison | `Completed` (Interactive UI), `Simulated` (Illustrative fares), `Tested` | Phase 1 |
-| 21 | Nearby Transportation Hub Discovery | `Simulated` (Static hub metadata), `Planned` (Geo radius search) | Phase 1 metadata + Phase 2 geo |
+| 19 | Multi-Hop Interconnected Route Discovery | `Simulated` (Sample hub routes + stopover filter), `Requires external API`, `Tested` | Graph search in Phase 2B |
+| 20 | Multimodal Transportation Comparison | `Completed` (Interactive UI), `Simulated` (Sample fares), `Tested` | Phase 1 + Phase 2A UX polish |
+| 21 | Nearby Transportation Hub Discovery | `Simulated` (Hub metadata), `Planned` (Geo search) | Phase 2B |
 | 22 | Door-to-Door Cost & Time Optimization | `Completed` (Preference & per-vehicle/seat ranking), `Tested` | Phase 1 |
-| 23 | Live Transportation Data Aggregation | `Planned`, `Requires external API` | Phase 2 |
-| 24 | Shared Failure Detection for Backup Routes | `In progress` (`tracksSecondTrainDelay` correlation modeled; corridor-wide block correlation `Planned`) | Phase 1/2 |
-| 25 | Minimum Constraint Relaxation | `In progress` (Exact deadline/budget shortfall reporting `Completed`, `Tested`; automated minimal-relaxation solver `Planned`) | Phase 1 shortfalls + Phase 3 solver |
-| 26 | Stay Aboard vs. Intermediate Station Switching | `Completed` (Checkpoint reachability & Kalyan/Dadar vs Terminal math), `Simulated` (Demo corridor), `Tested` | Phase 1 engine + Phase 2 live feeds |
-| 27 | Journey Change History & Explanation | `Simulated` (Digital Twin log), `Planned` (DynamoDB audit log) | Phase 1 preview + Phase 2 |
+| 23 | Live Transportation Data Aggregation | `Planned`, `Requires external API` | Phase 2B |
+| 24 | Shared Failure Detection for Backup Routes | `In progress` (`tracksSecondTrainDelay` modeled; corridor block correlation `Planned`) | Phase 2B |
+| 25 | Minimum Constraint Relaxation | `In progress` (Closest-option arrival/budget difference reporting `Completed`, `Tested`; auto-solver `Planned`) | Phase 3 |
+| 26 | Stay Aboard vs. Intermediate Station Switching | `Completed` (Checkpoint reachability & Kalyan/Dadar vs Terminal math), `Simulated` (Sample route), `Tested` | Phase 1/2A |
+| 27 | Journey Change History & Explanation | `Simulated` (Recent updates log), `Planned` (DynamoDB log) | Phase 2B |
