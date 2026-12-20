@@ -93,8 +93,8 @@ export interface SimulatorQuickScenario {
 export const SIMULATOR_QUICK_SCENARIOS: SimulatorQuickScenario[] = [
   {
     id: "baseline-on-time",
-    label: "On Schedule (0m / 0m)",
-    badge: "+40m buffer",
+    label: "On time (0m / 0m)",
+    badge: "40m cushion",
     firstTrainDelayMinutes: 0,
     secondTrainDelayMinutes: 0,
     requiredTransferMinutes: 20,
@@ -104,8 +104,8 @@ export const SIMULATOR_QUICK_SCENARIOS: SimulatorQuickScenario[] = [
   },
   {
     id: "train1-90m-late",
-    label: "Train 1 +90m Delay",
-    badge: "50m shortfall",
+    label: "Train 1 delayed 90m",
+    badge: "Misses by 50m",
     firstTrainDelayMinutes: 90,
     secondTrainDelayMinutes: 0,
     requiredTransferMinutes: 20,
@@ -116,7 +116,7 @@ export const SIMULATOR_QUICK_SCENARIOS: SimulatorQuickScenario[] = [
   {
     id: "both-delayed-90-120",
     label: "Train 1 +90m, Train 2 +120m",
-    badge: "+70m buffer",
+    badge: "70m cushion",
     firstTrainDelayMinutes: 90,
     secondTrainDelayMinutes: 120,
     requiredTransferMinutes: 20,
@@ -126,8 +126,8 @@ export const SIMULATOR_QUICK_SCENARIOS: SimulatorQuickScenario[] = [
   },
   {
     id: "telemetry-gap",
-    label: "Incomplete Telemetry + Mist",
-    badge: "Insufficient data",
+    label: "No live updates + Mist",
+    badge: "Check station board",
     firstTrainDelayMinutes: 35,
     secondTrainDelayMinutes: 0,
     requiredTransferMinutes: 20,
@@ -141,7 +141,7 @@ export const FOG_MODE_RECOVERY_ALTERNATIVES: RecoveryAlternative[] = [
   {
     id: "rec-kalyan-vasai-intercept",
     strategyType: "intermediate_intercept",
-    title: "Alight Early at Kalyan → Cab to Vasai Road Intercept",
+    title: "Switch Early at Kalyan → Connecting Cab to Vasai Road",
     switchingPoint: "Kalyan Junction (KYN)",
     switchingStationCode: "KYN",
     switchingStationSequence: 2,
@@ -230,7 +230,7 @@ export const FOG_MODE_RECOVERY_ALTERNATIVES: RecoveryAlternative[] = [
   {
     id: "rec-tatkal-waitlist-closed",
     strategyType: "next_available_rail",
-    title: "11:10 AM Fast Superfast (Demo Sold-Out Check)",
+    title: "11:10 AM Morning Superfast (Full / Sold Out)",
     switchingPoint: "Mumbai Terminal (MMCT)",
     switchingStationCode: "MMCT",
     switchingStationSequence: 5,

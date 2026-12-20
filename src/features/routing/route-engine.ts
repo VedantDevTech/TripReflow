@@ -498,20 +498,20 @@ function buildNoFeasibleMessage(params: {
   );
 
   if (resolvedDeadlineSummary && closestDeadlineMiss?.deadlineShortfallMinutes) {
-    return `No connected route arrives by ${resolvedDeadlineSummary}. The earliest option misses your deadline by ${formatDurationMinutes(
+    return `No connected journey arrives by ${resolvedDeadlineSummary}. The earliest option arrives ${formatDurationMinutes(
       closestDeadlineMiss.deadlineShortfallMinutes
-    )}. See infeasible alternatives and exact shortfalls below.`;
+    )} after your deadline. Closest options are listed below.`;
   }
 
   if (viaStop) {
-    return `No connected route on this corridor passes through "${viaStop}" within your requested window. Review corridor alternatives and constraint mismatches below.`;
+    return `No connected journey on this route stops at "${viaStop}" after your selected departure time. Closest options are listed below.`;
   }
 
   if (modeFilter !== "all") {
-    return `No "${modeFilter}" route satisfied your departure/schedule constraints on this corridor. Review available multimodal alternatives below.`;
+    return `No "${modeFilter}" option matched your selected times on this route. Other connected options are listed below.`;
   }
 
-  return "No demonstration route satisfied all requested departure and schedule constraints. Review the closest corridor options and shortfalls below.";
+  return "No sample route matched all of your selected timing preferences. Closest options are listed below.";
 }
 
 export function resolveStationHub(

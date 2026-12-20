@@ -41,10 +41,10 @@ const WEATHER_OPTIONS: { id: WeatherCondition; label: string }[] = [
 ];
 
 const FRESHNESS_OPTIONS: { id: DataFreshness; label: string }[] = [
-  { id: "live", label: "Live (<2m)" },
-  { id: "recent", label: "Recent (8m)" },
-  { id: "stale", label: "Stale (25m+)" },
-  { id: "insufficient", label: "Insufficient" },
+  { id: "live", label: "Live now (<2m)" },
+  { id: "recent", label: "8 mins ago" },
+  { id: "stale", label: "25+ mins ago" },
+  { id: "insufficient", label: "No live updates" },
 ];
 
 const BUDGET_CAPS: { label: string; value: number | undefined }[] = [
@@ -137,10 +137,10 @@ export function FogSimulatorSection() {
       <div className="container space-y-10">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeader
-            eyebrow="Official Fog Mode What-If Simulator"
-            title="Test winter connection delays with real transfer arithmetic."
-            description="Adjust upstream and onward delays, transfer duration, current train position, fog visibility, and recovery budget caps to inspect dynamic decision cutoffs."
-            demoNotice="Deterministic TypeScript Engine"
+            eyebrow="Winter Delay What-If Simulator"
+            title="See right away if your train connection will hold."
+            description="Slide train delays, platform walking time, your current stop, and winter fog levels to see when to stay on board and when to switch early."
+            demoNotice="Interactive Simulator • Sample Data"
           />
 
           <Button
@@ -378,7 +378,7 @@ export function FogSimulatorSection() {
             <div className="space-y-2">
               <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-midnight">
                 <Radio className="h-4 w-4 text-brand-tealAccessible" />
-                Train Telemetry Freshness
+                Live Update Status
               </span>
               <div className="grid grid-cols-2 gap-2">
                 {FRESHNESS_OPTIONS.map((opt) => (
@@ -467,14 +467,16 @@ export function FogSimulatorSection() {
                           : "text-amber-700"
                       )}
                     >
-                      {simulation.bufferSummaryLabel}
+                      {simulation.isShortfall
+                        ? `Misses connection by ${simulation.shortfallMinutes} min`
+                        : `${simulation.remainingBufferMinutes} min extra transfer cushion`}
                     </span>
                   </div>
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-brand-ice px-3.5 py-2 text-right">
                   <span className="block text-[11px] font-medium text-brand-slate">
-                    Data Confidence
+                    Update Status
                   </span>
                   <span className="text-xs font-semibold text-brand-midnight">
                     {simulation.dataConfidenceLabel}
@@ -486,39 +488,47 @@ export function FogSimulatorSection() {
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
                 <div className="rounded-xl border border-slate-200/80 bg-brand-ice/70 p-3.5">
                   <span className="block text-[11px] font-medium text-brand-slate">
-                    Effective Arrival
+                    Train 1 Arrives
                   </span>
                   <span className="mt-1 block text-base font-bold text-brand-midnight tabular-nums">
                     {simulation.effectiveArrivalFormatted}
                   </span>
                   <span className="text-[11px] text-brand-slate tabular-nums">
                     {simulation.effectiveArrivalDayBadge ??
-                      `09:30 AM + ${firstTrainDelay}m`}
+                      (firstTrainDelay === 0
+                        ? "On time (09:30 AM)"
+                        : `09:30 AM + ${firstTrainDelay}m`)}
                   </span>
                 </div>
 
                 <div className="rounded-xl border border-slate-200/80 bg-brand-ice/70 p-3.5">
                   <span className="block text-[11px] font-medium text-brand-slate">
-                    Effective Departure
+                    Train 2 Departs
                   </span>
                   <span className="mt-1 block text-base font-bold text-brand-midnight tabular-nums">
                     {simulation.effectiveDepartureFormatted}
                   </span>
                   <span className="text-[11px] text-brand-slate tabular-nums">
                     {simulation.effectiveDepartureDayBadge ??
-                      `10:30 AM + ${secondTrainDelay}m`}
+                      (secondTrainDelay === 0
+                        ? "On time (10:30 AM)"
+                        : `10:30 AM + ${secondTrainDelay}m`)}
                   </span>
                 </div>
 
                 <div className="rounded-xl border border-slate-200/80 bg-brand-ice/70 p-3.5">
                   <span className="block text-[11px] font-medium text-brand-slate">
-                    Available Transfer
+                    Time Between Trains
                   </span>
                   <span className="mt-1 block text-base font-bold text-brand-midnight tabular-nums">
-                    {simulation.availableTransferMinutes} min
+                    {simulation.availableTransferMinutes < 0
+                      ? `${Math.abs(simulation.availableTransferMinutes)}m late`
+                      : `${simulation.availableTransferMinutes} min`}
                   </span>
                   <span className="text-[11px] text-brand-slate tabular-nums">
-                    Required: {simulation.requiredTransferMinutes} min
+                    {simulation.availableTransferMinutes < 0
+                      ? "Arrives after departure"
+                      : `Walk needed: ${simulation.requiredTransferMinutes}m`}
                   </span>
                 </div>
 
@@ -531,7 +541,9 @@ export function FogSimulatorSection() {
                   )}
                 >
                   <span className="block text-[11px] font-medium text-brand-slate">
-                    {simulation.isShortfall ? "Net Shortfall" : "Remaining Buffer"}
+                    {simulation.isShortfall
+                      ? "Missed By"
+                      : "Extra Breathing Room"}
                   </span>
                   <span
                     className={cn(
@@ -540,20 +552,22 @@ export function FogSimulatorSection() {
                     )}
                   >
                     {simulation.isShortfall
-                      ? `-${simulation.shortfallMinutes} min`
-                      : `+${simulation.remainingBufferMinutes} min`}
+                      ? `${simulation.shortfallMinutes} min`
+                      : `${simulation.remainingBufferMinutes} min`}
                   </span>
                   <span className="text-[11px] text-brand-slate tabular-nums">
-                    Target cushion: {simulation.recommendedSafetyMarginMinutes}m
+                    {simulation.isShortfall
+                      ? `Needs ${simulation.requiredTransferMinutes}m walk`
+                      : `Safe cushion: ${simulation.recommendedSafetyMarginMinutes}m`}
                   </span>
                 </div>
               </div>
 
-              {/* Weather & Data Confidence Explanation */}
+              {/* Weather & Update Reliability Explanation */}
               <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
                   <span className="font-semibold text-brand-midnight">
-                    Weather Advisory:{" "}
+                    Weather Note:{" "}
                   </span>
                   <span className="text-brand-slate">
                     {simulation.weatherImpactNote}
@@ -561,7 +575,7 @@ export function FogSimulatorSection() {
                 </div>
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
                   <span className="font-semibold text-brand-midnight">
-                    Telemetry Context:{" "}
+                    Update Reliability:{" "}
                   </span>
                   <span className="text-brand-slate">
                     {simulation.dataConfidenceDescription}
@@ -569,12 +583,12 @@ export function FogSimulatorSection() {
                 </div>
               </div>
 
-              {/* Dynamic Last Safe Decision Window & Recovery Callout */}
+              {/* Dynamic Last Safe Decision Window & Recommended Next Step */}
               <div className="rounded-xl border border-brand-midnight/15 bg-brand-midnight p-4 text-white sm:p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#5CE6DA]">
                     <Clock className="h-3.5 w-3.5" />
-                    Last Safe Decision Window
+                    Recommended Next Step
                   </span>
                   <span
                     className={cn(
@@ -585,7 +599,7 @@ export function FogSimulatorSection() {
                     )}
                   >
                     {simulation.decisionWindow.isExpired
-                      ? "Cutoffs Expired / Unavailable"
+                      ? "Backup Windows Closed"
                       : `Decide by ${simulation.decisionWindow.decisionDeadlineFormatted}`}
                   </span>
                 </div>
@@ -602,19 +616,18 @@ export function FogSimulatorSection() {
               </div>
             </div>
 
-            {/* Evaluated Recovery Alternatives (Feasible vs Excluded) */}
+            {/* Evaluated Alternative Connections */}
             <div className="rounded-2xl border border-slate-200 bg-brand-ice/70 p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-base font-semibold text-brand-midnight">
-                    Validated Continuation &amp; Intercept Alternatives
+                    Alternative Connections &amp; Backup Options
                   </h4>
                   <p className="text-xs text-brand-slate">
-                    Checked against station reachability, transfer + reporting
-                    lead, booking cutoffs, budget, and inventory
+                    Checked against your current stop, transfer time, budget, and seat availability
                   </p>
                 </div>
-                <Badge variant="demo">Illustrative Demo Alternatives</Badge>
+                <Badge variant="demo">Sample Backup Options</Badge>
               </div>
 
               {/* Feasible Alternatives */}

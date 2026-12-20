@@ -191,10 +191,10 @@ export function JourneySearchSection() {
     >
       <div className="container space-y-10">
         <SectionHeader
-          eyebrow="Connected Route Discovery"
-          title="Search across modes, hubs, and arrival deadlines."
-          description="Explore interconnected door-to-door combinations across dates, passenger group sizes, stopover hubs, and hard arrival cutoffs."
-          demoNotice="Local Demonstration Dataset"
+          eyebrow="Connected Route Finder"
+          title="Search across trains, flights, buses, and metro."
+          description="Find practical door-to-door combinations—even when no direct service runs between your cities."
+          demoNotice="Sample Routes & Fares"
         />
 
         {/* Search Card */}
@@ -263,8 +263,8 @@ export function JourneySearchSection() {
                   <Plus className="h-3.5 w-3.5" />
                 )}
                 {watchedMultiStop
-                  ? "Remove Mandatory Via Stop"
-                  : "Add Mandatory Via Stop"}
+                  ? "Remove Stop Along the Way"
+                  : "Add a Stop Along the Way"}
               </button>
             </div>
 
@@ -335,8 +335,8 @@ export function JourneySearchSection() {
                             }
                           >
                             {station.isDemoSupported
-                              ? "Demo Active"
-                              : "Phase 2"}
+                              ? "Sample Routes"
+                              : "Coming Soon"}
                           </Badge>
                         </button>
                       </li>
@@ -423,8 +423,8 @@ export function JourneySearchSection() {
                             }
                           >
                             {station.isDemoSupported
-                              ? "Demo Active"
-                              : "Phase 2"}
+                              ? "Sample Routes"
+                              : "Coming Soon"}
                           </Badge>
                         </button>
                       </li>
@@ -472,7 +472,7 @@ export function JourneySearchSection() {
             )}
 
             {/* Schedule, Passengers, Deadline (Date + Time) & Optimization Row */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
               <div>
                 <label
                   htmlFor="search-date"
@@ -617,7 +617,7 @@ export function JourneySearchSection() {
                   onClick={() => applyCorridorPreset("Chennai", "Jaipur")}
                   className="rounded-full border border-dashed border-slate-300 bg-white px-3 py-1 text-xs font-medium text-brand-slate transition-colors hover:border-slate-400 hover:text-brand-ink"
                 >
-                  Chennai → Jaipur (Pending Feed)
+                  Chennai → Jaipur (Coming Soon)
                 </button>
               </div>
 
@@ -637,23 +637,25 @@ export function JourneySearchSection() {
                 <div className="space-y-2 max-w-2xl">
                   <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-royal">
                     <Info className="h-4 w-4" />
-                    Provider Coverage Pending (Phase 2)
+                    City Coverage Coming Soon
                   </div>
                   <h3 className="text-lg font-semibold text-brand-midnight">
-                    Live route aggregation is not yet connected for{" "}
-                    {watchedFrom || "this origin"} →{" "}
-                    {watchedTo || "this destination"}.
+                    Routes between {watchedFrom || "this origin"} and{" "}
+                    {watchedTo || "this destination"} aren&apos;t in our sample
+                    preview yet.
                   </h3>
                   <p className="text-sm leading-relaxed text-brand-slate">
-                    {evaluation.coverageMessage} TripReflow never manufactures
-                    synthetic live schedules for unverified corridors.
+                    We only show real or clearly marked sample schedules—never
+                    made-up routes. Try one of our connected sample journeys
+                    like Pune → Delhi, Mumbai → Pune, Nashik → Bengaluru, or
+                    Pune → Goa.
                   </p>
                 </div>
                 <Button
                   variant="outline"
                   onClick={() => applyCorridorPreset("Nashik", "Bengaluru")}
                 >
-                  Preview Multi-Hop Demo (Nashik → Bengaluru)
+                  Try Sample Trip (Nashik → Bengaluru)
                 </Button>
               </div>
             </div>
@@ -666,12 +668,12 @@ export function JourneySearchSection() {
                   <div className="space-y-2 max-w-2xl">
                     <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-800">
                       <AlertTriangle className="h-4 w-4" />
-                      No Feasible Route Meets Active Constraints
+                      No Journeys Match Your Selected Times
                     </div>
                     <h3 className="text-lg font-semibold text-brand-midnight">
-                      0 routes satisfied your schedule, stopover, or arrival
-                      deadline on {evaluation.originHub?.city} →{" "}
-                      {evaluation.destinationHub?.city}.
+                      No sample options between {evaluation.originHub?.city} and{" "}
+                      {evaluation.destinationHub?.city} meet all of your timing
+                      or stopover filters.
                     </h3>
                     <p className="text-sm leading-relaxed text-slate-700">
                       {evaluation.coverageMessage}
@@ -679,22 +681,21 @@ export function JourneySearchSection() {
                   </div>
                   <Button variant="outline" onClick={relaxConstraints}>
                     <RotateCcw className="h-4 w-4" />
-                    Relax Constraints
+                    Show All Times
                   </Button>
                 </div>
               </div>
 
-              {/* Separated Infeasible Alternatives with Shortfalls */}
+              {/* Separated Alternatives with Friendly Delay / Deadline Difference */}
               {evaluation.infeasibleRoutes.length > 0 && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="text-sm font-semibold text-brand-midnight">
-                      Infeasible Corridor Alternatives &amp; Constraint
-                      Shortfalls ({evaluation.infeasibleRoutes.length})
+                      Closest Available Options Outside Your Filter (
+                      {evaluation.infeasibleRoutes.length})
                     </h4>
                     <span className="text-xs text-brand-slate">
-                      Shown separately for decision transparency — none satisfy
-                      all active constraints
+                      Shown separately so you can see how close each option is
                     </span>
                   </div>
 
@@ -707,16 +708,17 @@ export function JourneySearchSection() {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <Badge variant="missed">Infeasible</Badge>
+                              <Badge variant="missed">Outside filter</Badge>
                               {inf.deadlineShortfallMinutes !== null && (
                                 <Badge variant="high_risk">
-                                  Deadline Shortfall:{" "}
+                                  Arrives{" "}
                                   {formatDurationMinutes(
                                     inf.deadlineShortfallMinutes
-                                  )}
+                                  )}{" "}
+                                  after your deadline
                                 </Badge>
                               )}
-                              <Badge variant="demo">Illustrative Demo</Badge>
+                              <Badge variant="demo">Sample Fare</Badge>
                             </div>
                             <h5 className="text-base font-semibold text-brand-midnight">
                               {inf.modeCombinationLabel} ({inf.viaSummary})

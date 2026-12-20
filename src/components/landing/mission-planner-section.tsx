@@ -35,10 +35,10 @@ export function MissionPlannerSection() {
       <div className="container space-y-10">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeader
-            eyebrow="AI Mission Planner — Scripted Preview"
-            title="Plan around events, home stops, sleep, and strict deadlines."
-            description="Inspired by a real late-night IIT Bombay to morning Pune hackathon commute—balancing nine connected legs, personal rest, and a student budget."
-            demoNotice="Scripted Preview • Bedrock Integration Planned"
+            eyebrow="Smart Trip Planner — Interactive Preview"
+            title="Plan around events, a stop at home, sleep, and morning deadlines."
+            description="Inspired by a real late-night IIT Bombay to morning Pune hackathon journey—fitting nine connected rides, rest at home, and a ₹1,500 budget together."
+            demoNotice="Sample Itinerary Preview"
           />
 
           <Button
@@ -49,7 +49,7 @@ export function MissionPlannerSection() {
             className="self-start lg:self-auto"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Replay Itinerary Sequence
+            Replay Step-by-Step Plan
           </Button>
         </div>
 
@@ -182,7 +182,7 @@ export function MissionPlannerSection() {
               </div>
 
               <p className="text-[11px] leading-relaxed text-brand-slate">
-                Note: This preview demonstrates the structured output contract planned for our Amazon Bedrock Mission Planner in Phase 3 using illustrative fares.
+                Sample preview itinerary with illustrative fares. Live natural-language trip planning will open in an upcoming release.
               </p>
             </div>
           </div>
@@ -195,15 +195,15 @@ export function MissionPlannerSection() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
               <div>
                 <h3 className="text-base font-semibold text-brand-midnight">
-                  Synthesized 9-Stage Door-to-Door Schedule
+                  9-Step Connected Door-to-Door Plan
                 </h3>
                 <p className="text-xs text-brand-slate">
-                  Select any leg to highlight schedule slack and mode handoffs
+                  Tap any step to inspect transfer times and estimated fares
                 </p>
               </div>
               <Badge variant="safe">
                 <CheckCircle2 className="h-3 w-3" />
-                All Constraints Satisfied
+                On Time &amp; Within Budget
               </Badge>
             </div>
 

@@ -30,13 +30,13 @@ const WEATHER_SAFETY_CUSHION_MINUTES: Record<WeatherCondition, number> = {
 };
 
 const WEATHER_IMPACT_NOTES: Record<WeatherCondition, string> = {
-  clear: "Normal corridor visibility. Standard station transfer pacing applies.",
+  clear: "Clear weather along the route. Normal walking time between platforms applies.",
   light_mist:
-    "Light winter mist along suburban approach. Minor caution speed restrictions possible (+5m recommended buffer).",
+    "Light morning mist ahead. Trains may slow slightly—allowing 5 extra minutes is helpful.",
   moderate_fog:
-    "Moderate winter fog active. Signalling caution orders can widen arrival variance (+15m recommended buffer).",
+    "Winter fog reported along the route. Trains often run slower in low visibility (+15m extra cushion recommended).",
   dense_fog:
-    "Dense fog advisory active. High corridor drift risk and slower platform dispersal (+25m recommended buffer).",
+    "Heavy winter fog alert. Expect slower train speeds and busier platforms (+25m extra cushion recommended).",
 };
 
 const DATA_CONFIDENCE_METADATA: Record<
@@ -44,27 +44,27 @@ const DATA_CONFIDENCE_METADATA: Record<
   { label: string; description: string; extraCautionMinutes: number }
 > = {
   live: {
-    label: "High — Live Feed (< 2 min)",
+    label: "Live update (< 2 mins ago)",
     description:
-      "Recent section-control checkpoint reported within the last 2 minutes.",
+      "Train location was updated within the last 2 minutes.",
     extraCautionMinutes: 0,
   },
   recent: {
-    label: "Moderate — Recent Update (8 min ago)",
+    label: "Updated 8 mins ago",
     description:
-      "Last intermediate station timestamp is 8 minutes old; minor drift possible.",
+      "Last station update was 8 minutes ago; minor timing shifts are possible.",
     extraCautionMinutes: 5,
   },
   stale: {
-    label: "Low — Stale Telemetry (25+ min ago)",
+    label: "Older update (25+ mins ago)",
     description:
-      "Upstream train has not reported since the previous block section. Treat thin margins with caution.",
+      "Location has not updated for over 25 minutes. Leave extra room if your connection is close.",
     extraCautionMinutes: 12,
   },
   insufficient: {
-    label: "Insufficient Data — Feed Unavailable",
+    label: "Live updates unavailable",
     description:
-      "Live running telemetry is currently incomplete or unreported. Nominal schedule arithmetic is shown below, but connection safety cannot be verified automatically.",
+      "Real-time train location is currently unavailable. Scheduled times are shown below—please check station display boards.",
     extraCautionMinutes: 0,
   },
 };
@@ -133,8 +133,8 @@ export function evaluateTransferConnection(
   if (input.dataFreshness === "insufficient") {
     riskStatus = "insufficient_data";
     riskLabel = isShortfall
-      ? "Insufficient Data (Schedule Shortfall)"
-      : "Insufficient Telemetry — Verify Live";
+      ? "No Live Updates (Likely Missed)"
+      : "No Live Updates — Check Station Board";
   } else if (remainingBufferMinutes < 0) {
     riskStatus = "missed";
     riskLabel = "Connection Missed";
@@ -142,13 +142,13 @@ export function evaluateTransferConnection(
     remainingBufferMinutes < Math.max(8, Math.floor(weatherCushion * 0.5))
   ) {
     riskStatus = "high_risk";
-    riskLabel = "High Connection Risk";
+    riskLabel = "High Risk of Missing";
   } else if (remainingBufferMinutes < recommendedSafetyMarginMinutes) {
     riskStatus = "tight";
-    riskLabel = "Tight Transfer Window";
+    riskLabel = "Tight Connection";
   } else {
     riskStatus = "safe";
-    riskLabel = "Comfortable Connection";
+    riskLabel = "On Track — Comfortable";
   }
 
   const alternativesToEvaluate =
@@ -233,20 +233,20 @@ function buildRecoveryRecommendation(params: {
   if (riskStatus === "insufficient_data") {
     return {
       headline:
-        "Hold irreversible rebooking; verify station telemetry before decision cutoff",
+        "Wait before rebooking — check live station boards first",
       actionType: "verify_live_board",
       explanation:
         remainingBufferMinutes < 0
-          ? `Reported inputs indicate a ${shortfallMinutes} min shortfall, and live train updates are currently incomplete.${
+          ? `With this delay, you would miss your connection by ${shortfallMinutes} minutes, and live updates are currently offline.${
               primaryAlternative
                 ? ` Keep "${primaryAlternative.alternative.title}" (+${formatINR(
                     primaryAlternative.totalAdditionalCostINR
-                  )}) on standby.`
-                : " All preloaded backup windows have passed or lack seats."
+                  )}) ready as a backup.`
+                : " Earlier backup departures have already passed or are full."
             }`
-          : `Nominal arithmetic leaves ${formatDurationMinutes(
+          : `Schedule times leave ${formatDurationMinutes(
               remainingBufferMinutes
-            )} above minimum transfer time, but live position data is incomplete. Re-verify station boards before committing.`,
+            )} to spare after changing platforms, but live train updates are offline. Confirm announcements at the station.`,
       lastSafeDecisionNote,
     };
   }
@@ -255,9 +255,9 @@ function buildRecoveryRecommendation(params: {
     if (!primaryAlternative) {
       return {
         headline:
-          "Primary connection missed and preloaded recovery options unavailable",
+          "Connection missed — sample backup options are no longer available",
         actionType: "no_viable_recovery",
-        explanation: `Train 1 arrives ${shortfallMinutes} min after the boarding cutoff for Train 2, and all candidate recovery routes have either departed, become unreachable from your current position, or exceeded constraints.`,
+        explanation: `Your first train arrives ${shortfallMinutes} minutes too late to make the transfer, and all listed backup departures have either already left, passed your current stop, or run out of seats.`,
         lastSafeDecisionNote,
       };
     }
@@ -267,12 +267,12 @@ function buildRecoveryRecommendation(params: {
 
     return {
       headline: isIntermediate
-        ? `Connection missed at terminal — switch early via ${primaryAlternative.alternative.switchingPoint}`
-        : `Connection missed — rebook onto ${primaryAlternative.alternative.title}`,
+        ? `You will miss the Mumbai transfer — switch early at ${primaryAlternative.alternative.switchingPoint}`
+        : `You will miss Train 2 — switch to ${primaryAlternative.alternative.title}`,
       actionType: isIntermediate ? "switch_intermediate" : "rebook_onward",
-      explanation: `Train 1 misses the primary transfer by ${shortfallMinutes} min. Best feasible recovery: ${
+      explanation: `You would miss your planned connection by ${shortfallMinutes} minutes. Recommended alternative: ${
         primaryAlternative.alternative.title
-      } (departs ${
+      } (leaves ${
         primaryAlternative.effectiveAlternativeDepartureFormatted
       }, +${formatINR(primaryAlternative.totalAdditionalCostINR)}).`,
       lastSafeDecisionNote,
@@ -283,25 +283,25 @@ function buildRecoveryRecommendation(params: {
     if (!primaryAlternative) {
       return {
         headline:
-          "Critical buffer with no remaining standby alternatives — rush platform transfer",
+          "Very tight transfer with no remaining backups — head straight to platform",
         actionType: "prepare_fast_transfer",
-        explanation: `Only ${remainingBufferMinutes} min remains after platform transfer and backup departures are no longer feasible.`,
+        explanation: `Only ${remainingBufferMinutes} minutes remain after walking between platforms, and later sample backups are unavailable.`,
         lastSafeDecisionNote,
       };
     }
 
     return {
       headline:
-        "Critical buffer — pre-stage recovery before Last Safe Decision Window",
+        "Very close connection — keep your backup option ready before the cutoff",
       actionType:
         primaryAlternative.alternative.strategyType === "intermediate_intercept"
           ? "switch_intermediate"
           : "prepare_fast_transfer",
-      explanation: `Only ${remainingBufferMinutes} min remains after platform transfer${
+      explanation: `Only ${remainingBufferMinutes} minutes remain after changing platforms${
         weatherCondition !== "clear"
-          ? " under winter visibility caution"
+          ? " in winter fog conditions"
           : ""
-      }. Primary standby: ${primaryAlternative.alternative.title} (+${formatINR(
+      }. Best backup if delayed further: ${primaryAlternative.alternative.title} (+${formatINR(
         primaryAlternative.totalAdditionalCostINR
       )}).`,
       lastSafeDecisionNote,
@@ -311,13 +311,13 @@ function buildRecoveryRecommendation(params: {
   if (riskStatus === "tight") {
     return {
       headline:
-        "Connection achievable with brisk transfer — monitor standby cutoff",
+        "Connection is doable with a brisk walk — watch for further delays",
       actionType: "prepare_fast_transfer",
-      explanation: `You have ${remainingBufferMinutes} min above minimum platform walk time, tighter than the recommended ${
-        weatherCondition !== "clear" ? "winter-adjusted " : ""
-      }cushion.${
+      explanation: `You have ${remainingBufferMinutes} extra minutes after platform walking time, which is tighter than our ${
+        weatherCondition !== "clear" ? "winter-weather " : ""
+      }comfort cushion.${
         primaryAlternative
-          ? ` Backup "${primaryAlternative.alternative.title}" remains viable if delay grows.`
+          ? ` "${primaryAlternative.alternative.title}" stays available if needed.`
           : ""
       }`,
       lastSafeDecisionNote,
@@ -325,9 +325,11 @@ function buildRecoveryRecommendation(params: {
   }
 
   return {
-    headline: "Stay on planned itinerary — transfer buffer is healthy",
+    headline: "Stay on your planned trains — plenty of time to transfer",
     actionType: "continue_planned",
-    explanation: `After accounting for the required transfer duration, ${remainingBufferMinutes} min of buffer remains. Continue monitoring corridor telemetry.`,
+    explanation: `After the ${formatDurationMinutes(
+      remainingBufferMinutes
+    )} extra cushion beyond platform walking time, your connection looks comfortable. We will alert you if delays build up.`,
     lastSafeDecisionNote,
   };
 }

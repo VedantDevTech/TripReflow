@@ -22,7 +22,7 @@ const COPILOT_TRANSLATIONS: Record<
     question:
       "If my morning train from Pune gets delayed by 45 minutes in Lonavala fog, do I lose my Delhi train?",
     reply:
-      "A 45-minute delay leaves a 5-minute shortfall at Mumbai Central (arrival 10:15 AM vs 20m transfer for 10:30 AM departure). Alight early at Kalyan at 09:27 AM and take a ₹640 cab to Vasai Road to board the same Delhi train at 11:20 AM.",
+      "With a 45-minute delay, you would reach Mumbai Central at 10:15 AM and miss the 20-minute transfer for your 10:30 AM train by 5 minutes. Instead, get off early at Kalyan at 09:27 AM and take a ₹640 connecting cab to Vasai Road to catch the same Delhi train at 11:20 AM.",
   },
   हिन्दी: {
     question:
@@ -50,10 +50,10 @@ export function DashboardPreviewSection() {
     >
       <div className="container space-y-10">
         <SectionHeader
-          eyebrow="Traveller Workspace Preview"
-          title="Everything about an active journey in one calm command view."
-          description="Built with live responsive React components—bringing together active timelines, connection buffers, corridor weather, INR budgets, and multilingual travel guidance."
-          demoNotice="Interactive Component Preview"
+          eyebrow="Traveller Dashboard Preview"
+          title="Your whole trip—timelines, weather, budget, and backups—in one calm view."
+          description="Track upcoming transfers, corridor fog conditions, total trip expenses in rupees, and helpful travel guidance in English, Hindi, or Marathi."
+          demoNotice="Sample Traveller View"
         />
 
         {/* Realistic Application Shell */}
@@ -289,7 +289,7 @@ export function DashboardPreviewSection() {
 
               <div className="border-t border-slate-100 pt-3 flex items-center gap-1.5 text-[11px] text-brand-slate">
                 <Activity className="h-3.5 w-3.5 text-brand-tealAccessible shrink-0" />
-                <span>Multilingual Bedrock Copilot planned in Phase 3</span>
+                <span>Sample preview • Live multilingual assistant coming soon</span>
               </div>
             </div>
           </div>

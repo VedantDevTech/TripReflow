@@ -420,9 +420,9 @@ function buildPrimaryDecisionWindow(params: {
       uncertaintyBufferMinutes,
       bindingConstraint: primaryFeasible.bindingConstraint,
       isExpired: false,
-      summaryNote: `Decide by ${formatted.fullLabel} (${remainingLabel} left; governed by ${constraintText}${
+      summaryNote: `Decide by ${formatted.fullLabel} (${remainingLabel} left; based on ${constraintText}${
         uncertaintyBufferMinutes > 0
-          ? ` + ${uncertaintyBufferMinutes}m uncertainty cushion`
+          ? ` + ${uncertaintyBufferMinutes}m weather/update cushion`
           : ""
       }).`,
     };
@@ -447,8 +447,8 @@ function buildPrimaryDecisionWindow(params: {
     isExpired: true,
     summaryNote:
       infeasibleAlternatives.length === 0
-        ? "No recovery alternatives configured for this corridor."
-        : "All preloaded recovery decision windows have expired, exceeded constraints, or lack seat availability.",
+        ? "No backup routes listed for this journey."
+        : "Listed backup options have already departed, passed your current stop, or run out of seats.",
   };
 }
 

@@ -33,16 +33,16 @@ export function DigitalTwinSection() {
       <div className="container space-y-10">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeader
-            eyebrow="Stateful Journey Digital Twin"
-            title="Monitor every leg as one connected living timeline."
-            description="See how upstream delays propagate across transfers, how resilience shifts, and when to act before your Last Safe Decision Window closes."
-            demoNotice="Interactive Scenario Preview"
+            eyebrow="Connected Journey Tracker"
+            title="Follow every ride in one connected timeline."
+            description="See right away how a delay affects your next connection, how much time you have left to decide, and which alternative keeps you on track."
+            demoNotice="Interactive Journey Preview"
           />
 
           {/* Normal vs Disrupted Switch */}
           <div
             role="group"
-            aria-label="Digital Twin Scenario"
+            aria-label="Journey Status Scenario"
             className="inline-flex flex-wrap self-start rounded-xl border border-slate-200 bg-white p-1 shadow-subtle lg:self-auto"
           >
             <button
@@ -56,7 +56,7 @@ export function DigitalTwinSection() {
                   : "text-brand-slate hover:text-brand-ink"
               )}
             >
-              Normal Scenario
+              On time
             </button>
             <button
               type="button"
@@ -69,7 +69,7 @@ export function DigitalTwinSection() {
                   : "text-brand-slate hover:text-brand-ink"
               )}
             >
-              Disrupted (+55m Fog)
+              Fog delay (+55m)
             </button>
           </div>
         </div>
@@ -80,7 +80,7 @@ export function DigitalTwinSection() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-brand-royal">
-                  Active Corridor Twin
+                  Your Connected Journey
                 </span>
                 <h3 className="text-lg font-semibold text-brand-midnight">
                   {scenario.corridorName}
@@ -287,9 +287,9 @@ export function DigitalTwinSection() {
               <div className="border-t border-slate-100 pt-3.5 space-y-1">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-midnight">
                   <History className="h-4 w-4 text-brand-tealAccessible" />
-                  Explainable Change Log
+                  Recent Journey Updates
                 </span>
-                <p className="text-xs leading-relaxed text-brand-slate font-mono">
+                <p className="text-xs leading-relaxed text-brand-slate">
                   {scenario.changeHistoryNote}
                 </p>
               </div>

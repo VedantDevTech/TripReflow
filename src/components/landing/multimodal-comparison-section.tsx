@@ -79,10 +79,10 @@ export function MultimodalComparisonSection() {
     >
       <div className="container space-y-10">
         <SectionHeader
-          eyebrow="Door-to-Door Multimodal Matrix"
-          title="Compare complete combinations—not isolated tickets."
-          description="Evaluate total elapsed time, true first-to-last-mile INR spend, vehicle changes, and transfer cushions side by side across six mode combinations."
-          demoNotice="Illustrative Pune → Delhi Corridor Fares"
+          eyebrow="Compare Travel Options"
+          title="Compare complete door-to-door trips—not isolated tickets."
+          description="See total travel time, full rupee cost including autos and cabs, number of changes, and transfer cushions side by side."
+          demoNotice="Sample Fares • Pune → Delhi"
         />
 
         {/* Filter & Sort Toolbar */}
