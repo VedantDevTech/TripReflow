@@ -210,8 +210,11 @@ export interface NearbyStationRouteAlternative {
   originConnector: ConnectingTerminalTransfer | null;
   destinationConnector: ConnectingTerminalTransfer | null;
   connectingDurationMinutes: number;
+  connectingDistanceKm: number;
   connectingGroupCostINR: number;
   adjustedTotalDurationMinutes: number;
+  adjustedTotalDistanceKm: number;
+  adjustedTransferCount: number;
   adjustedTotalGroupCostINR: number;
   explanation: string;
 }

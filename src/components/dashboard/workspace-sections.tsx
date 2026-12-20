@@ -132,7 +132,9 @@ function PlanJourneyWorkspace() {
   const [modeFilter, setModeFilter] = React.useState<SearchModeFilter>("all");
   const [preference, setPreference] =
     React.useState<TravelPreference>("best_overall");
+  const [deadlineDate, setDeadlineDate] = React.useState("");
   const [deadlineTime, setDeadlineTime] = React.useState("");
+  const [viaStop, setViaStop] = React.useState("");
   const [selectedRouteId, setSelectedRouteId] = React.useState<string | null>(
     null
   );
@@ -166,8 +168,9 @@ function PlanJourneyWorkspace() {
         preference,
         departureDateISO: departureDate,
         departureTime24: departureTime,
-        arrivalDeadlineDateISO: deadlineTime ? "2026-12-22" : undefined,
+        arrivalDeadlineDateISO: deadlineDate || undefined,
         arrivalDeadline24: deadlineTime || undefined,
+        viaStop: viaStop.trim() || undefined,
         passengers,
       }),
     [
@@ -177,7 +180,9 @@ function PlanJourneyWorkspace() {
       preference,
       departureDate,
       departureTime,
+      deadlineDate,
       deadlineTime,
+      viaStop,
       passengers,
     ]
   );
@@ -532,11 +537,63 @@ function PlanJourneyWorkspace() {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div>
+            <label
+              htmlFor="ws-via-stop"
+              className="block text-xs font-semibold mb-1.5"
+            >
+              Intermediate stop (optional)
+            </label>
+            <input
+              id="ws-via-stop"
+              type="text"
+              value={viaStop}
+              onChange={(e) => setViaStop(e.target.value)}
+              placeholder="e.g. Kalyan, Mumbai, Thane"
+              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="ws-deadline-date"
+              className="block text-xs font-semibold mb-1.5"
+            >
+              Arrival deadline date (optional)
+            </label>
+            <input
+              id="ws-deadline-date"
+              type="date"
+              value={deadlineDate}
+              onChange={(e) => setDeadlineDate(e.target.value)}
+              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="ws-deadline-time"
+              className="block text-xs font-semibold mb-1.5"
+            >
+              Arrival deadline time (optional)
+            </label>
+            <input
+              id="ws-deadline-time"
+              type="time"
+              value={deadlineTime}
+              onChange={(e) => setDeadlineTime(e.target.value)}
+              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs"
+            />
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground">Try station matching:</span>
+          <span className="text-muted-foreground">Try station &amp; multi-hop matching:</span>
           {[
             ["Pune Junction", "New Delhi"],
             ["Pune Airport", "New Delhi"],
+            ["Nashik", "Delhi"],
             ["Nashik", "Bengaluru"],
             ["Puneville", "New Delhi"],
           ].map(([f, t]) => (
@@ -548,7 +605,9 @@ function PlanJourneyWorkspace() {
                 setToInput(t!);
                 setCustomOriginPin(null);
                 setCustomDestPin(null);
+                setDeadlineDate("");
                 setDeadlineTime("");
+                setViaStop("");
               }}
               className="rounded-lg border border-border bg-secondary/50 px-2.5 py-1 hover:border-primary hover:text-primary"
             >
@@ -594,6 +653,41 @@ function PlanJourneyWorkspace() {
             </div>
           ) : (
             <div className="space-y-4">
+              {evaluation.status === "no_feasible_route" && (
+                <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-5 text-xs space-y-2">
+                  <p className="font-semibold text-sm flex items-center gap-2 text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>No feasible route meets all selected constraints</span>
+                  </p>
+                  <p className="text-muted-foreground leading-relaxed">
+                    {evaluation.coverageMessage}
+                  </p>
+                  {evaluation.infeasibleRoutes.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-border/60">
+                      <p className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Closest Infeasible Alternatives
+                      </p>
+                      {evaluation.infeasibleRoutes.slice(0, 3).map((inf) => (
+                        <div
+                          key={inf.id}
+                          className="rounded-xl border border-border bg-card p-3 flex flex-col gap-1"
+                        >
+                          <div className="flex items-center justify-between gap-2 font-semibold">
+                            <span>{inf.modeCombinationLabel}</span>
+                            <span className="font-mono tabular-nums">
+                              {formatINR(inf.totalGroupCostINR)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                            {inf.infeasibilityReasons.join(" • ")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {evaluation.routes.length > 0 && (
                 <div className="space-y-3">
                   <h2 className="text-sm font-semibold">
@@ -705,15 +799,69 @@ function RouteExplorerWorkspace() {
     });
   }, [sortBy]);
 
-  const mapData = React.useMemo(
-    () =>
-      buildPuneMumbaiDelhiCorridorMap({
-        isDisrupted: false,
-        isRecoveredEarlySwitch: selectedId === "mm-train-train",
-        positionMode: "scheduled",
-      }),
-    [selectedId]
-  );
+  const mapData = React.useMemo(() => {
+    const selectedOption =
+      MULTIMODAL_COMPARISON_OPTIONS.find((o) => o.id === selectedId) ??
+      MULTIMODAL_COMPARISON_OPTIONS[0]!;
+
+    const hubCodesByCombination: Record<string, string[]> = {
+      "mm-train-train": ["PUNE", "KYN", "BSR", "NDLS"],
+      "mm-bus-train": ["WKD", "MMCT", "ST", "NDLS"],
+      "mm-train-flight": ["PUNE", "TNA", "BOM", "DEL"],
+      "mm-bus-bus": ["SWGT", "ST", "ADI", "NDLS"],
+      "mm-train-train-bus": ["PUNE", "TNA", "BRC", "NDLS"],
+      "mm-cab-flight-cab": ["PNQ", "DEL", "NDLS"],
+    };
+
+    const codes = hubCodesByCombination[selectedOption.id] ?? [
+      "PUNE",
+      "MMCT",
+      "NDLS",
+    ];
+    const hubs = codes
+      .map((c) => findStationWithCoordinates(c))
+      .filter((h): h is NonNullable<typeof h> =>
+        Boolean(h && h.latitude !== undefined && h.longitude !== undefined)
+      );
+
+    const markers: MapStationMarker[] = hubs.map((h, idx) => ({
+      id: `re-mk-${h.id}`,
+      name: h.name,
+      code: h.code,
+      latitude: h.latitude!,
+      longitude: h.longitude!,
+      role:
+        idx === 0
+          ? "origin"
+          : idx === hubs.length - 1
+            ? "destination"
+            : "interchange",
+      category: h.category,
+      primaryMode:
+        selectedOption.modes[Math.min(idx, selectedOption.modes.length - 1)],
+      subtitle: `${selectedOption.combinationLabel} (${idx === 0 ? "Origin" : idx === hubs.length - 1 ? "Destination" : "Transfer Hub"})`,
+    }));
+
+    const segments: MapRouteSegment[] = [];
+    for (let i = 0; i < hubs.length - 1; i += 1) {
+      const fromHub = hubs[i]!;
+      const toHub = hubs[i + 1]!;
+      segments.push({
+        id: `re-seg-${selectedOption.id}-${i}`,
+        label: `${fromHub.name} → ${toHub.name} (Schematic)`,
+        fromLat: fromHub.latitude!,
+        fromLon: fromHub.longitude!,
+        toLat: toHub.latitude!,
+        toLon: toHub.longitude!,
+        style: "selected_route",
+        mode: selectedOption.modes[Math.min(i, selectedOption.modes.length - 1)],
+        detail: `${selectedOption.combinationLabel} • Illustrative corridor arc`,
+        curveOffset: 0.06,
+      });
+    }
+
+    return { markers, segments };
+  }, [selectedId]);
 
   return (
     <div className="space-y-6">
