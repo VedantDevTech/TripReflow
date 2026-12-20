@@ -5,7 +5,7 @@ import { ForgotPasswordForm } from "@/components/shared/auth-forms";
 import { getServerIntegrationReadiness } from "@/lib/aws/config";
 
 export const metadata: Metadata = {
-  title: "Password Recovery",
+  title: "Reset Password",
   description: "Recover access to your TripReflow account.",
 };
 
@@ -15,21 +15,28 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Reset your password"
-      subtitle="Enter your registered email address for Cognito password recovery."
+      subtitle="Enter your registered email address to receive a password reset link."
       cognitoConfigured={readiness.cognitoEmailAuth}
       footerPrompt={
         <>
-          Remembered your credentials?{" "}
+          Remembered your password?{" "}
           <Link
             href="/login"
             className="font-semibold text-brand-royal hover:underline"
           >
-            Return to Sign In
+            Back to Sign In
+          </Link>{" "}
+          •{" "}
+          <Link
+            href="/signup"
+            className="font-semibold text-brand-royal hover:underline"
+          >
+            Create account
           </Link>
         </>
       }
     >
-      <ForgotPasswordForm />
+      <ForgotPasswordForm cognitoConfigured={readiness.cognitoEmailAuth} />
     </AuthShell>
   );
 }

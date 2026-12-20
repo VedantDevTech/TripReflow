@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, PlayCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock, PlayCircle, ShieldCheck } from "lucide-react";
 import { TripReflowLogo } from "@/components/branding/tripreflow-logo";
 import { Button } from "@/components/ui/button";
 import { SITE_CONFIG } from "@/config/site";
@@ -22,51 +22,150 @@ export function AuthShell({
 }: AuthShellProps) {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-brand-ice">
-      {/* Left Brand Context Panel */}
-      <div className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-brand-midnight p-10 text-white xl:p-12">
-        <div className="space-y-8">
+      {/* Left Brand & Subtle Route Illustration Panel */}
+      <div className="relative hidden lg:flex lg:col-span-5 flex-col justify-between overflow-hidden bg-brand-midnight p-10 text-white xl:p-12">
+        {/* Subtle Ambient Background Route Geometry */}
+        <svg
+          viewBox="0 0 480 640"
+          fill="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        >
+          <path
+            d="M -20 520 C 90 500, 150 420, 210 340 C 270 260, 350 220, 500 180"
+            stroke="#17375E"
+            strokeWidth="2"
+            strokeDasharray="4 6"
+          />
+          <path
+            d="M 40 580 C 130 530, 175 450, 225 360"
+            stroke="#3B82F6"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 225 360 C 245 270, 325 235, 430 205"
+            stroke="#00B8A9"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <circle cx="225" cy="360" r="6" fill="#00B8A9" />
+          <circle cx="275" cy="335" r="4" fill="#64748B" />
+        </svg>
+
+        {/* Top Logo */}
+        <div className="relative z-10">
           <Link
             href="/"
             className="inline-block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal"
           >
             <TripReflowLogo variant="dark" size="md" />
           </Link>
+        </div>
 
-          <div className="space-y-4 pt-6">
+        {/* Vertically Centered Brand Story & Route Card */}
+        <div className="relative z-10 my-auto py-8 space-y-7">
+          <div className="space-y-3.5">
             <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#5CE6DA]">
               <span className="h-1.5 w-1.5 rounded-full bg-brand-teal" />
               {SITE_CONFIG.identityLabel}
             </span>
-            <h1 className="text-3xl font-semibold tracking-tight leading-tight">
-              {SITE_CONFIG.tagline}
+            <h1 className="text-3xl font-semibold tracking-tight leading-[1.15] xl:text-[2.15rem]">
+              Plans Change.{" "}
+              <span className="block text-[#5CE6DA]">Journeys Continue.</span>
             </h1>
-            <p className="text-sm leading-relaxed text-slate-300">
-              Monitor connected rail, air, bus, and metro itineraries with transparent buffer arithmetic and intermediate-hub recovery guidance.
+            <p className="max-w-sm text-sm leading-relaxed text-slate-300">
+              Plan connected trips across trains, flights, buses, and local rides—with clear transfer alerts and smart backup routes when delays happen.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#5CE6DA]">
-              <PlayCircle className="h-4 w-4" />
-              <span>Evaluating TripReflow right now?</span>
+          {/* Subtle Connected Route Illustration Card */}
+          <div className="rounded-2xl border border-white/12 bg-white/[0.05] p-5 backdrop-blur-sm space-y-4">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-200">
+                Connected Route Protection
+              </span>
+              <span className="rounded-full bg-[#00B8A9]/20 px-2.5 py-0.5 text-[11px] font-medium text-[#5CE6DA]">
+                Sample Preview
+              </span>
             </div>
-            <p className="text-xs leading-relaxed text-slate-300">
-              Guest Demo mode requires zero authentication and unlocks the full Fog Mode What-If Simulator, Multi-Hop Search, and Digital Twin preview.
-            </p>
-            <Button
-              size="sm"
-              asChild
-              className="w-full bg-brand-teal text-brand-midnight font-semibold hover:bg-[#00CBB9]"
+
+            <svg
+              viewBox="0 0 360 88"
+              fill="none"
+              aria-hidden="true"
+              className="w-full h-auto"
             >
-              <Link href="/demo">Launch Instant Guest Demo</Link>
-            </Button>
+              <line
+                x1="28"
+                y1="62"
+                x2="136"
+                y2="62"
+                stroke="#3B82F6"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+              <line
+                x1="136"
+                y1="62"
+                x2="224"
+                y2="62"
+                stroke="#475569"
+                strokeWidth="2"
+                strokeDasharray="4 4"
+              />
+              <path
+                d="M 136 62 C 162 24, 212 24, 244 46 L 332 24"
+                stroke="#00B8A9"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M 324 19 L 333 24 L 326 31"
+                stroke="#00B8A9"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="28" cy="62" r="5" fill="#FFFFFF" stroke="#3B82F6" strokeWidth="2" />
+              <circle cx="136" cy="62" r="5.5" fill="#00B8A9" stroke="#FFFFFF" strokeWidth="2" />
+              <circle cx="182" cy="62" r="3.8" fill="#FB7185" />
+              <circle cx="244" cy="46" r="5" fill="#081B33" stroke="#5CE6DA" strokeWidth="2" />
+
+              <text x="28" y="80" textAnchor="middle" fill="#CBD5E1" fontSize="9.5" fontWeight="500">
+                Origin
+              </text>
+              <text x="136" y="80" textAnchor="middle" fill="#5CE6DA" fontSize="9.5" fontWeight="600">
+                Early Switch
+              </text>
+              <text x="244" y="66" textAnchor="middle" fill="#CBD5E1" fontSize="9.5" fontWeight="500">
+                Re-board
+              </text>
+              <text x="320" y="14" textAnchor="end" fill="#FFFFFF" fontSize="9.5" fontWeight="600">
+                On-time Arrival
+              </text>
+            </svg>
+
+            <div className="flex items-center justify-between border-t border-white/10 pt-3.5">
+              <span className="text-xs text-slate-300">
+                Want to explore without signing in?
+              </span>
+              <Link
+                href="/demo"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5CE6DA] hover:underline"
+              >
+                <PlayCircle className="h-3.5 w-3.5" />
+                Open Guest Demo
+              </Link>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+        {/* Bottom Reassurance Footer */}
+        <div className="relative z-10 flex items-center gap-2 text-xs text-slate-400">
           <ShieldCheck className="h-4 w-4 text-brand-teal shrink-0" />
           <span>
-            Amazon Cognito authentication architecture • Passwords are never stored locally.
+            Privacy-first design • Passwords are never saved in your browser.
           </span>
         </div>
       </div>
@@ -74,15 +173,16 @@ export function AuthShell({
       {/* Right Form Container */}
       <main
         id="main-content"
-        className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-8 lg:p-12"
+        className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-8 lg:p-10 xl:p-12"
       >
+        {/* Top Bar */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-slate transition-colors hover:text-brand-midnight"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-xs font-semibold text-brand-slate transition-colors hover:bg-white hover:text-brand-midnight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Homepage
+            Back to homepage
           </Link>
 
           <div className="lg:hidden">
@@ -90,8 +190,9 @@ export function AuthShell({
           </div>
         </div>
 
-        <div className="mx-auto my-8 w-full max-w-md space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 space-y-6">
+        {/* Vertically Centered Form Card */}
+        <div className="mx-auto my-auto py-6 w-full max-w-[27rem] space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 space-y-5">
             <div className="space-y-1.5">
               <h2 className="text-2xl font-semibold tracking-tight text-brand-midnight">
                 {title}
@@ -99,42 +200,42 @@ export function AuthShell({
               <p className="text-sm text-brand-slate">{subtitle}</p>
             </div>
 
+            {/* Compact, User-Friendly Availability Pill */}
             {!cognitoConfigured && (
               <div
                 role="status"
-                className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs leading-relaxed text-amber-950"
+                className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-brand-ice px-3.5 py-2.5 text-xs text-brand-slate"
               >
-                <strong className="font-semibold">
-                  Provider Configuration Notice:
-                </strong>{" "}
-                Amazon Cognito &amp; Google OAuth credentials are not configured in this Phase 1 local environment. Input validation is active; use{" "}
+                <span className="inline-flex items-center gap-2">
+                  <Clock className="h-3.5 w-3.5 text-brand-royal shrink-0" />
+                  <span>Personal accounts open in our next release.</span>
+                </span>
                 <Link
                   href="/demo"
-                  className="font-semibold underline underline-offset-2 text-brand-royal"
+                  className="shrink-0 font-semibold text-brand-royal hover:underline"
                 >
-                  Guest Demo Access
-                </Link>{" "}
-                to explore all interactive modules immediately.
+                  Try Demo
+                </Link>
               </div>
             )}
 
             {children}
 
-            <div className="relative py-1">
+            <div className="relative py-0.5">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t border-slate-200" />
               </div>
               <div className="relative flex justify-center text-xs">
                 <span className="bg-white px-2.5 text-brand-slate">
-                  Or continue without an account
+                  Or explore right away
                 </span>
               </div>
             </div>
 
-            <Button variant="secondary" asChild className="w-full">
+            <Button variant="secondary" asChild className="h-11 w-full font-semibold">
               <Link href="/demo">
                 <PlayCircle className="h-4 w-4 text-brand-tealAccessible" />
-                Enter Guest Demo Workspace
+                Continue with Guest Demo
               </Link>
             </Button>
           </div>
@@ -145,11 +246,11 @@ export function AuthShell({
         </div>
 
         <div className="text-center text-[11px] text-brand-slate">
-          <Link href="/privacy" className="hover:underline">
+          <Link href="/privacy" className="hover:text-brand-midnight hover:underline">
             Privacy Policy
           </Link>{" "}
           •{" "}
-          <Link href="/terms" className="hover:underline">
+          <Link href="/terms" className="hover:text-brand-midnight hover:underline">
             Terms of Service
           </Link>
         </div>

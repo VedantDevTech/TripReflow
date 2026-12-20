@@ -6,7 +6,7 @@ import { getServerIntegrationReadiness } from "@/lib/aws/config";
 
 export const metadata: Metadata = {
   title: "Sign In",
-  description: "Sign in to TripReflow or continue directly to the Guest Demo workspace.",
+  description: "Sign in to TripReflow or continue directly to the Guest Demo.",
 };
 
 export default function LoginPage() {
@@ -14,22 +14,25 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Sign in to TripReflow"
-      subtitle="Access saved journeys and alerts, or launch Guest Demo immediately."
+      title="Welcome back"
+      subtitle="Sign in to view saved journeys, or continue straight to the Guest Demo."
       cognitoConfigured={readiness.cognitoEmailAuth}
       footerPrompt={
         <>
-          New to TripReflow?{" "}
+          Don&apos;t have an account yet?{" "}
           <Link
             href="/signup"
             className="font-semibold text-brand-royal hover:underline"
           >
-            Create an account
+            Create account
           </Link>
         </>
       }
     >
-      <LoginForm googleConfigured={readiness.cognitoGoogleOAuth} />
+      <LoginForm
+        cognitoConfigured={readiness.cognitoEmailAuth}
+        googleConfigured={readiness.cognitoGoogleOAuth}
+      />
     </AuthShell>
   );
 }

@@ -6,7 +6,7 @@ import { Footer } from "@/components/layout/footer";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How TripReflow handles traveller information, demo state, and cloud security.",
+  description: "How TripReflow handles traveller information and protects your privacy.",
 };
 
 export default function PrivacyPage() {
@@ -20,46 +20,46 @@ export default function PrivacyPage() {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-royal hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Home
+            Back to homepage
           </Link>
 
           <div className="space-y-3 border-b border-slate-200 pb-6">
             <span className="text-xs font-semibold uppercase tracking-wider text-brand-tealAccessible">
-              Informational Policy • Phase 1
+              Privacy &amp; Data Protection
             </span>
             <h1 className="text-3xl font-semibold tracking-tight text-brand-midnight">
               Privacy Policy
             </h1>
             <p className="text-sm text-brand-slate">
-              Effective Date: December 2026 • Product: TripReflow
+              Effective Date: December 2026 • TripReflow
             </p>
           </div>
 
           <div className="space-y-6 text-sm leading-relaxed text-brand-slate">
             <section className="space-y-2">
               <h2 className="text-base font-semibold text-brand-midnight">
-                1. Zero-Data Guest Demonstration Mode
+                1. Private Guest Demo Experience
               </h2>
               <p>
-                During Phase 1 evaluation, all interactive search queries, What-If Simulator delay sliders, and multimodal comparisons execute locally against curated demonstration datasets without persisting personal travel history to external servers.
+                You can search sample routes, test train delay scenarios, and compare travel options in Guest Demo mode without creating an account. Your search selections and simulator settings run right in your browser and are not shared with third parties.
               </p>
             </section>
 
             <section className="space-y-2">
               <h2 className="text-base font-semibold text-brand-midnight">
-                2. Authentication &amp; Credential Handling
+                2. Account Sign-In &amp; Password Safety
               </h2>
               <p>
-                Authentication screens validate input formats locally and do not store passwords in browser localStorage, cookies, or client memory. Production identity management is architected for Amazon Cognito with server-side session cookies.
+                While personal accounts are being finalized for our next release, sign-in forms only check formatting and never store your email or password in your browser.
               </p>
             </section>
 
             <section className="space-y-2">
               <h2 className="text-base font-semibold text-brand-midnight">
-                3. Planned Cloud Storage &amp; Ticket Documents
+                3. Saved Trips &amp; Travel Documents (Upcoming)
               </h2>
               <p>
-                When persistent journeys and ticket uploads launch in future phases, itinerary records will reside in encrypted Amazon DynamoDB tables and ticket files in private Amazon S3 buckets within the configured AWS region, accessible strictly to the authenticated account holder.
+                When personal accounts and ticket uploads launch, your saved journeys and uploaded tickets will be encrypted and accessible only to you—never sold or used for unrelated advertising.
               </p>
             </section>
           </div>

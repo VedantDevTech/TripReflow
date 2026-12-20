@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Info } from "lucide-react";
+import { Eye, EyeOff, Info, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   forgotPasswordSchema,
@@ -14,6 +14,7 @@ import {
   type LoginFormValues,
   type SignupFormValues,
 } from "@/lib/validation/schemas";
+import { cn } from "@/lib/utils";
 
 function GoogleIcon() {
   return (
@@ -39,23 +40,35 @@ function GoogleIcon() {
 }
 
 export function LoginForm({
-  googleConfigured,
+  cognitoConfigured = false,
+  googleConfigured = false,
 }: {
-  googleConfigured: boolean;
+  cognitoConfigured?: boolean;
+  googleConfigured?: boolean;
 }) {
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
-    defaultValues: { email: "", password: "" },
+    mode: "onTouched",
+    defaultValues: { email: "", password: "", rememberMe: false },
   });
 
-  const onSubmit = () => {
-    // Never store credentials or fake authenticated sessions when Cognito is unconfigured
+  const { isSubmitting, errors } = form.formState;
+
+  const onSubmit = async () => {
     form.resetField("password");
     setStatusMessage(
-      "Input format verified. Amazon Cognito User Pool credentials (COGNITO_USER_POOL_ID / COGNITO_CLIENT_ID) are required in .env.local to establish an authenticated session."
+      "Account sign-in will be enabled in the next release. Use Guest Demo below to explore TripReflow right away."
     );
+  };
+
+  const handleGoogleClick = () => {
+    if (!googleConfigured) return;
+    setIsGoogleLoading(true);
+    setStatusMessage("Connecting to Google Sign-In...");
   };
 
   return (
@@ -63,17 +76,23 @@ export function LoginForm({
       <Button
         type="button"
         variant="outline"
-        className="w-full"
-        onClick={() =>
-          setStatusMessage(
-            googleConfigured
-              ? "Redirecting to federated Google OAuth..."
-              : "Federated Google Sign-In requires GOOGLE_OAUTH_CLIENT_ID and Amazon Cognito Hosted UI configuration in .env.local."
-          )
-        }
+        disabled={!googleConfigured || isGoogleLoading || isSubmitting}
+        onClick={handleGoogleClick}
+        className="h-11 w-full justify-between px-4"
       >
-        <GoogleIcon />
-        Continue with Google
+        <span className="inline-flex items-center gap-2.5">
+          {isGoogleLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin text-brand-royal" />
+          ) : (
+            <GoogleIcon />
+          )}
+          <span>Continue with Google</span>
+        </span>
+        {!googleConfigured && (
+          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+            Soon
+          </span>
+        )}
       </Button>
 
       <form
@@ -86,19 +105,30 @@ export function LoginForm({
             htmlFor="login-email"
             className="block text-xs font-semibold text-brand-midnight mb-1.5"
           >
-            Email Address
+            Email address
           </label>
           <input
             id="login-email"
             type="email"
             autoComplete="email"
-            placeholder="name@example.com"
+            placeholder="you@example.com"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "login-email-error" : undefined}
             {...form.register("email")}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+            className={cn(
+              "h-11 w-full rounded-xl border bg-brand-ice/60 px-3.5 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+              errors.email
+                ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+            )}
           />
-          {form.formState.errors.email && (
-            <p className="mt-1 text-xs font-medium text-rose-600">
-              {form.formState.errors.email.message}
+          {errors.email && (
+            <p
+              id="login-email-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-rose-600"
+            >
+              {errors.email.message}
             </p>
           )}
         </div>
@@ -118,29 +148,92 @@ export function LoginForm({
               Forgot password?
             </Link>
           </div>
-          <input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Minimum 8 characters"
-            {...form.register("password")}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
-          />
-          {form.formState.errors.password && (
-            <p className="mt-1 text-xs font-medium text-rose-600">
-              {form.formState.errors.password.message}
+
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="At least 8 characters"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={
+                errors.password ? "login-password-error" : undefined
+              }
+              {...form.register("password")}
+              className={cn(
+                "h-11 w-full rounded-xl border bg-brand-ice/60 pl-3.5 pr-10 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+                errors.password
+                  ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                  : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-brand-slate transition-colors hover:bg-slate-100 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+
+          {errors.password && (
+            <p
+              id="login-password-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-rose-600"
+            >
+              {errors.password.message}
             </p>
           )}
         </div>
 
-        <Button type="submit" className="w-full">
-          Sign In with Email
+        {/* Remember Me */}
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor="login-remember"
+            className="inline-flex items-center gap-2 text-xs font-medium text-brand-slate cursor-pointer select-none"
+          >
+            <input
+              id="login-remember"
+              type="checkbox"
+              disabled={!cognitoConfigured}
+              {...form.register("rememberMe")}
+              className="h-4 w-4 rounded border-slate-300 text-brand-royal focus:ring-brand-royal disabled:opacity-50"
+            />
+            <span>Remember me on this device</span>
+          </label>
+        </div>
+
+        <Button
+          type="submit"
+          disabled={!cognitoConfigured || isSubmitting}
+          className="h-11 w-full"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Signing in...
+            </>
+          ) : cognitoConfigured ? (
+            "Sign In"
+          ) : (
+            <>
+              <Lock className="h-3.5 w-3.5" />
+              Sign In (Available Soon)
+            </>
+          )}
         </Button>
       </form>
 
       {statusMessage && (
         <div
-          role="alert"
+          role="status"
+          aria-live="polite"
           className="flex items-start gap-2 rounded-xl border border-slate-200 bg-brand-ice p-3 text-xs leading-relaxed text-brand-ink"
         >
           <Info className="h-4 w-4 text-brand-royal shrink-0 mt-0.5" />
@@ -152,22 +245,35 @@ export function LoginForm({
 }
 
 export function SignupForm({
-  googleConfigured,
+  cognitoConfigured = false,
+  googleConfigured = false,
 }: {
-  googleConfigured: boolean;
+  cognitoConfigured?: boolean;
+  googleConfigured?: boolean;
 }) {
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
 
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
+    mode: "onTouched",
     defaultValues: { fullName: "", email: "", homeCity: "", password: "" },
   });
 
-  const onSubmit = () => {
+  const { isSubmitting, errors } = form.formState;
+
+  const onSubmit = async () => {
     form.resetField("password");
     setStatusMessage(
-      "Registration fields validated. Account provisioning will activate once Amazon Cognito User Pool variables are configured in Phase 2. Passwords are never saved locally."
+      "Account registration will open in our next release. Passwords are never saved locally."
     );
+  };
+
+  const handleGoogleClick = () => {
+    if (!googleConfigured) return;
+    setIsGoogleLoading(true);
+    setStatusMessage("Connecting to Google...");
   };
 
   return (
@@ -175,17 +281,23 @@ export function SignupForm({
       <Button
         type="button"
         variant="outline"
-        className="w-full"
-        onClick={() =>
-          setStatusMessage(
-            googleConfigured
-              ? "Redirecting to Google registration..."
-              : "Google OAuth registration requires Amazon Cognito federated identity configuration in .env.local."
-          )
-        }
+        disabled={!googleConfigured || isGoogleLoading || isSubmitting}
+        onClick={handleGoogleClick}
+        className="h-11 w-full justify-between px-4"
       >
-        <GoogleIcon />
-        Sign Up with Google
+        <span className="inline-flex items-center gap-2.5">
+          {isGoogleLoading ? (
+            <Loader2 className="h-4 w-4 animate-spin text-brand-royal" />
+          ) : (
+            <GoogleIcon />
+          )}
+          <span>Continue with Google</span>
+        </span>
+        {!googleConfigured && (
+          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+            Soon
+          </span>
+        )}
       </Button>
 
       <form
@@ -198,19 +310,32 @@ export function SignupForm({
             htmlFor="signup-name"
             className="block text-xs font-semibold text-brand-midnight mb-1"
           >
-            Full Name
+            Full name
           </label>
           <input
             id="signup-name"
             type="text"
             autoComplete="name"
             placeholder="Aarav Kulkarni"
+            aria-invalid={Boolean(errors.fullName)}
+            aria-describedby={
+              errors.fullName ? "signup-name-error" : undefined
+            }
             {...form.register("fullName")}
-            className="h-10 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+            className={cn(
+              "h-11 w-full rounded-xl border bg-brand-ice/60 px-3.5 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+              errors.fullName
+                ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+            )}
           />
-          {form.formState.errors.fullName && (
-            <p className="mt-1 text-xs font-medium text-rose-600">
-              {form.formState.errors.fullName.message}
+          {errors.fullName && (
+            <p
+              id="signup-name-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-rose-600"
+            >
+              {errors.fullName.message}
             </p>
           )}
         </div>
@@ -221,19 +346,32 @@ export function SignupForm({
               htmlFor="signup-email"
               className="block text-xs font-semibold text-brand-midnight mb-1"
             >
-              Email
+              Email address
             </label>
             <input
               id="signup-email"
               type="email"
               autoComplete="email"
-              placeholder="you@domain.com"
+              placeholder="you@example.com"
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={
+                errors.email ? "signup-email-error" : undefined
+              }
               {...form.register("email")}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+              className={cn(
+                "h-11 w-full rounded-xl border bg-brand-ice/60 px-3.5 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+                errors.email
+                  ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                  : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+              )}
             />
-            {form.formState.errors.email && (
-              <p className="mt-1 text-xs font-medium text-rose-600">
-                {form.formState.errors.email.message}
+            {errors.email && (
+              <p
+                id="signup-email-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-rose-600"
+              >
+                {errors.email.message}
               </p>
             )}
           </div>
@@ -243,18 +381,31 @@ export function SignupForm({
               htmlFor="signup-city"
               className="block text-xs font-semibold text-brand-midnight mb-1"
             >
-              Primary City
+              Home city
             </label>
             <input
               id="signup-city"
               type="text"
               placeholder="e.g. Pune"
+              aria-invalid={Boolean(errors.homeCity)}
+              aria-describedby={
+                errors.homeCity ? "signup-city-error" : undefined
+              }
               {...form.register("homeCity")}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+              className={cn(
+                "h-11 w-full rounded-xl border bg-brand-ice/60 px-3.5 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+                errors.homeCity
+                  ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                  : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+              )}
             />
-            {form.formState.errors.homeCity && (
-              <p className="mt-1 text-xs font-medium text-rose-600">
-                {form.formState.errors.homeCity.message}
+            {errors.homeCity && (
+              <p
+                id="signup-city-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-rose-600"
+              >
+                {errors.homeCity.message}
               </p>
             )}
           </div>
@@ -267,29 +418,73 @@ export function SignupForm({
           >
             Password
           </label>
-          <input
-            id="signup-password"
-            type="password"
-            autoComplete="new-password"
-            placeholder="8+ chars, 1 uppercase, 1 number"
-            {...form.register("password")}
-            className="h-10 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
-          />
-          {form.formState.errors.password && (
-            <p className="mt-1 text-xs font-medium text-rose-600">
-              {form.formState.errors.password.message}
+          <div className="relative">
+            <input
+              id="signup-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="8+ chars, 1 uppercase, 1 number"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={
+                errors.password ? "signup-password-error" : undefined
+              }
+              {...form.register("password")}
+              className={cn(
+                "h-11 w-full rounded-xl border bg-brand-ice/60 pl-3.5 pr-10 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+                errors.password
+                  ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                  : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+              )}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-brand-slate transition-colors hover:bg-slate-100 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          {errors.password && (
+            <p
+              id="signup-password-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-rose-600"
+            >
+              {errors.password.message}
             </p>
           )}
         </div>
 
-        <Button type="submit" className="w-full">
-          Create TripReflow Account
+        <Button
+          type="submit"
+          disabled={!cognitoConfigured || isSubmitting}
+          className="h-11 w-full"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Creating account...
+            </>
+          ) : cognitoConfigured ? (
+            "Create Account"
+          ) : (
+            <>
+              <Lock className="h-3.5 w-3.5" />
+              Create Account (Available Soon)
+            </>
+          )}
         </Button>
       </form>
 
       {statusMessage && (
         <div
-          role="alert"
+          role="status"
+          aria-live="polite"
           className="flex items-start gap-2 rounded-xl border border-slate-200 bg-brand-ice p-3 text-xs leading-relaxed text-brand-ink"
         >
           <Info className="h-4 w-4 text-brand-royal shrink-0 mt-0.5" />
@@ -300,17 +495,24 @@ export function SignupForm({
   );
 }
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({
+  cognitoConfigured = false,
+}: {
+  cognitoConfigured?: boolean;
+}) {
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
 
   const form = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
+    mode: "onTouched",
     defaultValues: { email: "" },
   });
 
-  const onSubmit = () => {
+  const { isSubmitting, errors } = form.formState;
+
+  const onSubmit = async () => {
     setStatusMessage(
-      "Email syntax verified. Verification-code dispatch requires Amazon Cognito SES/User Pool configuration in Phase 2."
+      "Password reset emails will be available once personal accounts open in the next release."
     );
   };
 
@@ -326,31 +528,59 @@ export function ForgotPasswordForm() {
             htmlFor="reset-email"
             className="block text-xs font-semibold text-brand-midnight mb-1.5"
           >
-            Account Email Address
+            Account email address
           </label>
           <input
             id="reset-email"
             type="email"
             autoComplete="email"
-            placeholder="name@example.com"
+            placeholder="you@example.com"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "reset-email-error" : undefined}
             {...form.register("email")}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3.5 text-sm text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+            className={cn(
+              "h-11 w-full rounded-xl border bg-brand-ice/60 px-3.5 text-sm text-brand-ink transition-colors placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2",
+              errors.email
+                ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
+                : "border-slate-200 focus:border-brand-royal focus:ring-brand-royal/20"
+            )}
           />
-          {form.formState.errors.email && (
-            <p className="mt-1 text-xs font-medium text-rose-600">
-              {form.formState.errors.email.message}
+          {errors.email && (
+            <p
+              id="reset-email-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-rose-600"
+            >
+              {errors.email.message}
             </p>
           )}
         </div>
 
-        <Button type="submit" className="w-full">
-          Request Recovery Instructions
+        <Button
+          type="submit"
+          disabled={!cognitoConfigured || isSubmitting}
+          className="h-11 w-full"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Sending instructions...
+            </>
+          ) : cognitoConfigured ? (
+            "Send Reset Instructions"
+          ) : (
+            <>
+              <Lock className="h-3.5 w-3.5" />
+              Password Reset (Available Soon)
+            </>
+          )}
         </Button>
       </form>
 
       {statusMessage && (
         <div
-          role="alert"
+          role="status"
+          aria-live="polite"
           className="flex items-start gap-2 rounded-xl border border-slate-200 bg-brand-ice p-3 text-xs leading-relaxed text-brand-ink"
         >
           <Info className="h-4 w-4 text-brand-royal shrink-0 mt-0.5" />
