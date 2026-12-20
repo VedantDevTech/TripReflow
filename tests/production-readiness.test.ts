@@ -23,15 +23,52 @@ describe("Phase 3B — Production Readiness, Domain & Health Endpoint", () => {
     const repoRoot = process.cwd();
     const filesToAudit = [
       ".env.example",
+      ".env.production.example",
       "src/app/api/auth/callback/cognito/route.ts",
       "docs/AUTH_SETUP.md",
       "docs/AWS_SETUP.md",
+      "docs/EC2_DEPLOYMENT.md",
     ];
 
     for (const relPath of filesToAudit) {
       const content = fs.readFileSync(path.join(repoRoot, relPath), "utf8");
       expect(content).not.toContain("velourastores.in");
       expect(content).toContain("tripreflow.vedantai.me");
+    }
+  });
+
+  it("verifies EC2 deployment suite binds strictly to 127.0.0.1:3001 and uses LF bash scripts", () => {
+    const repoRoot = process.cwd();
+    const pm2ConfigRaw = fs.readFileSync(
+      path.join(repoRoot, "ecosystem.config.cjs"),
+      "utf8"
+    );
+    expect(pm2ConfigRaw).toContain('name: "tripreflow"');
+    expect(pm2ConfigRaw).toContain('cwd: "/var/www/tripreflow"');
+    expect(pm2ConfigRaw).toContain("start -H 127.0.0.1 -p 3001");
+    expect(pm2ConfigRaw).not.toContain("0.0.0.0:3001");
+
+    const nginxRaw = fs.readFileSync(
+      path.join(repoRoot, "deploy/nginx/tripreflow.conf"),
+      "utf8"
+    );
+    expect(nginxRaw).toContain("server_name tripreflow.vedantai.me;");
+    expect(nginxRaw).toContain("proxy_pass http://127.0.0.1:3001;");
+
+    const scripts = [
+      "deploy/setup-ubuntu.sh",
+      "deploy/deploy.sh",
+      "deploy/update.sh",
+      "deploy/rollback.sh",
+    ];
+    for (const scriptPath of scripts) {
+      const scriptContent = fs.readFileSync(
+        path.join(repoRoot, scriptPath),
+        "utf8"
+      );
+      expect(scriptContent.startsWith("#!/usr/bin/env bash\n")).toBe(true);
+      expect(scriptContent).not.toContain("\r\n");
+      expect(scriptContent).toContain("set -euo pipefail");
     }
   });
 

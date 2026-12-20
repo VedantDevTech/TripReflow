@@ -21,12 +21,19 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# Local env files (keep .env.example tracked)
+# Local & production secret env files (keep .env.example and .env.production.example tracked)
 .env
 .env.local
 .env.development.local
 .env.test.local
+.env.production
 .env.production.local
+!.env.example
+!.env.production.example
+
+# Deployment rollback state & runtime logs
+.last_good_commit
+/logs/
 
 # Vercel / AWS local artifacts
 .vercel

@@ -1,0 +1,4 @@
+# Force Unix LF line endings on deployment scripts & Linux server configs
+*.sh text eol=lf
+*.conf text eol=lf
+*.cjs text eol=lf
