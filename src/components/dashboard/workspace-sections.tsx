@@ -11,22 +11,35 @@ import {
   FileText,
   FolderKanban,
   Info,
+  MapPin,
   MessageSquareWarning,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuestScenariosPanel } from "@/components/dashboard/guest-scenarios-panel";
+import { LiveJourneyView } from "@/components/dashboard/live-journey-view";
+import { RecoveryCenterView } from "@/components/dashboard/recovery-center-view";
+import { WeatherIntelligenceView } from "@/components/dashboard/weather-intelligence-view";
+import {
+  buildCandidateRouteMap,
+  buildPuneMumbaiDelhiCorridorMap,
+} from "@/components/maps/corridor-presets";
+import { JourneyGeoMap } from "@/components/maps/journey-geo-map";
+import type {
+  MapRouteSegment,
+  MapStationMarker,
+} from "@/components/maps/map-types";
 import { DEMO_SEARCH_ROUTES } from "@/data/demo/search-routes";
-import { DEMO_STATIONS } from "@/data/demo/stations";
+import { DEMO_STATIONS, findStationWithCoordinates } from "@/data/demo/stations";
 import { MULTIMODAL_COMPARISON_OPTIONS } from "@/data/demo/multimodal";
-import { DIGITAL_TWIN_SCENARIOS } from "@/data/demo/digital-twin";
-import { OFFICIAL_FOG_MODE_JOURNEY } from "@/data/demo/fog-simulator";
 import {
   searchAndRankDemoRoutes,
   suggestLocations,
 } from "@/features/routing/route-engine";
-import { evaluateTransferConnection } from "@/features/simulation/transfer-engine";
-import { classifyVisibilityMeters } from "@/features/weather";
+import {
+  createCustomPinLocation,
+  type StructuredGeoLocation,
+} from "@/lib/providers/geocoding";
 import type { WorkspaceSectionId } from "@/config/dashboard-nav";
 import type {
   SavedJourneyRecord,
@@ -34,7 +47,7 @@ import type {
   TravellerNotificationRecord,
 } from "@/types/account";
 import type { SearchModeFilter, TravelPreference } from "@/types/journey";
-import { formatDurationMinutes, formatINR, cn } from "@/lib/utils";
+import { cn, formatDurationMinutes, formatINR } from "@/lib/utils";
 
 export interface WorkspaceSectionRendererProps {
   section: Exclude<WorkspaceSectionId, "dashboard" | "settings">;
@@ -61,11 +74,11 @@ export function WorkspaceSectionRenderer({
     case "routes":
       return <RouteExplorerWorkspace />;
     case "live-journey":
-      return <LiveJourneyWorkspace mode={mode} journeys={journeys} />;
+      return <LiveJourneyView mode={mode} journeys={journeys} />;
     case "weather":
-      return <WeatherIntelligenceWorkspace />;
+      return <WeatherIntelligenceView />;
     case "recovery":
-      return <RecoveryCenterWorkspace />;
+      return <RecoveryCenterView />;
     case "simulator":
       return <GuestScenariosPanel defaultScenario="scenario-a" />;
     case "assistant":
@@ -94,7 +107,7 @@ export function WorkspaceSectionRenderer({
 }
 
 /* ============================================================
-   1. PLAN JOURNEY WORKSPACE
+   1. PLAN JOURNEY WORKSPACE (WITH INTERACTIVE MAP & CUSTOM PINS)
    ============================================================ */
 function PlanJourneyWorkspace() {
   const [fromInput, setFromInput] = React.useState("Pune Junction");
@@ -106,13 +119,25 @@ function PlanJourneyWorkspace() {
   const [preference, setPreference] =
     React.useState<TravelPreference>("best_overall");
   const [deadlineTime, setDeadlineTime] = React.useState("");
+  const [selectedRouteId, setSelectedRouteId] = React.useState<string | null>(
+    null
+  );
+
+  // Manual custom map pin support (prevents silent substitution!)
+  const [pinDropRole, setPinDropRole] = React.useState<
+    "origin" | "destination" | null
+  >(null);
+  const [customOriginPin, setCustomOriginPin] =
+    React.useState<StructuredGeoLocation | null>(null);
+  const [customDestPin, setCustomDestPin] =
+    React.useState<StructuredGeoLocation | null>(null);
 
   const fromSuggestions = React.useMemo(
-    () => suggestLocations(DEMO_STATIONS, fromInput, 5),
+    () => suggestLocations(DEMO_STATIONS, fromInput, 6),
     [fromInput]
   );
   const toSuggestions = React.useMemo(
-    () => suggestLocations(DEMO_STATIONS, toInput, 5),
+    () => suggestLocations(DEMO_STATIONS, toInput, 6),
     [toInput]
   );
 
@@ -143,35 +168,181 @@ function PlanJourneyWorkspace() {
     ]
   );
 
+  const activeRoute =
+    evaluation.routes.find((r) => r.id === selectedRouteId) ??
+    evaluation.routes[0] ??
+    evaluation.nearbyAlternatives[0]?.route ??
+    null;
+
+  const plannerMapData = React.useMemo(() => {
+    if (customOriginPin || customDestPin) {
+      const markers: MapStationMarker[] = [];
+      const segments: MapRouteSegment[] = [];
+      const oHub =
+        customOriginPin ??
+        (evaluation.originHub?.latitude !== undefined
+          ? {
+              id: evaluation.originHub.id,
+              name: evaluation.originHub.name,
+              latitude: evaluation.originHub.latitude!,
+              longitude: evaluation.originHub.longitude!,
+              stationCode: evaluation.originHub.code,
+            }
+          : null);
+      const dHub =
+        customDestPin ??
+        (evaluation.destinationHub?.latitude !== undefined
+          ? {
+              id: evaluation.destinationHub.id,
+              name: evaluation.destinationHub.name,
+              latitude: evaluation.destinationHub.latitude!,
+              longitude: evaluation.destinationHub.longitude!,
+              stationCode: evaluation.destinationHub.code,
+            }
+          : null);
+
+      if (oHub) {
+        markers.push({
+          id: oHub.id,
+          name: oHub.name,
+          code: oHub.stationCode,
+          latitude: oHub.latitude,
+          longitude: oHub.longitude,
+          role: customOriginPin ? "custom_pin" : "origin",
+          subtitle: customOriginPin ? "Manual Origin Map Pin" : "Origin",
+        });
+      }
+      if (dHub) {
+        markers.push({
+          id: dHub.id,
+          name: dHub.name,
+          code: dHub.stationCode,
+          latitude: dHub.latitude,
+          longitude: dHub.longitude,
+          role: customDestPin ? "custom_pin" : "destination",
+          subtitle: customDestPin
+            ? "Manual Destination Map Pin"
+            : "Destination",
+        });
+      }
+      if (oHub && dHub) {
+        segments.push({
+          id: "custom-pin-arc",
+          label: `${oHub.name} → ${dHub.name} (Custom Pin Schematic)`,
+          fromLat: oHub.latitude,
+          fromLon: oHub.longitude,
+          toLat: dHub.latitude,
+          toLon: dHub.longitude,
+          style: "alternative_route",
+          detail:
+            "Custom map coordinates require road/transit provider routing in Phase 3B",
+        });
+      }
+      return { markers, segments };
+    }
+
+    if (activeRoute) {
+      return buildCandidateRouteMap(activeRoute);
+    }
+
+    const fallbackPune = findStationWithCoordinates("PUNE")!;
+    const fallbackDelhi = findStationWithCoordinates("NDLS")!;
+    return {
+      markers: [
+        {
+          id: fallbackPune.id,
+          name: fallbackPune.name,
+          code: fallbackPune.code,
+          latitude: fallbackPune.latitude!,
+          longitude: fallbackPune.longitude!,
+          role: "origin" as const,
+        },
+        {
+          id: fallbackDelhi.id,
+          name: fallbackDelhi.name,
+          code: fallbackDelhi.code,
+          latitude: fallbackDelhi.latitude!,
+          longitude: fallbackDelhi.longitude!,
+          role: "destination" as const,
+        },
+      ],
+      segments: [],
+    };
+  }, [
+    activeRoute,
+    customOriginPin,
+    customDestPin,
+    evaluation.originHub,
+    evaluation.destinationHub,
+  ]);
+
+  const handleDropCustomPin = (
+    lat: number,
+    lon: number,
+    role: "origin" | "destination"
+  ) => {
+    const created = createCustomPinLocation({
+      latitude: lat,
+      longitude: lon,
+      role,
+    });
+    if (!created) return;
+    if (role === "origin") {
+      setCustomOriginPin(created);
+      setFromInput(created.name);
+    } else {
+      setCustomDestPin(created);
+      setToInput(created.name);
+    }
+    setPinDropRole(null);
+  };
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">Plan Journey</h1>
           <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            7-Category Structured Terminal Matching • Sample Corridors
+            Structured Terminal Matching • Interactive Map &amp; Custom Pins
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          Search station-specific or city-wide connected routes. Nearby terminals are separated with connecting cab/auto time and cost.
+          Search station-specific or city-wide connected routes, or place custom origin/destination pins directly on the map without automatic city substitution.
         </p>
       </div>
 
       {/* Search Form */}
       <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-subtle space-y-4">
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12 items-end">
-          <div className="md:col-span-5">
-            <label
-              htmlFor="ws-plan-from"
-              className="block text-xs font-semibold mb-1.5"
-            >
-              Origin city, station, or airport
-            </label>
+          <div className="md:col-span-5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="ws-plan-from" className="text-xs font-semibold">
+                Origin city, station, or airport
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setPinDropRole((r) => (r === "origin" ? null : "origin"))
+                }
+                className={cn(
+                  "inline-flex items-center gap-1 text-[11px] font-semibold",
+                  pinDropRole === "origin"
+                    ? "text-rose-600"
+                    : "text-primary hover:underline"
+                )}
+              >
+                <MapPin className="h-3 w-3" />
+                {pinDropRole === "origin" ? "Cancel Pin" : "Pick on map"}
+              </button>
+            </div>
             <input
               id="ws-plan-from"
               list="ws-from-list"
               value={fromInput}
-              onChange={(e) => setFromInput(e.target.value)}
+              onChange={(e) => {
+                setFromInput(e.target.value);
+                setCustomOriginPin(null);
+              }}
               placeholder="e.g. Pune Junction, Pune Airport, Nashik"
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm"
             />
@@ -192,6 +363,8 @@ function PlanJourneyWorkspace() {
               onClick={() => {
                 setFromInput(toInput);
                 setToInput(fromInput);
+                setCustomOriginPin(customDestPin);
+                setCustomDestPin(customOriginPin);
               }}
               aria-label="Swap origin and destination"
               className="w-full md:w-auto"
@@ -201,18 +374,37 @@ function PlanJourneyWorkspace() {
             </Button>
           </div>
 
-          <div className="md:col-span-5">
-            <label
-              htmlFor="ws-plan-to"
-              className="block text-xs font-semibold mb-1.5"
-            >
-              Destination city, station, or airport
-            </label>
+          <div className="md:col-span-5 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="ws-plan-to" className="text-xs font-semibold">
+                Destination city, station, or airport
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setPinDropRole((r) =>
+                    r === "destination" ? null : "destination"
+                  )
+                }
+                className={cn(
+                  "inline-flex items-center gap-1 text-[11px] font-semibold",
+                  pinDropRole === "destination"
+                    ? "text-rose-600"
+                    : "text-primary hover:underline"
+                )}
+              >
+                <MapPin className="h-3 w-3" />
+                {pinDropRole === "destination" ? "Cancel Pin" : "Pick on map"}
+              </button>
+            </div>
             <input
               id="ws-plan-to"
               list="ws-to-list"
               value={toInput}
-              onChange={(e) => setToInput(e.target.value)}
+              onChange={(e) => {
+                setToInput(e.target.value);
+                setCustomDestPin(null);
+              }}
               placeholder="e.g. New Delhi, Bengaluru, Mumbai"
               className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm"
             />
@@ -326,8 +518,8 @@ function PlanJourneyWorkspace() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="text-muted-foreground">Try station matching cases:</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted-foreground">Try station matching:</span>
           {[
             ["Pune Junction", "New Delhi"],
             ["Pune Airport", "New Delhi"],
@@ -340,6 +532,8 @@ function PlanJourneyWorkspace() {
               onClick={() => {
                 setFromInput(f!);
                 setToInput(t!);
+                setCustomOriginPin(null);
+                setCustomDestPin(null);
                 setDeadlineTime("");
               }}
               className="rounded-lg border border-border bg-secondary/50 px-2.5 py-1 hover:border-primary hover:text-primary"
@@ -350,108 +544,143 @@ function PlanJourneyWorkspace() {
         </div>
       </div>
 
-      {/* Search Results */}
-      {evaluation.status === "unknown_location" ||
-      evaluation.status === "unsupported_coverage" ? (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 text-xs space-y-1.5">
-          <p className="font-semibold text-sm flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
-            <span>
-              {evaluation.status === "unknown_location"
-                ? "Unrecognized location — never matched silently"
-                : "Provider coverage pending for this corridor"}
-            </span>
-          </p>
-          <p className="text-muted-foreground leading-relaxed">
-            {evaluation.coverageMessage}
-          </p>
+      {/* Interactive Journey Planner Map + Results Grid */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-6">
+          <JourneyGeoMap
+            title="Journey Planner Geographical Map"
+            subtitle="Click a route card to display its hubs, or click 'Pick on map' above to drop a custom pin"
+            markers={plannerMapData.markers}
+            segments={plannerMapData.segments}
+            pinDropRole={pinDropRole}
+            onDropCustomPin={handleDropCustomPin}
+            heightClassName="h-[410px]"
+          />
         </div>
-      ) : (
-        <div className="space-y-5">
-          {evaluation.routes.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold">
-                Exact Terminal Matches ({evaluation.routes.length})
-              </h2>
-              {evaluation.routes.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-2xl border border-border bg-card p-5 shadow-subtle space-y-3"
-                >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                        {item.recommendedBadge ?? "Connected Route"}
-                      </span>
-                      <h3 className="mt-1 text-base font-semibold">
-                        {item.modeCombinationLabel} — {item.viaSummary}
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
-                        {item.reliabilityReason}
-                      </p>
-                    </div>
-                    <div className="sm:text-right">
-                      <p className="font-mono text-lg font-semibold tabular-nums">
-                        {formatINR(item.totalGroupCostINR)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDurationMinutes(item.totalDurationMinutes)} •{" "}
-                        {item.transferCount} transfer(s)
-                      </p>
-                    </div>
-                  </div>
+
+        <div className="xl:col-span-6 space-y-4">
+          {evaluation.status === "unknown_location" ||
+          evaluation.status === "unsupported_coverage" ? (
+            <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 text-xs space-y-1.5">
+              <p className="font-semibold text-sm flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-500" />
+                <span>
+                  {customOriginPin || customDestPin
+                    ? "Custom Map Pin Placed — Live Door-to-Door Routing Pending"
+                    : evaluation.status === "unknown_location"
+                      ? "Unrecognized location — never matched silently"
+                      : "Provider coverage pending for this corridor"}
+                </span>
+              </p>
+              <p className="text-muted-foreground leading-relaxed">
+                {customOriginPin || customDestPin
+                  ? "Your exact custom coordinates are pinned on the map without substituting another city. Connecting road/transit graph search for arbitrary pins activates once routing APIs are configured."
+                  : evaluation.coverageMessage}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {evaluation.routes.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="text-sm font-semibold">
+                    Exact Terminal Matches ({evaluation.routes.length})
+                  </h2>
+                  {evaluation.routes.map((item) => {
+                    const selected = activeRoute?.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => setSelectedRouteId(item.id)}
+                        className={cn(
+                          "cursor-pointer rounded-2xl border bg-card p-4 shadow-subtle space-y-2 transition-all",
+                          selected
+                            ? "border-primary ring-2 ring-primary/20"
+                            : "border-border hover:border-primary/40"
+                        )}
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                              {item.recommendedBadge ?? "Connected Route"}
+                            </span>
+                            <h3 className="mt-1 text-sm font-semibold">
+                              {item.modeCombinationLabel} — {item.viaSummary}
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                              {item.reliabilityReason}
+                            </p>
+                          </div>
+                          <div className="sm:text-right shrink-0">
+                            <p className="font-mono text-base font-semibold tabular-nums">
+                              {formatINR(item.totalGroupCostINR)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDurationMinutes(item.totalDurationMinutes)} •{" "}
+                              {item.transferCount} chg
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
+              )}
+
+              {evaluation.nearbyAlternatives.length > 0 && (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-brand-teal/35 bg-brand-teal/10 p-3.5 text-xs">
+                    <strong>Nearby Terminal Options Separated:</strong> No departures leave directly from{" "}
+                    <strong>{evaluation.originHub?.name}</strong>, so nearby city terminals are listed separately with connecting ride time and fare included.
+                  </div>
+
+                  {evaluation.nearbyAlternatives.map((near) => (
+                    <div
+                      key={near.route.id}
+                      onClick={() => setSelectedRouteId(near.route.id)}
+                      className="cursor-pointer rounded-2xl border border-border bg-card p-4 shadow-subtle space-y-1.5 hover:border-primary/40"
+                    >
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="text-xs font-semibold text-brand-tealAccessible dark:text-brand-teal">
+                            {near.explanation}
+                          </p>
+                          <h3 className="mt-1 text-sm font-semibold">
+                            {near.route.modeCombinationLabel} —{" "}
+                            {near.route.viaSummary}
+                          </h3>
+                        </div>
+                        <div className="sm:text-right shrink-0">
+                          <p className="font-mono text-base font-semibold tabular-nums">
+                            {formatINR(near.adjustedTotalGroupCostINR)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Total{" "}
+                            {formatDurationMinutes(
+                              near.adjustedTotalDurationMinutes
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
-
-          {evaluation.nearbyAlternatives.length > 0 && (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-brand-teal/35 bg-brand-teal/10 p-3.5 text-xs">
-                <strong>Nearby Terminal Options Separated:</strong> No departures leave directly from{" "}
-                <strong>{evaluation.originHub?.name}</strong> for this query, so nearby city terminals are listed separately with connecting ride time and fare included.
-              </div>
-
-              {evaluation.nearbyAlternatives.map((near) => (
-                <div
-                  key={near.route.id}
-                  className="rounded-2xl border border-border bg-card p-5 shadow-subtle space-y-2"
-                >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-xs font-semibold text-brand-tealAccessible dark:text-brand-teal">
-                        {near.explanation}
-                      </p>
-                      <h3 className="mt-1 text-base font-semibold">
-                        {near.route.modeCombinationLabel} — {near.route.viaSummary}
-                      </h3>
-                    </div>
-                    <div className="sm:text-right">
-                      <p className="font-mono text-lg font-semibold tabular-nums">
-                        {formatINR(near.adjustedTotalGroupCostINR)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Total {formatDurationMinutes(near.adjustedTotalDurationMinutes)} incl. terminal transfer
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
 /* ============================================================
-   2. ROUTE EXPLORER WORKSPACE
+   2. ROUTE EXPLORER WORKSPACE (WITH INTERACTIVE MAP)
    ============================================================ */
 function RouteExplorerWorkspace() {
   const [sortBy, setSortBy] = React.useState<"cost" | "duration" | "buffer">(
     "cost"
   );
+  const [selectedId, setSelectedId] = React.useState<string>("mm-train-train");
 
   const sorted = React.useMemo(() => {
     return [...MULTIMODAL_COMPARISON_OPTIONS].sort((a, b) => {
@@ -462,6 +691,16 @@ function RouteExplorerWorkspace() {
     });
   }, [sortBy]);
 
+  const mapData = React.useMemo(
+    () =>
+      buildPuneMumbaiDelhiCorridorMap({
+        isDisrupted: false,
+        isRecoveredEarlySwitch: selectedId === "mm-train-train",
+        positionMode: "scheduled",
+      }),
+    [selectedId]
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -470,7 +709,7 @@ function RouteExplorerWorkspace() {
             Multimodal Route Explorer
           </h1>
           <p className="text-sm text-muted-foreground">
-            Compare 6 connected mode combinations side-by-side (Sample Pune → Delhi NCR fares).
+            Compare 6 connected mode combinations side-by-side with verified corridor hubs (Sample Pune → Delhi NCR fares).
           </p>
         </div>
 
@@ -499,11 +738,25 @@ function RouteExplorerWorkspace() {
         </div>
       </div>
 
+      <JourneyGeoMap
+        title="Pune → Western Hubs → Delhi NCR Multimodal Network"
+        subtitle="Click any combination card below to inspect transfer structure"
+        markers={mapData.markers}
+        segments={mapData.segments}
+        heightClassName="h-[320px]"
+      />
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {sorted.map((opt) => (
           <article
             key={opt.id}
-            className="rounded-2xl border border-border bg-card p-5 shadow-subtle space-y-3"
+            onClick={() => setSelectedId(opt.id)}
+            className={cn(
+              "cursor-pointer rounded-2xl border bg-card p-5 shadow-subtle space-y-3 transition-all",
+              selectedId === opt.id
+                ? "border-primary ring-2 ring-primary/20"
+                : "border-border hover:border-primary/40"
+            )}
           >
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -552,288 +805,6 @@ function RouteExplorerWorkspace() {
             </p>
           </article>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   3. LIVE JOURNEY DIGITAL TWIN WORKSPACE
-   ============================================================ */
-function LiveJourneyWorkspace({
-  mode,
-  journeys,
-}: {
-  mode: "authenticated" | "guest";
-  journeys: SavedJourneyRecord[];
-}) {
-  const [scenarioKey, setScenarioKey] = React.useState<"normal" | "disrupted">(
-    "disrupted"
-  );
-  const scenario = DIGITAL_TWIN_SCENARIOS[scenarioKey];
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Live Journey Digital Twin
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {mode === "authenticated" && journeys.length === 0
-              ? "Interactive corridor preview shown below—save a journey from Plan Journey to track your own trip."
-              : "Connected timeline tracking scheduled vs. predicted arrival and early-switch decision windows."}
-          </p>
-        </div>
-
-        <div className="inline-flex rounded-xl border border-border bg-card p-1">
-          <button
-            type="button"
-            onClick={() => setScenarioKey("normal")}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-semibold",
-              scenarioKey === "normal"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground"
-            )}
-          >
-            On time
-          </button>
-          <button
-            type="button"
-            onClick={() => setScenarioKey("disrupted")}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-semibold",
-              scenarioKey === "disrupted"
-                ? "bg-amber-500 text-white"
-                : "text-muted-foreground"
-            )}
-          >
-            Fog delay (+55m)
-          </button>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{scenario.corridorName}</h2>
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            Resilience {scenario.resilienceScore}/100 • {scenario.decisionWindowCountdown}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground">{scenario.changeHistoryNote}</p>
-
-        <ol className="space-y-3">
-          {scenario.nodes.map((node) => (
-            <li
-              key={node.id}
-              className="flex flex-col gap-2 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="text-sm font-semibold">
-                  {node.station} ({node.code}) — {node.legLabel}
-                </p>
-                <p className="text-xs text-muted-foreground">{node.note}</p>
-              </div>
-              <div className="text-xs sm:text-right">
-                <p className="font-mono font-semibold tabular-nums">
-                  Predicted: {node.predictedTime}
-                </p>
-                <p className="text-muted-foreground tabular-nums">
-                  Scheduled: {node.scheduledTime}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   4. WEATHER INTELLIGENCE WORKSPACE
-   ============================================================ */
-function WeatherIntelligenceWorkspace() {
-  const [visibilityMeters, setVisibilityMeters] = React.useState(650);
-  const condition = classifyVisibilityMeters(visibilityMeters);
-
-  const cushionMap = {
-    clear: { label: "Clear visibility", extraMinutes: 0 },
-    light_mist: { label: "Light morning mist", extraMinutes: 5 },
-    moderate_fog: { label: "Moderate winter fog", extraMinutes: 15 },
-    dense_fog: { label: "Dense winter fog alert", extraMinutes: 25 },
-  }[condition];
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Weather &amp; Winter Fog Intelligence
-          </h1>
-          <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            Open-Meteo Adapter Ready • Interactive Visibility Classifier
-          </span>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Test how corridor visibility automatically adjusts recommended rail transfer safety buffers.
-        </p>
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
-        <div className="space-y-2">
-          <div className="flex justify-between text-xs">
-            <label htmlFor="vis-slider" className="font-semibold">
-              Simulated corridor visibility (meters)
-            </label>
-            <span className="font-mono font-semibold text-primary tabular-nums">
-              {visibilityMeters} m
-            </span>
-          </div>
-          <input
-            id="vis-slider"
-            type="range"
-            min={100}
-            max={4000}
-            step={50}
-            value={visibilityMeters}
-            onChange={(e) => setVisibilityMeters(Number(e.target.value))}
-            className="w-full accent-brand-royal"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs text-muted-foreground">Classified state</p>
-            <p className="mt-1 text-base font-semibold">{cushionMap.label}</p>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs text-muted-foreground">
-              Added transfer safety buffer
-            </p>
-            <p className="mt-1 font-mono text-base font-semibold text-primary tabular-nums">
-              +{cushionMap.extraMinutes} minutes
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs text-muted-foreground">Live feed status</p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground">
-              Open-Meteo live polling activates in Phase 3
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   5. RECOVERY CENTER WORKSPACE
-   ============================================================ */
-function RecoveryCenterWorkspace() {
-  const [extraBudgetCap, setExtraBudgetCap] = React.useState(1600);
-  const [passengers, setPassengers] = React.useState(1);
-
-  const result = React.useMemo(
-    () =>
-      evaluateTransferConnection({
-        scheduledArrival24: OFFICIAL_FOG_MODE_JOURNEY.leg1.scheduledArrival24,
-        scheduledDeparture24:
-          OFFICIAL_FOG_MODE_JOURNEY.leg2.scheduledDeparture24,
-        firstTrainDelayMinutes: 65,
-        secondTrainDelayMinutes: 0,
-        requiredTransferMinutes: 20,
-        weatherCondition: "moderate_fog",
-        dataFreshness: "live",
-        currentPositionCode: "LNL",
-        passengers,
-        maxExtraBudgetINR: extraBudgetCap,
-      }),
-    [extraBudgetCap, passengers]
-  );
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Disruption Recovery Center
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          6-constraint validator checking intermediate station reachability, departure cutoffs, seat counts, and your extra-spend budget cap.
-        </p>
-      </div>
-
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <div className="flex justify-between text-xs mb-1.5">
-              <label htmlFor="rec-budget" className="font-semibold">
-                Maximum extra recovery spend (group total)
-              </label>
-              <span className="font-mono font-semibold text-primary tabular-nums">
-                {formatINR(extraBudgetCap)}
-              </span>
-            </div>
-            <input
-              id="rec-budget"
-              type="range"
-              min={300}
-              max={5000}
-              step={100}
-              value={extraBudgetCap}
-              onChange={(e) => setExtraBudgetCap(Number(e.target.value))}
-              className="w-full accent-brand-royal"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="rec-pax"
-              className="block text-xs font-semibold mb-1.5"
-            >
-              Group size
-            </label>
-            <select
-              id="rec-pax"
-              value={passengers}
-              onChange={(e) => setPassengers(Number(e.target.value))}
-              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs"
-            >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n} {n === 1 ? "Passenger" : "Passengers"}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {result.evaluatedAlternatives.map((ev) => (
-            <div
-              key={ev.alternative.id}
-              className={cn(
-                "rounded-xl border p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
-                ev.isFeasible
-                  ? "border-border bg-background"
-                  : "border-rose-500/25 bg-rose-500/5"
-              )}
-            >
-              <div>
-                <p className="text-sm font-semibold">{ev.alternative.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {ev.isFeasible
-                    ? `Decide by ${ev.decisionDeadlineFormatted} • Switch at ${ev.alternative.switchingPoint}`
-                    : ev.infeasibilityNotes[0]}
-                </p>
-              </div>
-              <span className="font-mono text-sm font-semibold tabular-nums">
-                +{formatINR(ev.totalAdditionalCostINR)}
-              </span>
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );
