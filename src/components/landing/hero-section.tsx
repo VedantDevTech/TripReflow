@@ -2,25 +2,33 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
   GitBranch,
+  MapPin,
   PlayCircle,
   ShieldCheck,
   TrainFront,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { HERO_CORRIDOR_DEMO } from "@/data/demo/digital-twin";
+import {
+  HERO_CORRIDOR_DEMO,
+  HERO_STATION_SPOTS,
+  type HeroStationSpot,
+} from "@/data/demo/digital-twin";
 import { SITE_CONFIG } from "@/config/site";
 import { cn } from "@/lib/utils";
 
 export function HeroSection() {
   const [mode, setMode] = React.useState<"normal" | "disrupted">("disrupted");
+  const [focusedSpotId, setFocusedSpotId] = React.useState<
+    HeroStationSpot["id"] | null
+  >(null);
   const prefersReducedMotion = useReducedMotion();
 
   const isDisrupted = mode === "disrupted";
@@ -28,21 +36,28 @@ export function HeroSection() {
     ? HERO_CORRIDOR_DEMO.disruptedState
     : HERO_CORRIDOR_DEMO.normalState;
 
+  const activeSpot = React.useMemo(() => {
+    if (!focusedSpotId || focusedSpotId === "fog") return null;
+    return HERO_STATION_SPOTS.find((s) => s.id === focusedSpotId) ?? null;
+  }, [focusedSpotId]);
+
+  const isFogSelected = focusedSpotId === "fog";
+
   return (
     <section
       id="home"
-      className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-brand-ice via-white to-white pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28"
+      className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-brand-ice via-white to-white pt-7 pb-12 sm:pt-10 sm:pb-16 lg:pt-10 lg:pb-14 xl:pt-12 xl:pb-18"
     >
-      {/* Subtle architectural coordinate grid */}
+      {/* Subtle geographical grid wash */}
       <div
         className="pointer-events-none absolute inset-0 bg-subtle-grid [mask-image:radial-gradient(ellipse_at_top,black_45%,transparent_85%)]"
         aria-hidden="true"
       />
 
       <div className="container relative">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10 xl:gap-14">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-9 xl:gap-12">
           {/* Left Column: Product Identity & Core Value Proposition */}
-          <div className="lg:col-span-6 space-y-6 sm:space-y-7">
+          <div className="lg:col-span-5 xl:col-span-5 space-y-5 sm:space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 shadow-subtle">
               <span
                 className="h-2 w-2 rounded-full bg-brand-teal"
@@ -53,21 +68,21 @@ export function HeroSection() {
               </span>
             </div>
 
-            <div className="space-y-4">
-              <h1 className="text-[2.35rem] font-semibold tracking-tight text-brand-midnight leading-[1.08] sm:text-5xl lg:text-[3.35rem] xl:text-[3.65rem]">
+            <div className="space-y-3.5">
+              <h1 className="text-[2.25rem] font-semibold tracking-tight text-brand-midnight leading-[1.08] sm:text-5xl lg:text-[3.05rem] xl:text-[3.45rem]">
                 <span className="block">Plans Change.</span>
                 <span className="mt-1 block text-brand-royal">
                   Journeys Continue.
                 </span>
               </h1>
 
-              <p className="max-w-xl text-base leading-relaxed text-brand-slate sm:text-lg sm:leading-relaxed">
+              <p className="max-w-lg text-base leading-relaxed text-brand-slate sm:text-[1.0625rem]">
                 {SITE_CONFIG.description}
               </p>
             </div>
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center pt-1">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center pt-0.5">
               <Button size="lg" asChild className="w-full sm:w-auto">
                 <Link href="#journey-search">
                   Plan My Journey
@@ -87,90 +102,110 @@ export function HeroSection() {
               </Button>
             </div>
 
-            {/* Secondary Tagline & Architectural Capabilities Strip */}
-            <div className="border-t border-slate-200/90 pt-6 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-tealAccessible">
+            {/* Secondary Tagline & Human-Friendly Capabilities Strip */}
+            <div className="border-t border-slate-200/90 pt-5 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.11em] text-brand-tealAccessible">
                 {SITE_CONFIG.secondaryTagline}
               </p>
-              <div className="grid grid-cols-1 gap-2.5 text-xs text-brand-slate sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 text-xs font-medium text-brand-slate sm:grid-cols-3">
                 <div className="flex items-center gap-2">
                   <GitBranch className="h-4 w-4 text-brand-royal shrink-0" />
-                  <span>Multi-hop route synthesis</span>
+                  <span>Connected travel routes</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-brand-royal shrink-0" />
-                  <span>Winter fog buffer engine</span>
+                  <span>Winter delay alerts</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-brand-royal shrink-0" />
-                  <span>Intermediate hub recovery</span>
+                  <span>Alternative connections</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Interactive Travel Intelligence Visualization */}
-          <div className="lg:col-span-6">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-elevated sm:p-6">
+          {/* Right Column: Interactive Transportation Visualization */}
+          <div className="lg:col-span-7 xl:col-span-7">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-elevated sm:p-5">
               {/* Top Control Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
                 <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-brand-midnight">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-brand-midnight sm:text-sm">
                       {HERO_CORRIDOR_DEMO.routeLabel}
                     </span>
                     <Badge variant="demo">{HERO_CORRIDOR_DEMO.badge}</Badge>
                   </div>
                   <p className="text-xs text-brand-slate">
-                    Toggle corridor state to inspect predictive rerouting
+                    Hover or tap any station • Switch between on-time and winter fog delay
                   </p>
                 </div>
 
                 {/* Interactive Scenario Switcher */}
                 <div
                   role="group"
-                  aria-label="Corridor Simulation State"
-                  className="inline-flex rounded-lg border border-slate-200 bg-brand-ice p-1"
+                  aria-label="Journey Status Preview"
+                  className="inline-flex rounded-xl border border-slate-200 bg-brand-ice p-1"
                 >
                   <button
                     type="button"
-                    onClick={() => setMode("normal")}
+                    onClick={() => {
+                      setMode("normal");
+                      if (focusedSpotId === "fog") setFocusedSpotId(null);
+                    }}
                     aria-pressed={!isDisrupted}
                     className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
+                      "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
                       !isDisrupted
                         ? "bg-white text-brand-midnight shadow-subtle"
                         : "text-brand-slate hover:text-brand-ink"
                     )}
                   >
-                    Nominal
+                    On time
                   </button>
                   <button
                     type="button"
                     onClick={() => setMode("disrupted")}
                     aria-pressed={isDisrupted}
                     className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
+                      "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
                       isDisrupted
                         ? "bg-brand-midnight text-white shadow-subtle"
                         : "text-brand-slate hover:text-brand-ink"
                     )}
                   >
-                    Fog Delay (+55m)
+                    Fog delay (+55m)
                   </button>
                 </div>
               </div>
 
-              {/* Stylized SVG Connected Transit Diagram */}
-              <div className="mt-4 rounded-xl border border-slate-200/80 bg-[#081B33] p-4 text-white sm:p-5">
+              {/* Stylized SVG Geographical & Connected Transit Map */}
+              <div className="mt-3.5 rounded-xl border border-slate-200/80 bg-[#081B33] p-3.5 text-white sm:p-4">
+                {/* Map Header & Route Legend */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                  <div className="flex items-center gap-2 text-xs text-slate-300">
-                    <TrainFront className="h-3.5 w-3.5 text-brand-teal" />
-                    <span className="font-mono">12124 → 12951</span>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-white">
+                      <TrainFront className="h-3.5 w-3.5 text-brand-teal" />
+                      <span>Sample Trains 12124 → 12951</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "h-0.5 w-3.5 rounded-full",
+                          isDisrupted ? "bg-slate-400" : "bg-[#3B82F6]"
+                        )}
+                      />
+                      <span>Original route</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-0.5 w-3.5 rounded-full bg-[#00B8A9]" />
+                      <span>Alternative connection</span>
+                    </span>
                   </div>
+
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums",
+                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors",
                       isDisrupted
                         ? "bg-[#00B8A9]/20 text-[#5CE6DA] border border-[#00B8A9]/40"
                         : "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
@@ -186,241 +221,510 @@ export function HeroSection() {
                 </div>
 
                 <svg
-                  viewBox="0 0 520 225"
+                  viewBox="0 0 540 228"
                   fill="none"
                   role="img"
-                  aria-label="Interactive transit corridor diagram from Pune through Kalyan and Mumbai to New Delhi"
+                  aria-label="Interactive journey map from Pune through Kalyan and Mumbai to New Delhi showing train movement and alternative connecting cab route"
                   className="block w-full h-auto select-none"
                 >
-                  {/* Subtle lat/lon reference lines */}
-                  <line x1="20" y1="60" x2="500" y2="60" stroke="#163256" strokeDasharray="3 5" />
-                  <line x1="20" y1="155" x2="500" y2="155" stroke="#163256" strokeDasharray="3 5" />
+                  <defs>
+                    <linearGradient
+                      id="seaCoastGrad"
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="0"
+                    >
+                      <stop offset="0%" stopColor="#0D2B4E" stopOpacity="0.65" />
+                      <stop offset="100%" stopColor="#081B33" stopOpacity="0" />
+                    </linearGradient>
+                    <radialGradient id="fogZoneGlow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.24" />
+                      <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
 
-                  {/* Leg 1 Base Path: Pune (55,165) -> Kalyan (185,155) */}
+                  {/* Subtle Geographical Coastline (Western India / Arabian Sea) & Topographic Contours */}
                   <path
-                    d="M 55 165 Q 120 165, 185 155"
+                    d="M 0 95 C 48 105, 88 128, 128 162 C 155 184, 198 205, 225 228 L 0 228 Z"
+                    fill="url(#seaCoastGrad)"
+                  />
+                  <path
+                    d="M 0 95 C 48 105, 88 128, 128 162 C 155 184, 198 205, 225 228"
+                    stroke="#17375E"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 4"
+                  />
+                  {/* Sahyadri / Western Ghats topographic elevation arcs */}
+                  <path
+                    d="M 96 142 Q 124 128, 148 148"
+                    stroke="#163256"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 104 152 Q 128 139, 152 156"
+                    stroke="#163256"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                  {/* Northern plains river & coordinate grid lines */}
+                  <path
+                    d="M 385 26 Q 438 48, 512 36"
+                    stroke="#132D4D"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1="18"
+                    y1="56"
+                    x2="522"
+                    y2="56"
+                    stroke="#132D4D"
+                    strokeDasharray="3 6"
+                  />
+                  <line
+                    x1="18"
+                    y1="148"
+                    x2="522"
+                    y2="148"
+                    stroke="#132D4D"
+                    strokeDasharray="3 6"
+                  />
+                  <text
+                    x="22"
+                    y="216"
+                    fill="#47678E"
+                    fontSize="8.5"
+                    fontWeight="600"
+                    letterSpacing="0.08em"
+                  >
+                    WESTERN CORRIDOR • ILLUSTRATIVE MAP
+                  </text>
+
+                  {/* Winter Fog Zone Highlight along Ghat Section */}
+                  {isDisrupted && (
+                    <ellipse
+                      cx="124"
+                      cy="166"
+                      rx="46"
+                      ry="26"
+                      fill="url(#fogZoneGlow)"
+                    />
+                  )}
+
+                  {/* Leg 1 Base Rail Path: Pune (56,174) -> Kalyan (186,158) */}
+                  <path
+                    d="M 56 174 Q 122 172, 186 158"
                     stroke="#3B82F6"
-                    strokeWidth="3.5"
+                    strokeWidth="3.6"
                     strokeLinecap="round"
                   />
 
-                  {/* Planned Mumbai Terminal Loop: Kalyan (185,155) -> Mumbai (255,182) -> Vasai (325,125) */}
-                  <path
-                    d="M 185 155 Q 220 182, 255 182 Q 295 182, 325 125"
-                    stroke={isDisrupted ? "#475569" : "#3B82F6"}
-                    strokeWidth={isDisrupted ? "2.2" : "3.5"}
-                    strokeDasharray={isDisrupted ? "5 5" : undefined}
-                    strokeLinecap="round"
-                  />
-
-                  {/* Intelligent Reflow Bypass Arc: Kalyan (185,155) -> Vasai Road (325,125) */}
+                  {/* Original Planned Mumbai Terminal Route: Kalyan (186,158) -> Mumbai (264,192) -> Vasai (336,124) */}
                   <motion.path
-                    d="M 185 155 C 215 95, 275 92, 325 125"
+                    d="M 186 158 Q 225 192, 264 192 Q 304 192, 336 124"
+                    stroke={isDisrupted ? "#64748B" : "#3B82F6"}
+                    strokeWidth={isDisrupted ? "2.2" : "3.6"}
+                    strokeDasharray={isDisrupted ? "5 5" : "0 0"}
+                    strokeLinecap="round"
+                    initial={false}
+                    animate={{ opacity: isDisrupted ? 0.65 : 1 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.35 }}
+                  />
+
+                  {/* Alternative Connecting Cab Route: Kalyan (186,158) -> Vasai Road (336,124) */}
+                  <motion.path
+                    d="M 186 158 C 216 92, 286 90, 336 124"
                     stroke="#00B8A9"
-                    strokeWidth={isDisrupted ? "4" : "1.5"}
-                    strokeDasharray={isDisrupted ? undefined : "4 4"}
+                    strokeWidth={isDisrupted ? "4" : "1.6"}
+                    strokeDasharray={isDisrupted ? undefined : "4 5"}
                     strokeLinecap="round"
                     initial={false}
                     animate={{
-                      opacity: isDisrupted ? 1 : 0.3,
-                      pathLength: isDisrupted ? 1 : 0.7,
+                      opacity: isDisrupted ? 1 : 0.28,
+                      pathLength: isDisrupted ? 1 : 0.85,
                     }}
                     transition={{
-                      duration: prefersReducedMotion ? 0 : 0.55,
+                      duration: prefersReducedMotion ? 0 : 0.5,
                       ease: "easeOut",
                     }}
                   />
 
-                  {/* Onward Trunk: Vasai Road (325,125) -> New Delhi (465,48) */}
-                  <path
-                    d="M 325 125 C 375 95, 420 68, 465 48"
+                  {/* Onward Trunk Rail Line: Vasai Road (336,124) -> New Delhi (484,48) */}
+                  <motion.path
+                    d="M 336 124 C 386 94, 434 68, 484 48"
                     stroke={isDisrupted ? "#00B8A9" : "#3B82F6"}
-                    strokeWidth="3.5"
+                    strokeWidth="3.6"
                     strokeLinecap="round"
+                    initial={false}
+                    animate={{ stroke: isDisrupted ? "#00B8A9" : "#3B82F6" }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.35 }}
                   />
 
-                  {/* Disruption Alert Node on Mumbai Approach */}
+                  {/* Interactive Fog Disruption Indicator on Lonavala/Ghat Section */}
                   {isDisrupted && (
-                    <g>
+                    <g
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Winter fog slowdown: 55 minute delay between Pune and Kalyan"
+                      onMouseEnter={() => setFocusedSpotId("fog")}
+                      onFocus={() => setFocusedSpotId("fog")}
+                      onClick={() => setFocusedSpotId("fog")}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setFocusedSpotId("fog");
+                        }
+                      }}
+                      className="cursor-pointer focus:outline-none"
+                    >
                       <circle
-                        cx="222"
-                        cy="174"
-                        r="11"
-                        fill="#F43F5E"
+                        cx="122"
+                        cy="167"
+                        r="13"
+                        fill="#F59E0B"
                         fillOpacity="0.22"
                       />
                       <circle
-                        cx="222"
-                        cy="174"
-                        r="5"
-                        fill="#FB7185"
+                        cx="122"
+                        cy="167"
+                        r="7.5"
+                        fill="#F59E0B"
                         stroke="#081B33"
-                        strokeWidth="1.5"
+                        strokeWidth="1.8"
                       />
+                      <path
+                        d="M122 163.5V167.5M122 170H122.01"
+                        stroke="#081B33"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                      />
+                    </g>
+                  )}
+
+                  {/* Missed Transfer Callout near Mumbai Central when Disrupted */}
+                  {isDisrupted && (
+                    <g
+                      onMouseEnter={() => setFocusedSpotId("mumbai")}
+                      onClick={() => setFocusedSpotId("mumbai")}
+                      className="cursor-pointer"
+                    >
                       <rect
-                        x="182"
-                        y="194"
-                        width="136"
-                        height="22"
-                        rx="5"
-                        fill="#1E1B2E"
-                        stroke="#F43F5E"
-                        strokeOpacity="0.5"
+                        x="194"
+                        y="202"
+                        width="148"
+                        height="21"
+                        rx="5.5"
+                        fill="#2A1526"
+                        stroke="#FB7185"
+                        strokeOpacity="0.65"
                       />
                       <text
-                        x="250"
-                        y="208"
+                        x="268"
+                        y="215.5"
                         textAnchor="middle"
-                        fill="#FDA4AF"
+                        fill="#FECDD3"
                         fontSize="9.5"
                         fontWeight="600"
                       >
-                        MMCT Transfer: -15m Shortfall
+                        Mumbai transfer missed by 15m
                       </text>
                     </g>
                   )}
 
-                  {/* Reflow Callout Pill when Disrupted */}
+                  {/* Connecting Cab Badge on Bypass Arc when Disrupted */}
                   {isDisrupted && (
-                    <g>
+                    <g
+                      onMouseEnter={() => setFocusedSpotId("kalyan")}
+                      onClick={() => setFocusedSpotId("kalyan")}
+                      className="cursor-pointer"
+                    >
                       <rect
-                        x="186"
+                        x="184"
                         y="64"
-                        width="138"
+                        width="154"
                         height="24"
                         rx="6"
                         fill="#063B3A"
                         stroke="#00B8A9"
-                        strokeWidth="1"
+                        strokeWidth="1.1"
                       />
+                      {/* Mini Cab Icon */}
+                      <rect
+                        x="192"
+                        y="72"
+                        width="11"
+                        height="7"
+                        rx="2"
+                        fill="#5CE6DA"
+                      />
+                      <circle cx="194.5" cy="80.5" r="1.4" fill="#FFFFFF" />
+                      <circle cx="200.5" cy="80.5" r="1.4" fill="#FFFFFF" />
                       <text
-                        x="255"
-                        y="79"
+                        x="268"
+                        y="79.5"
                         textAnchor="middle"
                         fill="#5CE6DA"
-                        fontSize="10"
+                        fontSize="9.8"
                         fontWeight="600"
                       >
-                        Cab Bridge • 36 km • ₹640
+                        Connecting cab • 36 km • ₹640
                       </text>
                     </g>
                   )}
 
-                  {/* Animated Active Train Marker */}
-                  {!prefersReducedMotion && (
-                    <motion.circle
-                      r="5.5"
-                      fill="#FFFFFF"
-                      stroke={isDisrupted ? "#00B8A9" : "#3B82F6"}
-                      strokeWidth="3"
+                  {/* Animated Train Icon Badge Moving Along Active Journey */}
+                  {prefersReducedMotion ? (
+                    <g transform="translate(388, 92)">
+                      <rect
+                        x="-11"
+                        y="-9"
+                        width="22"
+                        height="18"
+                        rx="5"
+                        fill="#FFFFFF"
+                        stroke={isDisrupted ? "#00B8A9" : "#3B82F6"}
+                        strokeWidth="2"
+                      />
+                      <rect
+                        x="-6"
+                        y="-5"
+                        width="12"
+                        height="7"
+                        rx="1.5"
+                        fill="#081B33"
+                      />
+                      <circle cx="-3.5" cy="4.5" r="1.3" fill="#081B33" />
+                      <circle cx="3.5" cy="4.5" r="1.3" fill="#081B33" />
+                    </g>
+                  ) : (
+                    <motion.g
+                      key={mode}
+                      initial={{ x: 56, y: 174 }}
                       animate={
                         isDisrupted
                           ? {
-                              cx: [55, 185, 255, 325, 465],
-                              cy: [165, 155, 102, 125, 48],
+                              x: [56, 186, 260, 336, 484],
+                              y: [174, 158, 102, 124, 48],
                             }
                           : {
-                              cx: [55, 185, 255, 325, 465],
-                              cy: [165, 155, 182, 125, 48],
+                              x: [56, 186, 264, 336, 484],
+                              y: [174, 158, 192, 124, 48],
                             }
                       }
                       transition={{
-                        duration: 5.5,
+                        duration: 6.4,
                         repeat: Infinity,
                         ease: "easeInOut",
                       }}
-                    />
+                    >
+                      <rect
+                        x="-10"
+                        y="-8.5"
+                        width="20"
+                        height="17"
+                        rx="4.5"
+                        fill="#FFFFFF"
+                        stroke={isDisrupted ? "#00B8A9" : "#3B82F6"}
+                        strokeWidth="2.2"
+                      />
+                      <rect
+                        x="-5.5"
+                        y="-4.5"
+                        width="11"
+                        height="6.5"
+                        rx="1.5"
+                        fill="#081B33"
+                      />
+                      <circle cx="-3.2" cy="4.2" r="1.2" fill="#081B33" />
+                      <circle cx="3.2" cy="4.2" r="1.2" fill="#081B33" />
+                    </motion.g>
                   )}
 
-                  {/* Station Nodes */}
-                  {/* 1. Pune */}
-                  <g>
-                    <circle cx="55" cy="165" r="6" fill="#FFFFFF" stroke="#3B82F6" strokeWidth="2.5" />
-                    <text x="55" y="188" textAnchor="middle" fill="#F8FAFC" fontSize="11" fontWeight="600">
-                      Pune
-                    </text>
-                    <text x="55" y="201" textAnchor="middle" fill="#94A3B8" fontSize="9.5">
-                      06:15 AM
-                    </text>
-                  </g>
+                  {/* Interactive Station Nodes */}
+                  {HERO_STATION_SPOTS.map((spot) => {
+                    const isSelected = focusedSpotId === spot.id;
+                    const isBypassedMumbai =
+                      isDisrupted && spot.id === "mumbai";
+                    const isSwitchHub =
+                      isDisrupted &&
+                      (spot.id === "kalyan" || spot.id === "vasai");
 
-                  {/* 2. Kalyan Outer Hub */}
-                  <g>
-                    <circle
-                      cx="185"
-                      cy="155"
-                      r="6"
-                      fill={isDisrupted ? "#00B8A9" : "#081B33"}
-                      stroke={isDisrupted ? "#FFFFFF" : "#60A5FA"}
-                      strokeWidth="2.5"
-                    />
-                    <text x="175" y="141" textAnchor="end" fill="#E2E8F0" fontSize="10.5" fontWeight="600">
-                      Kalyan Jn
-                    </text>
-                  </g>
+                    const labelY =
+                      spot.id === "delhi"
+                        ? spot.y - 16
+                        : spot.id === "kalyan"
+                        ? spot.y - 14
+                        : spot.id === "vasai"
+                        ? spot.y + 20
+                        : spot.y + 19;
 
-                  {/* 3. Mumbai Terminal */}
-                  <g opacity={isDisrupted ? 0.55 : 1}>
-                    <circle cx="255" cy="182" r="5.5" fill="#081B33" stroke="#94A3B8" strokeWidth="2" />
-                    {!isDisrupted && (
-                      <text x="255" y="203" textAnchor="middle" fill="#E2E8F0" fontSize="10.5" fontWeight="600">
-                        Mumbai (09:30)
-                      </text>
-                    )}
-                  </g>
+                    return (
+                      <g
+                        key={spot.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${spot.name} (${spot.code}): ${
+                          isDisrupted ? spot.disruptedTime : spot.normalTime
+                        }`}
+                        onMouseEnter={() => setFocusedSpotId(spot.id)}
+                        onFocus={() => setFocusedSpotId(spot.id)}
+                        onClick={() => setFocusedSpotId(spot.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setFocusedSpotId(spot.id);
+                          }
+                        }}
+                        opacity={isBypassedMumbai ? 0.62 : 1}
+                        className="cursor-pointer focus:outline-none"
+                      >
+                        {/* Hit Target & Hover Halo */}
+                        <circle
+                          cx={spot.x}
+                          cy={spot.y}
+                          r={isSelected ? 13 : 11}
+                          fill={isSelected ? "#00B8A9" : "transparent"}
+                          fillOpacity={isSelected ? 0.25 : 0}
+                        />
+                        <circle
+                          cx={spot.x}
+                          cy={spot.y}
+                          r={spot.id === "delhi" ? 6.8 : 5.8}
+                          fill={
+                            spot.id === "delhi" || isSwitchHub
+                              ? "#00B8A9"
+                              : spot.id === "pune"
+                              ? "#FFFFFF"
+                              : "#081B33"
+                          }
+                          stroke={
+                            isSelected
+                              ? "#5CE6DA"
+                              : isBypassedMumbai
+                              ? "#94A3B8"
+                              : "#FFFFFF"
+                          }
+                          strokeWidth="2.3"
+                        />
 
-                  {/* 4. Vasai Road */}
-                  <g>
-                    <circle
-                      cx="325"
-                      cy="125"
-                      r="6"
-                      fill={isDisrupted ? "#00B8A9" : "#081B33"}
-                      stroke="#FFFFFF"
-                      strokeWidth="2"
-                    />
-                    <text x="336" y="138" textAnchor="start" fill="#E2E8F0" fontSize="10.5" fontWeight="600">
-                      Vasai Rd
-                    </text>
-                  </g>
-
-                  {/* 5. New Delhi */}
-                  <g>
-                    <circle cx="465" cy="48" r="7" fill="#00B8A9" stroke="#FFFFFF" strokeWidth="2.5" />
-                    <text x="465" y="31" textAnchor="middle" fill="#FFFFFF" fontSize="11.5" fontWeight="700">
-                      New Delhi
-                    </text>
-                    <text x="465" y="70" textAnchor="middle" fill="#5CE6DA" fontSize="9.5" fontWeight="600">
-                      04:15 AM (+1d)
-                    </text>
-                  </g>
+                        {!(isDisrupted && spot.id === "mumbai") && (
+                          <text
+                            x={spot.x}
+                            y={labelY}
+                            textAnchor="middle"
+                            fill="#F8FAFC"
+                            fontSize="10.5"
+                            fontWeight="600"
+                          >
+                            {spot.id === "pune"
+                              ? "Pune"
+                              : spot.id === "kalyan"
+                              ? "Kalyan Jn"
+                              : spot.id === "mumbai"
+                              ? "Mumbai (20m walk)"
+                              : spot.id === "vasai"
+                              ? "Vasai Rd"
+                              : "New Delhi"}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
                 </svg>
+
+                {/* Live Station / Disruption Hover Inspector Bar */}
+                <div className="mt-2.5 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-xs">
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isFogSelected ? (
+                      <motion.div
+                        key="fog-detail"
+                        initial={prefersReducedMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15 }}
+                        className="flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <span className="font-semibold text-amber-300">
+                          Lonavala Ghat Fog Slowdown (+55 mins)
+                        </span>
+                        <span className="text-slate-300">
+                          Low morning visibility reduces train speed, cutting your 40m Mumbai cushion short by 15 mins.
+                        </span>
+                      </motion.div>
+                    ) : activeSpot ? (
+                      <motion.div
+                        key={`${activeSpot.id}-${mode}`}
+                        initial={prefersReducedMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15 }}
+                        className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                      >
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-white shrink-0">
+                          <MapPin className="h-3.5 w-3.5 text-[#5CE6DA]" />
+                          {activeSpot.name} ({activeSpot.code}) •{" "}
+                          <span className="text-[#5CE6DA] tabular-nums">
+                            {isDisrupted
+                              ? activeSpot.disruptedTime
+                              : activeSpot.normalTime}
+                          </span>
+                        </span>
+                        <span className="text-slate-300">
+                          {isDisrupted
+                            ? activeSpot.disruptedDetail
+                            : activeSpot.normalDetail}
+                        </span>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key={`default-${mode}`}
+                        initial={prefersReducedMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15 }}
+                        className="flex flex-wrap items-center justify-between gap-2 text-slate-300"
+                      >
+                        <span>
+                          <strong className="text-white">Transfer summary:</strong>{" "}
+                          {isDisrupted
+                            ? "48m connecting cab from Kalyan reaches Vasai Road 32m before departure."
+                            : "20m platform walk in Mumbai with 40m extra breathing room."}
+                        </span>
+                        <span className="text-[11px] text-[#5CE6DA]">
+                          Select any station dot for details
+                        </span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
 
-              {/* Telemetry & Recovery Readout Footer */}
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Arrival & Recommended Next Step Readout Footer */}
+              <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200/80 bg-brand-ice p-3.5">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-brand-slate">
-                    Estimated Arrival (NDLS)
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-slate">
+                    Expected Arrival in New Delhi
                   </span>
-                  <p className="mt-1 text-base font-semibold text-brand-midnight tabular-nums">
+                  <p className="mt-0.5 text-base font-semibold text-brand-midnight tabular-nums">
                     {currentState.etaLabel}
                   </p>
-                  <p className="mt-1 text-xs text-brand-slate">
+                  <p className="mt-1 text-xs leading-relaxed text-brand-slate">
                     {currentState.activeSummary}
                   </p>
                 </div>
 
                 <div
                   className={cn(
-                    "rounded-xl border p-3.5",
+                    "rounded-xl border p-3.5 transition-colors",
                     isDisrupted
                       ? "border-brand-tealAccessible/30 bg-[#F0FDFB]"
                       : "border-slate-200/80 bg-brand-ice"
                   )}
                 >
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-brand-tealAccessible">
-                    Decision Guidance
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-tealAccessible">
+                    Recommended Next Step
                   </span>
                   <p className="mt-1 text-xs font-medium leading-relaxed text-brand-midnight">
                     {currentState.recommendation}
