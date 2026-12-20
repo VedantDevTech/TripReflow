@@ -2,99 +2,99 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Last Updated:** 2026-12-20 (IST — Phase 2A Premium UI/UX Refinement)
+**Last Updated:** 2026-12-20 (IST — Phase 2B Checkpoint 2: Station Matching, Cognito Auth Architecture & DynamoDB Repository)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
 
-> **Transparency Principle:** Simulated demonstration datasets and scripted previews are never claimed as production-ready live integrations. Deterministic domain algorithms are tested against local demonstration schedules until Phase 2B/3 external APIs and cloud persistence are connected.
+> **Transparency Principle:** External cloud services (Amazon Cognito User Pools, Google OAuth Federation, Amazon DynamoDB) have complete production-oriented SDK code implemented and unit-tested locally for security/isolation invariants, and are explicitly classified as `Requires external API` until real AWS credentials and User Pool / Table IDs are supplied in `.env.local` or EC2 environment variables.
 
 ---
 
 ## 1. Current Development Phase
 
-- **Phase 2A — Premium Commercial UI/UX & Human-Friendly Language Refinement (`Completed` / `Verified`)**
-- Preserved all Phase 1 domain engines, Nexa audit corrections, and 25 unit/regression tests while elevating the visual hierarchy, hero desktop-viewport ergonomics, interactive corridor transportation visualization, customer-facing plain-English copy, and split-screen authentication UX.
+- **Phase 2B — Authentication, Onboarding, SaaS Dashboard, Guest Scenarios & Routing Corrections (`In progress`)**
+  - **Milestone 1 (`Completed`, `Tested`):** Structured 7-category station/location matching fixing all Nexa review findings (`33202db`).
+  - **Milestone 2 & 3 (`Completed`, `Tested`, `Requires external API` for live Cognito/DynamoDB traffic):** Production-oriented Amazon Cognito authentication routes (Email/Password, 6-digit verification, resend cooldown, Forgot/Reset Password, Google OAuth PKCE callback at `/api/auth/callback/cognito`, AES-256-GCM HTTP-only session cookies, token refresh, CSRF & open-redirect protection), upgraded auth UX, Edge route protection middleware, and typed AWS SDK v3 DynamoDB single-table repository with strict Cognito `sub` ownership enforcement.
+  - **Milestones 4–8 (`In progress`):** 4-step Onboarding wizard, responsive SaaS Dashboard shell & all sidebar routes, Settings with persistent Light/Dark/System themes, Scenario A & B Guest Demo judge workspace, and AWS/Auth/Database setup guides.
 
 ---
 
 ## 2. Completed Features
 
-- **Project & Build Foundation (`Completed`, `Tested`):** Next.js 15 App Router (`-p 3001`), React 19, strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`), Tailwind CSS 3.4, `shadcn/ui` Radix primitives, `motion/react` with reduced-motion support, ESLint, and Vitest.
-- **Original TripReflow Brand Identity & Design Tokens (`Completed`, `Tested`):** Custom SVG brand suite (`public/brand/*`, `src/app/icon.svg`, `<TripReflowLogo />`), Midnight Navy (`#081B33`), Royal Blue (`#2563EB`), Travel Teal (`#00B8A9`) + WCAG AA Accessible Teal (`#007F75` / `#00665E`), bundled Geist Sans & Geist Mono (`tabular-nums`), consistent `rounded-xl` controls, and prepared `.dark` CSS tokens.
-- **Phase 2A Upgraded Interactive Transportation Visualization (`Completed`, `Simulated`, `Tested`):**
-  - Compact above-the-fold split-layout Hero (`src/components/landing/hero-section.tsx`) fitting desktop/laptop viewports (`1366px`, `1440px`, `1920px`).
-  - Geographical SVG background contours (Western India Arabian Sea coastline, Sahyadri/Western Ghats elevation arcs, northern plains reference lines).
-  - Animated vector train movement along the active corridor + connecting-cab badge on the `Kalyan → Vasai Road` bypass arc, respecting `useReducedMotion()`.
-  - Interactive keyboard-focusable and hoverable station nodes (`Pune`, `Kalyan Jn`, `Mumbai Central`, `Vasai Road`, `New Delhi`) plus clickable Lonavala winter-fog disruption indicator with live station transfer inspector bar.
-  - Clear visual legend distinguishing **Original route** vs. **Alternative connection** with smooth animated transitions between **On time** and **Fog delay (+55m)**.
-- **Phase 2A Customer-Facing Human-Friendly Language Overhaul (`Completed`, `Tested`):**
-  - Audited every public page (`/`, `/demo`, `/login`, `/signup`, `/forgot-password`, `/privacy`, `/terms`) and replaced developer/system jargon (`Multi-hop route synthesis` → `Connected travel routes`, `Winter fog buffer engine` → `Winter delay alerts`, `Intermediate hub recovery` → `Alternative connections`, `Nominal` → `On time`, `Interactive Corridor Demo` → `Interactive Journey Demo`, `Cab Bridge` → `Connecting cab`, `Decision Guidance` → `Recommended Next Step`, `Train Telemetry Freshness` → `Live Update Status`, etc.).
-  - Replaced negative shortfall notation (`-50 min`, `-15m Shortfall`) across UI cards with clear natural phrasing (`Misses connection by 50 min`, `Mumbai transfer missed by 15m`, `Arrives 3h after your deadline`).
-  - Replaced the developer route-path table on `/demo` with a traveller-friendly **Coming Next** feature preview while keeping `PLATFORM_ROUTE_REGISTRY` intact in `src/config/navigation.ts`.
-- **Phase 2A Split-Screen Authentication Refinement (`Completed`, `Requires external API`):**
-  - Upgraded `AuthShell` (`src/components/shared/auth-shell.tsx`) with an original subtle connected-route SVG illustration on the Midnight Navy panel, balanced vertical centering, and a compact availability bar replacing the large yellow configuration banner.
-  - Upgraded `LoginForm`, `SignupForm`, and `ForgotPasswordForm` (`src/components/shared/auth-forms.tsx`) with password visibility toggles (`Eye`/`EyeOff`), `Remember me` checkbox, `mode: "onTouched"` inline validation, accessible `aria-invalid`/`aria-describedby`/`role="alert"` error states, `Loader2` loading states, prominent Guest Demo access, and honest disabled states (`Available Soon`) while cloud auth is unconfigured.
-- **Deterministic Search, Dynamic Last Safe Decision Window & 6-Constraint Recovery Engines (`Completed`, `Tested` — Operating on `Simulated` Demo Data):** All Phase 1 + Nexa audit mathematical engines remain intact and verified.
+- **Structured 7-Category Station & Location Matching (`Completed`, `Tested`):**
+  - Distinguishes `city`, `railway_station`, `bus_terminal`, `airport`, `metro_station`, `locality`, and `interchange` (`src/data/demo/stations.ts`, `src/features/routing/route-engine.ts`).
+  - Exact matching by ID, normalized name, station code, and alias; partial matching restricted strictly to autocomplete (`suggestLocations`).
+  - Unknown inputs (`Puneville`) return explicit `unknown_location` and never silently resolve to `Pune`.
+  - Station-specific searches (`Pune Airport`, `Pune Junction`) respect the selected terminal (never mixing unrelated `Swargate` bus departures into `Pune Junction`), while separating nearby city terminals into `nearbyAlternatives` with connecting transport mode, minutes, and INR cost.
+- **Production-Oriented Amazon Cognito Authentication Architecture (`Completed`, `Tested` locally, `Requires external API` for live pool):**
+  - Official `@aws-sdk/client-cognito-identity-provider` server integration (`src/lib/auth/cognito.ts`) supporting `SignUpCommand`, `ConfirmSignUpCommand`, `ResendConfirmationCodeCommand`, `InitiateAuthCommand` (`USER_PASSWORD_AUTH` & `REFRESH_TOKEN_AUTH`), `ForgotPasswordCommand`, `ConfirmForgotPasswordCommand`, `GlobalSignOutCommand`, and OAuth 2.0 Authorization Code + `S256` PKCE exchange.
+  - Confirmed Cognito OAuth callback handler at `/api/auth/callback/cognito` (`http://localhost:3001/api/auth/callback/cognito` locally and `https://tripreflow.velourastores.in/api/auth/callback/cognito` in production).
+  - Encrypted HTTP-only session cookies (`tripreflow_session`) using `jose` `A256GCM` JWE (`12h` standard / `30d` Remember-Me), Cognito JWKS ID-token verification, double-submit CSRF cookie + `Origin` verification, and open-redirect sanitization (`validateSafeRedirectPath`).
+  - Edge Middleware (`src/middleware.ts`) protecting authenticated workspace paths while keeping `/`, `/demo`, `/login`, `/signup`, `/forgot-password`, `/privacy`, and `/terms` public.
+- **Upgraded Split-Screen Authentication UX (`Completed`, `Tested`):**
+  - Registration (`Full name`, `Email`, `Password` with live strength meter & visibility toggle, `Confirm password`, `Terms & Privacy` acceptance, 6-digit verification code step, 45s resend cooldown, clear verified state).
+  - Login (`Email`, `Password` toggle, `Remember me`, `Forgot password`, `Continue with Google`, `Guest Demo`, automatic switch to verification code entry on `EMAIL_NOT_VERIFIED`).
+  - Forgot Password (`Email` request step → `6-digit code` + `New password` with strength meter + `Confirm password` reset step).
+  - Honest disabled actions with concise message when Cognito env vars are absent; zero local password storage or credential logging.
+- **Typed Amazon DynamoDB Single-Table Repository & Isolated Demo Store (`Completed`, `Tested`, `Requires external API` for live table):**
+  - AWS SDK v3 `@aws-sdk/lib-dynamodb` repository (`src/lib/db/dynamodb-repository.ts`) covering User Profiles, Travel Preferences, Journeys, Journey Segments, Recovery Alternatives, Notifications, Expenses, and Journey History.
+  - Every private read/write enforces `assertAccountOwnership(callerSub)` + DynamoDB `ConditionExpression` checks; throws `DatabaseNotConfiguredError` (`503`) when `DYNAMODB_MAIN_TABLE` is unset so real user information is never saved to the demo store.
+  - Provisioning template prepared in `infra/dynamodb-table.cloudformation.yaml` (no paid AWS resources deployed).
+- **Phase 1 + Nexa Audit + Phase 2A Landing Page & Core Deterministic Engines (`Completed`, `Tested`):** Preserved intact.
 
 ---
 
 ## 3. Features In Progress
 
-- **Phase 2B Live Provider & Cloud Authentication Wiring (`Planned` / `Next Phase`):** Connecting Amazon Cognito, DynamoDB, Open-Meteo, and authorized transit APIs to transition disabled auth actions and sample routes to live data.
+- Personalized 4-step Onboarding flow (`/onboarding`) and Settings & Profile (`/settings`) with persistent `light` / `dark` / `system` theme provider.
+- Complete responsive SaaS Dashboard shell (collapsible desktop sidebar with icon tooltips, mobile drawer + bottom nav) and all 17 sidebar workspace routes (`/dashboard`, `/plan`, `/mission-planner`, `/routes`, `/live-journey`, `/weather`, `/recovery`, `/simulator`, `/assistant`, `/journeys`, `/documents`, `/expenses`, `/groups`, `/community`, `/notifications`, `/settings`, `/help`).
+- Guest Demo Judge Workspace (`/demo`) with interactive Scenario A (Official Fog Mode) & Scenario B (IIT Bombay → Home → Google Hackathon Pune).
+- AWS, Cognito, and DynamoDB setup documentation (`docs/AWS_SETUP.md`, `docs/AUTH_SETUP.md`, `docs/DATABASE_SETUP.md`) and `.env.example` updates.
 
 ---
 
-## 4. Modified Files (Phase 2A Milestone)
+## 4. Modified Files (Phase 2B Milestones 1–3)
 
-- `src/components/landing/hero-section.tsx` — Refined hero viewport proportions and upgraded interactive geographical SVG corridor map with station hover/focus inspection, animated train/cab icons, legend, and reduced-motion support.
-- `src/data/demo/digital-twin.ts` — Added `HERO_STATION_SPOTS` metadata and updated Hero & Digital Twin copy to plain traveller language (`On time`, `Interactive Journey Demo`, `Connecting cab`).
-- `src/data/demo/content.ts` — Rewrote Problem Stories, Signature Features, How It Works, and FAQ answers in clear, non-technical traveller language while preserving honest demo disclosures.
-- `src/data/demo/dashboard.ts` & `src/components/landing/dashboard-preview-section.tsx` — Updated dashboard labels and Copilot English response to natural missed-connection phrasing.
-- `src/data/demo/multimodal.ts` & `src/components/landing/multimodal-comparison-section.tsx` — Refined category badges and plain-English descriptions.
-- `src/data/demo/fog-simulator.ts`, `src/features/simulation/transfer-engine.ts`, `src/features/recovery/index.ts`, & `src/components/landing/fog-simulator-section.tsx` — Replaced negative shortfall notation and telemetry jargon with natural-language missed-connection phrasing while preserving engine properties for programmatic tests.
-- `src/features/routing/route-engine.ts` & `src/components/landing/journey-search-section.tsx` — Refined no-match and pending-city messages into clear traveller language.
-- `src/components/landing/mission-planner-section.tsx`, `src/components/landing/digital-twin-section.tsx`, & `src/components/landing/demo-workspace-client.tsx` — Removed developer architecture copy from public views and unified card/control styling.
-- `src/components/ui/button.tsx` — Standardized `rounded-xl` button geometry to match form inputs.
-- `src/lib/validation/schemas.ts`, `src/components/shared/auth-shell.tsx`, `src/components/shared/auth-forms.tsx`, `src/app/(auth)/login/page.tsx`, `src/app/(auth)/signup/page.tsx`, `src/app/(auth)/forgot-password/page.tsx` — Refined split-screen auth UX, route illustration, password visibility toggle, remember-me control, accessible inline errors, and honest disabled states.
-- `src/app/privacy/page.tsx` & `src/app/terms/page.tsx` — Updated informational copy for clarity and consistency.
-- `tests/navigation-and-datasets.test.ts` — Added Phase 2A terminology & station-spot regression assertions.
-- `docs/DEVELOPMENT_PROGRESS.md` — Updated engineering progress ledger.
+- `package.json`, `package-lock.json` — Installed `@aws-sdk/client-cognito-identity-provider`, `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb`, and `jose`.
+- `src/types/journey.ts`, `src/data/demo/stations.ts`, `src/data/demo/search-routes.ts`, `src/features/routing/route-engine.ts`, `src/components/landing/journey-search-section.tsx` — Structured 7-category location matching, autocomplete vs. exact lookup separation, and nearby terminal connectors.
+- `src/lib/aws/config.ts` — Cognito User Pool, Hosted UI OAuth, Session Secret, and DynamoDB readiness helpers.
+- `src/lib/auth/security.ts`, `src/lib/auth/session.ts`, `src/lib/auth/cognito.ts`, `src/middleware.ts` — PKCE, CSRF, safe redirects, `A256GCM` HTTP-only session cookies, JWKS verification, Cognito SDK commands, and protected route middleware.
+- `src/app/api/auth/{csrf,register,verify-email,login,forgot-password,oauth/google,callback/cognito,session,logout}/route.ts` — Server-side authentication Route Handlers.
+- `src/types/account.ts`, `src/lib/db/errors.ts`, `src/lib/db/dynamodb-repository.ts`, `src/lib/db/demo-provider.ts`, `src/app/api/account/{profile,preferences}/route.ts`, `infra/dynamodb-table.cloudformation.yaml` — DynamoDB single-table data layer, Cognito `sub` ownership enforcement, and isolated Guest Demo provider.
+- `src/lib/validation/schemas.ts`, `src/components/shared/auth-forms.tsx`, `src/components/shared/auth-shell.tsx`, `src/app/(auth)/forgot-password/page.tsx` — Password strength meter, confirm password, terms checkbox, 6-digit verification & recovery flows, and dark-mode readiness.
+- `tests/station-matching.test.ts`, `tests/auth-and-db-security.test.ts` — New Phase 2B unit & security regression tests.
 
 ---
 
-## 5. Pending Requirements (Phase 2B & Phase 3)
+## 5. Pending Requirements
 
-- Live Amazon Cognito & Google OAuth backend session integration (`Requires external API`).
-- Amazon DynamoDB persistence for saved trips and shared transit caches (`Planned`).
-- Live Open-Meteo fog/visibility API integration (`Requires external API`).
-- Interactive Leaflet + OpenStreetMap corridor route maps (`Planned`).
-- Authorized Rail, Flight, Metro, and Bus schedule/running-status API adapters (`Requires external API`).
-- Amazon Bedrock live natural-language trip planning & multilingual assistant (`Requires external API — Phase 3`).
-- Authenticated workspace pages (`/dashboard`, `/plan`, `/mission-planner`, `/routes`, `/live-journey`, `/recovery`, `/simulator`, `/weather`, `/assistant`, `/journeys`, `/documents`, `/expenses`, `/groups`, `/community`, `/notifications`, `/settings`).
+- Onboarding wizard UI (`/onboarding`), SaaS Dashboard shell & workspace pages (`/dashboard` + sidebar routes), Scenario B IITB→Coditas interactive simulation engine, persistent theme switcher, and `AWS_SETUP.md` / `AUTH_SETUP.md` / `DATABASE_SETUP.md` (currently in active Phase 2B implementation).
+- Owner-supplied AWS Cognito User Pool, Google OAuth client, and DynamoDB table credentials for live cloud testing (`Requires external API`).
+- Open-Meteo, Leaflet/OpenStreetMap, authorized transit provider feeds, and Amazon Bedrock (`Requires external API` — later phases).
 
 ---
 
-## 6. Working Frontend Routes
+## 6. Working Frontend & API Routes
 
-| Route | HTTP Status | Backing Data / Mode | Description |
+| Route | Status | Mode / Auth | Description |
 |---|---|---|---|
-| `/` | `200 OK` | Deterministic engines + `Simulated` sample datasets | Polished 13-section public landing page |
-| `/demo` | `200 OK` | Deterministic engines + `Simulated` sample datasets | Zero-login interactive Guest Demo |
-| `/login` | `200 OK` | Inline Zod validation + honest disabled submit (`Requires external API`) | Split-screen Sign In with password toggle & Remember me |
-| `/signup` | `200 OK` | Inline Zod validation + honest disabled submit (`Requires external API`) | Split-screen Create Account with password toggle |
-| `/forgot-password` | `200 OK` | Inline Zod validation + honest disabled submit (`Requires external API`) | Split-screen Password Reset |
-| `/privacy` | `200 OK` | Static informational | Clear traveller Privacy Policy |
-| `/terms` | `200 OK` | Static informational | Clear traveller Terms of Service |
-| `/icon.svg` | `200 OK` | Static SVG asset | Vector brand favicon |
+| `/` | `200 OK` | Public | 13-section public landing page with structured station search |
+| `/demo` | `200 OK` | Public Guest | Zero-login Guest Demo (upgrading to Scenario A/B workspace next) |
+| `/login` | `200 OK` | Public | Split-screen Sign In wired to `/api/auth/login` & `/api/auth/oauth/google` |
+| `/signup` | `200 OK` | Public | Split-screen Registration + 6-digit email verification + resend cooldown |
+| `/forgot-password` | `200 OK` | Public | 2-step 6-digit password reset flow wired to `/api/auth/forgot-password` |
+| `/privacy`, `/terms` | `200 OK` | Public | Legal & privacy informational pages |
+| `/api/auth/*` | Active | Server Route Handlers | `csrf`, `register`, `verify-email`, `login`, `forgot-password`, `oauth/google`, `callback/cognito`, `session`, `logout` |
+| `/api/account/*` | Active | Session + Ownership Protected | `profile`, `preferences` backed by DynamoDB repository |
 
 ---
 
 ## 7. Backend Implementation Status
 
-- **Next.js 15 Node Server (`Completed`):** Runs on port `3001` (`next dev -p 3001` / `next start -p 3001`) ready for AWS EC2 deployment.
-- **Server Environment Readiness Check (`Completed`):** `getServerIntegrationReadiness()` in `src/lib/aws/config.ts` controls whether auth submit actions are enabled or honestly disabled.
-- **Database, Auth Session & Background Workers (`Planned` / `Requires external API`):** Scheduled for Phase 2B/3; zero paid cloud infrastructure deployed.
+- **Next.js 15 App Router Server (`Completed`):** Port `3001` (`-p 3001`), server-capable EC2 build.
+- **Authentication & Session Layer (`Completed`, `Tested`):** AWS Cognito SDK + `jose` JWE HTTP-only cookies + Edge middleware.
+- **Database Access Layer (`Completed`, `Tested`):** AWS SDK v3 DynamoDB single-table repository + CloudFormation template (`infra/dynamodb-table.cloudformation.yaml`).
 
 ---
 
@@ -102,24 +102,21 @@ This living engineering report is updated on every meaningful push and audited a
 
 | Service / Provider | Status | Current Behavior |
 |---|---|---|
-| **Amazon Cognito & Google OAuth** | `Requires external API` | Compact availability notice shown; auth submit buttons honestly disabled until configured |
-| **Authorized Rail / Bus / Metro / Flight APIs** | `Requires external API` | Operates on labeled sample routes; unsupported cities show a friendly "coming soon" state |
-| **Open-Meteo Weather API** | `Requires external API` | Visibility classifier tested; simulator provides interactive weather buttons |
-| **Amazon DynamoDB** | `Planned` | Browser-session state in Phase 2A |
-| **Amazon Bedrock** | `Requires external API` | Clearly labeled sample trip plan & multilingual preview |
+| **Amazon Cognito User Pools & Google OAuth** | `Completed` (Code) / `Requires external API` (Live Pool) | Full SDK & OAuth PKCE handlers active; UI buttons stay honestly disabled until env vars are configured |
+| **Amazon DynamoDB** | `Completed` (Code) / `Requires external API` (Live Table) | Typed single-table repository with ownership checks; returns explicit `503` when table env var is unset |
+| **Authorized Rail / Bus / Metro / Flight APIs** | `Requires external API` | Structured 7-category demo catalog; unknown locations return explicit `unknown_location` |
+| **Open-Meteo & Amazon Bedrock** | `Requires external API` | Planned for subsequent integration phases |
 
 ---
 
 ## 9. Real versus Simulated Functionality
 
-### Real Deterministic Functionality (`Completed`, `Tested`)
-- Date-aware multi-leg schedule progression, midnight/year-end rollovers, `no_feasible_route` detection with exact minute differences, stopover hub matching, departure-time filtering, and per-seat vs. shared-vehicle group fare math (`src/features/routing/route-engine.ts`).
-- Transfer margin arithmetic, weather/update safety cushions, dynamic alternative-specific Last Safe Decision Window calculation, and 6-constraint recovery validation (`src/features/simulation/transfer-engine.ts`, `src/features/recovery/index.ts`).
-- Interactive SVG station hover/focus inspection, password visibility toggles, inline accessible form validation, and reduced-motion adaptations.
+### Real Functionality (`Completed`, `Tested`)
+- 7-category structured station matching, terminal-specific route filtering, nearby terminal connector separation, date/midnight arrival-deadline math, dynamic Last Safe Decision Window, and 6-constraint recovery engine.
+- Cryptographic `A256GCM` session sealing/unsealing, `S256` PKCE generation, CSRF + Origin validation, open-redirect blocking, Cognito SDK command wiring, and strict Cognito `sub` vs. `GUEST_DEMO_ISOLATED` data isolation.
 
-### Simulated / Sample Functionality (Clearly Disclosed in UI)
-- Corridor timetables, train numbers, platform numbers, fares, and seat counts in `src/data/demo/*` are static illustrative sample datasets.
-- Smart Trip Planner (9-step IIT Bombay → Coditas Pune plan), Connected Journey Tracker scenarios, and Dashboard previews use scripted sample data.
+### Simulated Functionality (Clearly Disclosed)
+- Sample schedules, fares, and guest journeys in `src/data/demo/*` and `src/lib/db/demo-provider.ts`.
 
 ---
 
@@ -140,39 +137,40 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `3` test files passed, `26/26` tests passed (`0` failures).**
+- **Result:** **PASS — `5` test files passed, `38/38` tests passed (`0` failures).**
   - `tests/transfer-engine.test.ts` (`10` passed)
   - `tests/nexa-audit-regressions.test.ts` (`10` passed)
-  - `tests/navigation-and-datasets.test.ts` (`6` passed — includes Phase 2A plain-language & hero station-spot assertions)
+  - `tests/navigation-and-datasets.test.ts` (`6` passed)
+  - `tests/station-matching.test.ts` (`6` passed)
+  - `tests/auth-and-db-security.test.ts` (`6` passed)
 
 ---
 
 ## 13. Production Build Results
 
 - **Command:** `npm run build` (`next build`)
-- **Result:** **PASS — All `11/11` App Router targets compiled and optimized cleanly.**
+- **Result:** **PASS — All App Router pages, Edge middleware, and API Route Handlers compiled cleanly.**
 
 ---
 
 ## 14. Known Bugs
 
-- **None identified** across TypeScript, ESLint, Vitest (`26/26`), or production build checks.
+- **None identified.** Previous Nexa station-matching issues (`Pune Airport`, `Puneville`, `Pune Junction` vs `Swargate`) are resolved and locked by regression tests.
 
 ---
 
 ## 15. Technical Limitations
 
-1. **Sample Route Coverage:** Only preloaded sample corridors (`Pune`, `Mumbai`, `Delhi`, `Nashik`, `Bengaluru`, `Goa`) return itineraries until live transit APIs are connected.
-2. **Authentication Disabled Pending Backend Setup:** Sign-in, registration, and password reset buttons remain intentionally disabled until Amazon Cognito credentials are configured in the next phase; Guest Demo works without login.
-3. **Session Persistence:** Interactive simulator and search selections live in client state until URL sync and DynamoDB persistence are added.
+1. **External AWS Credentials Pending:** Live Cognito sign-up/sign-in and DynamoDB persistence require owner-supplied Cognito User Pool and DynamoDB table environment variables (never simulated with fake logins).
+2. **Sample Transit Schedules:** Route discovery uses labeled sample corridors until live transit provider APIs are connected.
 
 ---
 
-## 16. Next Development Steps (Phase 2B)
+## 16. Next Development Steps
 
-1. Connect **Amazon Cognito** (Email/Password + federated Google OAuth) and server session handling to activate `/login`, `/signup`, `/forgot-password`, and `/dashboard`.
-2. Wire **Amazon DynamoDB** tables to persist saved journeys and active delay-monitoring subscriptions.
-3. Integrate **Open-Meteo** live weather/fog visibility Route Handlers and **Leaflet + OpenStreetMap** interactive route maps.
+1. Implement Theme Provider (`light`/`dark`/`system`), 4-step Onboarding (`/onboarding`), and Settings (`/settings`).
+2. Build the complete SaaS Dashboard shell, Dashboard Home analytics/digital twin, and all 17 sidebar workspace routes.
+3. Upgrade `/demo` with interactive Scenario A (Official Fog Mode) and Scenario B (IIT Bombay → Google Hackathon Pune) + write `AWS_SETUP.md`, `AUTH_SETUP.md`, and `DATABASE_SETUP.md`.
 
 ---
 
@@ -180,30 +178,30 @@ This living engineering report is updated on every meaningful push and audited a
 
 | # | Module | Classification | Notes |
 |---|---|---|---|
-| 01 | Intelligent Multimodal Journey Planner | `Simulated` (Sample catalog), `Requires external API`, `Tested` | Real date/stop/deadline/fare engine over sample routes |
+| 01 | Intelligent Multimodal Journey Planner | `Simulated` (Sample catalog), `Requires external API`, `Tested` | 7-category terminal matching + date/stop/deadline/fare engine |
 | 02 | Natural-Language AI Mission Planner | `Simulated` (Sample preview), `Requires external API` | Live Bedrock generation planned in Phase 3 |
-| 03 | Journey Digital Twin | `Simulated` (Interactive tracker preview), `Planned` (DynamoDB) | Persistence planned in Phase 2B |
-| 04 | Predictive Connection Risk Engine | `Completed` (Deterministic core math), `Tested` | Live train feed planned in Phase 2B |
+| 03 | Journey Digital Twin | `In progress` (DynamoDB schema `Completed`; Dashboard twin `In progress`) | Phase 2B |
+| 04 | Predictive Connection Risk Engine | `Completed` (Deterministic core math), `Tested` | Live train feed planned |
 | 05 | Intelligent Journey Recovery Engine | `Completed` (6-constraint validator), `Simulated` (Sample options), `Tested` | Validates stop, departure, transfer, deadline, budget & seats |
 | 06 | Last Safe Decision Window | `Completed` (Dynamic per-option cutoff), `Tested` | Driven by departure, transfer, booking, reporting & uncertainty |
-| 07 | Sleep & Personal Schedule Optimization | `Simulated` (Sample 9-step plan), `Planned` (Solver) | Phase 2B/3 |
-| 08 | Reverse Journey Planning | `Completed` (Date-aware `arriveBy` filter & difference), `Tested` | Full graph solver planned in Phase 2B |
-| 09 | Interactive What-If Simulator | `Completed`, `Tested` | Phase 1 + Phase 2A UX polish |
-| 10 | Winter Weather & Fog Intelligence | `Completed` (Cushion & visibility rules), `Requires external API` (Open-Meteo), `Tested` | Live API in Phase 2B |
+| 07 | Sleep & Personal Schedule Optimization | `In progress` (Scenario B interactive simulator `In progress`) | Phase 2B |
+| 08 | Reverse Journey Planning | `Completed` (Date-aware `arriveBy` filter & difference), `Tested` | Full graph solver planned |
+| 09 | Interactive What-If Simulator | `Completed`, `Tested` | Expanding into dashboard workspace & Scenario B |
+| 10 | Winter Weather & Fog Intelligence | `Completed` (Cushion & visibility rules), `Requires external API` (Open-Meteo), `Tested` | Weather workspace route in Phase 2B |
 | 11 | Data Confidence & Reliability Engine | `Completed`, `Tested` | Human-friendly live/recent/older/offline states |
 | 12 | Journey Resilience Score | `Completed` (Deterministic composite index), `Tested` | Phase 1 |
 | 13 | Multilingual AI Travel Copilot | `Simulated` (EN/HI/MR preview), `Requires external API` | Phase 3 |
-| 14 | Ticket & Travel Document Intelligence | `Planned`, `Requires external API` | Phase 3 |
-| 15 | Family & Group Journey Management | `In progress` (Multi-passenger seat/vehicle fare & seat checks `Completed`, `Tested`; shared trips `Planned`) | Phase 1/2A + Phase 3 |
-| 16 | Community Disruption Intelligence | `Planned` | Phase 3 |
-| 17 | Travel Financial Intelligence | `In progress` (Group fares & recovery budget cap `Completed`, `Tested`; TDR rules `Planned`) | Phase 1/2A + Phase 2B |
-| 18 | Smart Notifications & Offline Access | `Planned`, `Requires external API` (SNS) | Phase 3 |
-| 19 | Multi-Hop Interconnected Route Discovery | `Simulated` (Sample hub routes + stopover filter), `Requires external API`, `Tested` | Graph search in Phase 2B |
-| 20 | Multimodal Transportation Comparison | `Completed` (Interactive UI), `Simulated` (Sample fares), `Tested` | Phase 1 + Phase 2A UX polish |
-| 21 | Nearby Transportation Hub Discovery | `Simulated` (Hub metadata), `Planned` (Geo search) | Phase 2B |
+| 14 | Ticket & Travel Document Intelligence | `Planned`, `Requires external API` | Workspace preview in Phase 2B; extraction in Phase 3 |
+| 15 | Family & Group Journey Management | `In progress` (Multi-passenger fare & seat checks `Completed`, `Tested`) | Workspace preview in Phase 2B |
+| 16 | Community Disruption Intelligence | `Planned` | Workspace preview in Phase 2B |
+| 17 | Travel Financial Intelligence | `In progress` (DynamoDB Expense schema + group fare math `Completed`, `Tested`) | Dashboard Recharts breakdown in Phase 2B |
+| 18 | Smart Notifications & Offline Access | `In progress` (DynamoDB Notification schema `Completed`; SNS `Requires external API`) | Notifications center in Phase 2B |
+| 19 | Multi-Hop Interconnected Route Discovery | `Simulated` (Sample hub routes + stopover filter), `Requires external API`, `Tested` | Exact hub/terminal matching verified |
+| 20 | Multimodal Transportation Comparison | `Completed` (Interactive UI), `Simulated` (Sample fares), `Tested` | Phase 1/2A |
+| 21 | Nearby Transportation Hub Discovery | `Completed` (Nearby terminal connector time/cost separation), `Simulated` (Sample connectors), `Tested` | Verified by `tests/station-matching.test.ts` |
 | 22 | Door-to-Door Cost & Time Optimization | `Completed` (Preference & per-vehicle/seat ranking), `Tested` | Phase 1 |
-| 23 | Live Transportation Data Aggregation | `Planned`, `Requires external API` | Phase 2B |
-| 24 | Shared Failure Detection for Backup Routes | `In progress` (`tracksSecondTrainDelay` modeled; corridor block correlation `Planned`) | Phase 2B |
-| 25 | Minimum Constraint Relaxation | `In progress` (Closest-option arrival/budget difference reporting `Completed`, `Tested`; auto-solver `Planned`) | Phase 3 |
+| 23 | Live Transportation Data Aggregation | `Planned`, `Requires external API` | Phase 3 |
+| 24 | Shared Failure Detection for Backup Routes | `In progress` (`tracksSecondTrainDelay` modeled; corridor block correlation `Planned`) | Phase 2B/3 |
+| 25 | Minimum Constraint Relaxation | `In progress` (Closest-option arrival/budget difference reporting `Completed`, `Tested`) | Phase 3 |
 | 26 | Stay Aboard vs. Intermediate Station Switching | `Completed` (Checkpoint reachability & Kalyan/Dadar vs Terminal math), `Simulated` (Sample route), `Tested` | Phase 1/2A |
-| 27 | Journey Change History & Explanation | `Simulated` (Recent updates log), `Planned` (DynamoDB log) | Phase 2B |
+| 27 | Journey Change History & Explanation | `In progress` (DynamoDB History event repository `Completed`) | Dashboard activity feed in Phase 2B |

@@ -1,7 +1,6 @@
 /**
- * Server-safe AWS & external integration readiness detector.
- * Never exposes secret values; reports boolean readiness so authentication
- * and provider screens can inform users transparently in Phase 1.
+ * Server-only AWS & external integration configuration and readiness checks.
+ * Never import confidential getters into client components.
  */
 
 export interface IntegrationReadiness {
@@ -13,39 +12,118 @@ export interface IntegrationReadiness {
   authorizedTransitFeeds: boolean;
 }
 
-export function getServerIntegrationReadiness(): IntegrationReadiness {
-  const hasCognitoPool =
-    Boolean(process.env.COGNITO_USER_POOL_ID) &&
-    !process.env.COGNITO_USER_POOL_ID?.includes("XXXXXXXXX") &&
-    Boolean(process.env.COGNITO_CLIENT_ID) &&
-    !process.env.COGNITO_CLIENT_ID?.includes("placeholder");
+function isConfiguredValue(val: string | undefined): val is string {
+  if (!val) return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  return (
+    !lower.includes("placeholder") &&
+    !lower.includes("xxxxxxxxx") &&
+    !lower.includes("replace_with_") &&
+    !lower.includes("000000000000")
+  );
+}
 
-  const hasGoogleOAuth =
-    hasCognitoPool &&
-    Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID) &&
-    !process.env.GOOGLE_OAUTH_CLIENT_ID?.includes("placeholder");
+export function getServerAuthConfig() {
+  const region =
+    process.env.COGNITO_REGION?.trim() ||
+    process.env.AWS_REGION?.trim() ||
+    "ap-south-1";
+  const userPoolId = process.env.COGNITO_USER_POOL_ID?.trim() || "";
+  const clientId = process.env.COGNITO_CLIENT_ID?.trim() || "";
+  const clientSecret = isConfiguredValue(process.env.COGNITO_CLIENT_SECRET)
+    ? process.env.COGNITO_CLIENT_SECRET.trim()
+    : undefined;
+  const cognitoDomain = isConfiguredValue(process.env.COGNITO_DOMAIN)
+    ? process.env.COGNITO_DOMAIN.trim().replace(/\/+$/, "")
+    : "";
+  const appUrl = (
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3001"
+  ).replace(/\/+$/, "");
 
-  const hasDynamo =
-    Boolean(process.env.AWS_REGION) &&
-    Boolean(process.env.DYNAMODB_JOURNEYS_TABLE) &&
-    Boolean(process.env.AWS_ACCESS_KEY_ID) &&
-    !process.env.AWS_ACCESS_KEY_ID?.includes("placeholder");
+  const redirectUri =
+    process.env.COGNITO_REDIRECT_URI?.trim() ||
+    `${appUrl}/api/auth/callback/cognito`;
+  const logoutUri =
+    process.env.COGNITO_LOGOUT_URI?.trim() || `${appUrl}/login`;
+  const sessionSecret = process.env.AUTH_SESSION_SECRET?.trim() || "";
 
-  const hasBedrock =
-    Boolean(process.env.BEDROCK_MISSION_MODEL_ID) &&
-    Boolean(process.env.AWS_ACCESS_KEY_ID) &&
-    !process.env.AWS_ACCESS_KEY_ID?.includes("placeholder");
+  const issuer = userPoolId
+    ? `https://cognito-idp.${region}.amazonaws.com/${userPoolId}`
+    : "";
 
-  const hasTransitProvider =
-    Boolean(process.env.RAIL_PROVIDER_API_KEY) &&
-    !process.env.RAIL_PROVIDER_API_KEY?.includes("placeholder");
+  const isEmailAuthReady =
+    isConfiguredValue(userPoolId) &&
+    isConfiguredValue(clientId) &&
+    isConfiguredValue(sessionSecret) &&
+    sessionSecret.length >= 32;
+
+  const isGoogleOAuthReady =
+    isEmailAuthReady && isConfiguredValue(cognitoDomain);
 
   return {
-    cognitoEmailAuth: hasCognitoPool,
-    cognitoGoogleOAuth: hasGoogleOAuth,
-    dynamoDbPersistence: hasDynamo,
+    region,
+    userPoolId,
+    clientId,
+    clientSecret,
+    cognitoDomain,
+    appUrl,
+    redirectUri,
+    logoutUri,
+    sessionSecret,
+    issuer,
+    isEmailAuthReady,
+    isGoogleOAuthReady,
+  };
+}
+
+export function getServerDynamoConfig() {
+  const region = process.env.AWS_REGION?.trim() || "ap-south-1";
+  const mainTableName =
+    process.env.DYNAMODB_MAIN_TABLE?.trim() ||
+    process.env.DYNAMODB_JOURNEYS_TABLE?.trim() ||
+    "";
+  const endpoint = isConfiguredValue(process.env.DYNAMODB_ENDPOINT)
+    ? process.env.DYNAMODB_ENDPOINT.trim()
+    : undefined;
+
+  const hasIamExecutionContext =
+    Boolean(process.env.AWS_EXECUTION_ENV) ||
+    Boolean(process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI) ||
+    Boolean(process.env.AWS_WEB_IDENTITY_TOKEN_FILE) ||
+    isConfiguredValue(process.env.AWS_ACCESS_KEY_ID) ||
+    Boolean(endpoint);
+
+  const isReady = isConfiguredValue(mainTableName) && hasIamExecutionContext;
+
+  return {
+    region,
+    mainTableName,
+    endpoint,
+    isReady,
+  };
+}
+
+export function getServerIntegrationReadiness(): IntegrationReadiness {
+  const auth = getServerAuthConfig();
+  const dynamo = getServerDynamoConfig();
+
+  const hasBedrock =
+    isConfiguredValue(process.env.BEDROCK_MISSION_MODEL_ID) &&
+    (Boolean(process.env.AWS_EXECUTION_ENV) ||
+      isConfiguredValue(process.env.AWS_ACCESS_KEY_ID));
+
+  const hasTransitProvider = isConfiguredValue(
+    process.env.RAIL_PROVIDER_API_KEY
+  );
+
+  return {
+    cognitoEmailAuth: auth.isEmailAuthReady,
+    cognitoGoogleOAuth: auth.isGoogleOAuthReady,
+    dynamoDbPersistence: dynamo.isReady,
     bedrockMissionPlanner: hasBedrock,
-    openMeteoLiveWeather: Boolean(process.env.OPEN_METEO_BASE_URL),
+    openMeteoLiveWeather: isConfiguredValue(process.env.OPEN_METEO_BASE_URL),
     authorizedTransitFeeds: hasTransitProvider,
   };
 }

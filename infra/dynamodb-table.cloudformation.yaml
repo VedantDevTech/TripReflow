@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  TripReflow Phase 2B — Single-Table Amazon DynamoDB Provisioning Template.
+  DO NOT DEPLOY WITHOUT EXPLICIT OWNER AUTHORIZATION.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+
+Resources:
+  TripReflowMainTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "tripreflow-main-${EnvironmentName}"
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttlEpochSeconds
+        Enabled: true
+
+Outputs:
+  MainTableName:
+    Description: DynamoDB table name for DYNAMODB_MAIN_TABLE
+    Value: !Ref TripReflowMainTable
+  MainTableArn:
+    Description: ARN for least-privilege IAM policy scoping
+    Value: !GetAtt TripReflowMainTable.Arn

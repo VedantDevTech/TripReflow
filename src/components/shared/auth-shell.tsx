@@ -173,13 +173,13 @@ export function AuthShell({
       {/* Right Form Container */}
       <main
         id="main-content"
-        className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-8 lg:p-10 xl:p-12"
+        className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-8 lg:p-10 xl:p-12 dark:bg-slate-950"
       >
         {/* Top Bar */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-xs font-semibold text-brand-slate transition-colors hover:bg-white hover:text-brand-midnight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-xs font-semibold text-brand-slate transition-colors hover:bg-white hover:text-brand-midnight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to homepage
@@ -192,27 +192,27 @@ export function AuthShell({
 
         {/* Vertically Centered Form Card */}
         <div className="mx-auto my-auto py-6 w-full max-w-[27rem] space-y-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 space-y-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8 space-y-5 dark:border-slate-800 dark:bg-slate-900/90">
             <div className="space-y-1.5">
-              <h2 className="text-2xl font-semibold tracking-tight text-brand-midnight">
+              <h2 className="text-2xl font-semibold tracking-tight text-brand-midnight dark:text-white">
                 {title}
               </h2>
-              <p className="text-sm text-brand-slate">{subtitle}</p>
+              <p className="text-sm text-brand-slate dark:text-slate-400">{subtitle}</p>
             </div>
 
             {/* Compact, User-Friendly Availability Pill */}
             {!cognitoConfigured && (
               <div
                 role="status"
-                className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-brand-ice px-3.5 py-2.5 text-xs text-brand-slate"
+                className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-brand-ice px-3.5 py-2.5 text-xs text-brand-slate dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
               >
                 <span className="inline-flex items-center gap-2">
                   <Clock className="h-3.5 w-3.5 text-brand-royal shrink-0" />
-                  <span>Personal accounts open in our next release.</span>
+                  <span>Amazon Cognito credentials pending — sign-in disabled.</span>
                 </span>
                 <Link
                   href="/demo"
-                  className="shrink-0 font-semibold text-brand-royal hover:underline"
+                  className="shrink-0 font-semibold text-brand-royal hover:underline dark:text-blue-400"
                 >
                   Try Demo
                 </Link>
@@ -223,10 +223,10 @@ export function AuthShell({
 
             <div className="relative py-0.5">
               <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-slate-200" />
+                <span className="w-full border-t border-slate-200 dark:border-slate-800" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-2.5 text-brand-slate">
+                <span className="bg-white px-2.5 text-brand-slate dark:bg-slate-900 dark:text-slate-400">
                   Or explore right away
                 </span>
               </div>
@@ -240,17 +240,17 @@ export function AuthShell({
             </Button>
           </div>
 
-          <div className="text-center text-xs text-brand-slate">
+          <div className="text-center text-xs text-brand-slate dark:text-slate-400">
             {footerPrompt}
           </div>
         </div>
 
-        <div className="text-center text-[11px] text-brand-slate">
-          <Link href="/privacy" className="hover:text-brand-midnight hover:underline">
+        <div className="text-center text-[11px] text-brand-slate dark:text-slate-500">
+          <Link href="/privacy" className="hover:text-brand-midnight hover:underline dark:hover:text-slate-300">
             Privacy Policy
           </Link>{" "}
           •{" "}
-          <Link href="/terms" className="hover:text-brand-midnight hover:underline">
+          <Link href="/terms" className="hover:text-brand-midnight hover:underline dark:hover:text-slate-300">
             Terms of Service
           </Link>
         </div>

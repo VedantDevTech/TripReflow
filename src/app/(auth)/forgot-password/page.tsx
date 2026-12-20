@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Reset your password"
-      subtitle="Enter your registered email address to receive a password reset link."
+      subtitle="Enter your registered email address to receive a 6-digit recovery code."
       cognitoConfigured={readiness.cognitoEmailAuth}
       footerPrompt={
         <>

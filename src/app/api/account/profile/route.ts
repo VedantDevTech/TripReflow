@@ -1,0 +1,142 @@
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { z } from "zod";
+import {
+  CSRF_COOKIE_NAME,
+  getServerSession,
+  setServerSessionCookie,
+} from "@/lib/auth/session";
+import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
+import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  DatabaseNotConfiguredError,
+  UnauthorizedOwnershipError,
+} from "@/lib/db/errors";
+
+const profilePayloadSchema = z.object({
+  preferredName: z.string().trim().min(1, "Enter your preferred name").max(80),
+  fullName: z.string().trim().min(1).max(120).optional(),
+  homeCity: z.string().trim().min(2, "Enter your home city").max(80),
+  preferredLanguage: z.enum(["en-IN", "hi-IN", "mr-IN"]),
+  timeZone: z.string().trim().min(2).max(64),
+  theme: z.enum(["light", "dark", "system"]),
+  onboardingCompleted: z.boolean().default(true),
+});
+
+export async function GET() {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json(
+      { code: "UNAUTHENTICATED", message: "Sign in required." },
+      { status: 401 }
+    );
+  }
+
+  if (!dynamoTravelRepository.isConfigured) {
+    return NextResponse.json({
+      configured: false,
+      profile: {
+        ownerSub: session.sub,
+        email: session.email,
+        fullName: session.name,
+        preferredName: session.name,
+        homeCity: "",
+        preferredLanguage: "en-IN",
+        timeZone: "Asia/Kolkata",
+        theme: "light",
+        onboardingCompleted: session.onboardingCompleted,
+      },
+    });
+  }
+
+  const profile = await dynamoTravelRepository.getUserProfile(session.sub);
+  return NextResponse.json({ configured: true, profile });
+}
+
+export async function POST(request: Request) {
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json(
+      { code: "UNAUTHENTICATED", message: "Sign in required." },
+      { status: 401 }
+    );
+  }
+
+  const cookieStore = await cookies();
+  const security = verifyMutatingRequestSecurity({
+    request,
+    csrfCookieValue: cookieStore.get(CSRF_COOKIE_NAME)?.value,
+    csrfHeaderValue: request.headers.get("x-csrf-token"),
+  });
+
+  if (!security.ok) {
+    return NextResponse.json(
+      { code: "CSRF_REJECTED", message: security.reason },
+      { status: 403 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { code: "INVALID_JSON", message: "Invalid JSON payload." },
+      { status: 400 }
+    );
+  }
+
+  const parsed = profilePayloadSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid profile data.",
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const saved = await dynamoTravelRepository.upsertUserProfile(session.sub, {
+      email: session.email,
+      fullName: parsed.data.fullName ?? session.name,
+      preferredName: parsed.data.preferredName,
+      homeCity: parsed.data.homeCity,
+      preferredLanguage: parsed.data.preferredLanguage,
+      timeZone: parsed.data.timeZone,
+      theme: parsed.data.theme,
+      onboardingCompleted: parsed.data.onboardingCompleted,
+    });
+
+    await setServerSessionCookie({
+      sub: session.sub,
+      email: session.email,
+      name: saved.preferredName || session.name,
+      emailVerified: session.emailVerified,
+      onboardingCompleted: saved.onboardingCompleted,
+      rememberMe: session.rememberMe,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+    });
+
+    return NextResponse.json({ ok: true, profile: saved });
+  } catch (err) {
+    if (err instanceof DatabaseNotConfiguredError) {
+      return NextResponse.json(
+        { code: err.code, message: err.message },
+        { status: 503 }
+      );
+    }
+    if (err instanceof UnauthorizedOwnershipError) {
+      return NextResponse.json(
+        { code: err.code, message: err.message },
+        { status: 403 }
+      );
+    }
+    return NextResponse.json(
+      { code: "SAVE_FAILED", message: "Could not save profile right now." },
+      { status: 500 }
+    );
+  }
+}
