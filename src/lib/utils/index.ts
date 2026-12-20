@@ -12,7 +12,7 @@ const inrFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 /**
- * Formats an integer rupee amount using Indian numbering conventions (e.g. ₹1,450 or ₹12,500).
+ * Formats an integer rupee amount using Indian numbering conventions (e.g. ₹1,450 or ₹1,25,000).
  */
 export function formatINR(amount: number): string {
   return inrFormatter.format(Math.round(amount));
@@ -99,4 +99,58 @@ export function formatMinutesFromMidnight(totalMinutes: number): FormattedClockT
     dayBadge,
     fullLabel: dayBadge ? `${time12h} (${dayBadge})` : time12h,
   };
+}
+
+/**
+ * Parses a "YYYY-MM-DD" calendar string into a UTC midnight Date object,
+ * avoiding any host-timezone drift across date/year rollovers.
+ */
+export function parseISODateUTC(dateISO: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO.trim());
+  if (!match) {
+    throw new Error(`Invalid ISO date string: "${dateISO}"`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    throw new Error(`Out-of-range calendar date: "${dateISO}"`);
+  }
+  return dt;
+}
+
+/**
+ * Adds integer calendar days to a "YYYY-MM-DD" string safely across month/year boundaries.
+ */
+export function addCalendarDaysISO(dateISO: string, daysToAdd: number): string {
+  const dt = parseISODateUTC(dateISO);
+  dt.setUTCDate(dt.getUTCDate() + Math.round(daysToAdd));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dt.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Computes (targetDateISO - anchorDateISO) in exact integer calendar days.
+ */
+export function diffCalendarDaysISO(
+  targetDateISO: string,
+  anchorDateISO: string
+): number {
+  const target = parseISODateUTC(targetDateISO);
+  const anchor = parseISODateUTC(anchorDateISO);
+  return Math.round((target.getTime() - anchor.getTime()) / 86_400_000);
+}
+
+/**
+ * Returns day of week (0 = Sunday ... 6 = Saturday) for a "YYYY-MM-DD" date.
+ */
+export function getDayOfWeekISO(dateISO: string): number {
+  return parseISODateUTC(dateISO).getUTCDay();
 }

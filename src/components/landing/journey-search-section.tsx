@@ -4,6 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   Calendar,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   Info,
   MapPin,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Users,
@@ -35,13 +37,7 @@ import {
   type JourneySearchFormValues,
 } from "@/lib/validation/schemas";
 import type { SearchModeFilter, TravelPreference } from "@/types/journey";
-import {
-  cn,
-  formatDurationMinutes,
-  formatINR,
-  formatMinutesFromMidnight,
-  parseClockToMinutes,
-} from "@/lib/utils";
+import { cn, formatDurationMinutes, formatINR } from "@/lib/utils";
 
 const MODE_TABS: { id: SearchModeFilter; label: string }[] = [
   { id: "all", label: "All Modes" },
@@ -60,76 +56,110 @@ const PREFERENCE_OPTIONS: { value: TravelPreference; label: string }[] = [
   { value: "maximum_rest", label: "Maximum Rest" },
 ];
 
+const DEFAULT_FORM_VALUES: JourneySearchFormValues = {
+  modeFilter: "all",
+  fromLocation: "Pune",
+  toLocation: "Delhi",
+  viaStop: "",
+  enableMultiStop: false,
+  departureDate: "2026-12-21",
+  departureTime: "07:00",
+  passengers: 1,
+  arrivalDeadlineDate: "",
+  arrivalDeadline: "",
+  preference: "best_overall",
+};
+
 export function JourneySearchSection() {
   const form = useForm<JourneySearchFormValues>({
     resolver: zodResolver(journeySearchSchema),
-    defaultValues: {
-      modeFilter: "all",
-      fromLocation: "Pune",
-      toLocation: "Delhi",
-      viaStop: "",
-      enableMultiStop: false,
-      departureDate: "2026-12-21",
-      departureTime: "07:00",
-      passengers: 1,
-      arrivalDeadline: "",
-      preference: "best_overall",
-    },
+    defaultValues: DEFAULT_FORM_VALUES,
   });
 
   const watchedMode = form.watch("modeFilter");
   const watchedMultiStop = form.watch("enableMultiStop");
   const watchedFrom = form.watch("fromLocation");
   const watchedTo = form.watch("toLocation");
-  const watchedPassengers = form.watch("passengers");
 
   const [fromDropdownOpen, setFromDropdownOpen] = React.useState(false);
   const [toDropdownOpen, setToDropdownOpen] = React.useState(false);
+  const [showFilteredOut, setShowFilteredOut] = React.useState(false);
   const [expandedRouteId, setExpandedRouteId] = React.useState<string | null>(
     "pune-delhi-rail-rail"
   );
 
-  const [evaluation, setEvaluation] = React.useState<RouteSearchEvaluation>(() =>
-    searchAndRankDemoRoutes({
-      stations: DEMO_STATIONS,
-      catalog: DEMO_SEARCH_ROUTES,
-      fromInput: "Pune",
-      toInput: "Delhi",
-      modeFilter: "all",
-      preference: "best_overall",
-    })
+  const buildEvaluation = React.useCallback(
+    (values: JourneySearchFormValues): RouteSearchEvaluation =>
+      searchAndRankDemoRoutes({
+        stations: DEMO_STATIONS,
+        catalog: DEMO_SEARCH_ROUTES,
+        fromInput: values.fromLocation,
+        toInput: values.toLocation,
+        modeFilter: values.modeFilter,
+        preference: values.preference,
+        departureDateISO: values.departureDate,
+        departureTime24: values.departureTime,
+        arrivalDeadlineDateISO: values.arrivalDeadlineDate || undefined,
+        arrivalDeadline24: values.arrivalDeadline || undefined,
+        viaStop:
+          values.enableMultiStop && values.viaStop?.trim()
+            ? values.viaStop.trim()
+            : undefined,
+        passengers: values.passengers,
+      }),
+    []
   );
 
-  const runSearch = React.useCallback((values: JourneySearchFormValues) => {
-    const result = searchAndRankDemoRoutes({
-      stations: DEMO_STATIONS,
-      catalog: DEMO_SEARCH_ROUTES,
-      fromInput: values.fromLocation,
-      toInput: values.toLocation,
-      modeFilter: values.modeFilter,
-      preference: values.preference,
-      arrivalDeadline24: values.arrivalDeadline || undefined,
-    });
-    setEvaluation(result);
-    setExpandedRouteId(result.routes[0]?.id ?? null);
-  }, []);
+  const [evaluation, setEvaluation] = React.useState<RouteSearchEvaluation>(
+    () => buildEvaluation(DEFAULT_FORM_VALUES)
+  );
+
+  const runSearch = React.useCallback(
+    (values: JourneySearchFormValues) => {
+      const result = buildEvaluation(values);
+      setEvaluation(result);
+      setExpandedRouteId(
+        result.routes[0]?.id ?? result.infeasibleRoutes[0]?.id ?? null
+      );
+    },
+    [buildEvaluation]
+  );
 
   const handleSwap = () => {
     const currentFrom = form.getValues("fromLocation");
     const currentTo = form.getValues("toLocation");
     form.setValue("fromLocation", currentTo, { shouldValidate: true });
     form.setValue("toLocation", currentFrom, { shouldValidate: true });
+    runSearch({
+      ...form.getValues(),
+      fromLocation: currentTo,
+      toLocation: currentFrom,
+    });
   };
 
   const applyCorridorPreset = (fromCity: string, toCity: string) => {
     form.setValue("fromLocation", fromCity, { shouldValidate: true });
     form.setValue("toLocation", toCity, { shouldValidate: true });
-    const nextValues = {
+    const nextValues: JourneySearchFormValues = {
       ...form.getValues(),
       fromLocation: fromCity,
       toLocation: toCity,
     };
     runSearch(nextValues);
+  };
+
+  const relaxConstraints = () => {
+    const relaxed: JourneySearchFormValues = {
+      ...form.getValues(),
+      modeFilter: "all",
+      departureTime: "06:00",
+      arrivalDeadline: "",
+      arrivalDeadlineDate: "",
+      viaStop: "",
+      enableMultiStop: false,
+    };
+    form.reset(relaxed);
+    runSearch(relaxed);
   };
 
   const filteredFromStations = React.useMemo(() => {
@@ -163,7 +193,7 @@ export function JourneySearchSection() {
         <SectionHeader
           eyebrow="Connected Route Discovery"
           title="Search across modes, hubs, and arrival deadlines."
-          description="Explore interconnected door-to-door combinations even when no single direct train or bus operates between your cities."
+          description="Explore interconnected door-to-door combinations across dates, passenger group sizes, stopover hubs, and hard arrival cutoffs."
           demoNotice="Local Demonstration Dataset"
         />
 
@@ -208,9 +238,18 @@ export function JourneySearchSection() {
 
               <button
                 type="button"
-                onClick={() =>
-                  form.setValue("enableMultiStop", !watchedMultiStop)
-                }
+                onClick={() => {
+                  const nextMulti = !watchedMultiStop;
+                  form.setValue("enableMultiStop", nextMulti);
+                  if (!nextMulti) {
+                    form.setValue("viaStop", "");
+                    runSearch({
+                      ...form.getValues(),
+                      enableMultiStop: false,
+                      viaStop: "",
+                    });
+                  }
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
                   watchedMultiStop
@@ -223,7 +262,9 @@ export function JourneySearchSection() {
                 ) : (
                   <Plus className="h-3.5 w-3.5" />
                 )}
-                {watchedMultiStop ? "Remove Via Stop" : "Add Multi-Stop Hub"}
+                {watchedMultiStop
+                  ? "Remove Mandatory Via Stop"
+                  : "Add Mandatory Via Stop"}
               </button>
             </div>
 
@@ -246,7 +287,9 @@ export function JourneySearchSection() {
                     placeholder="e.g. Pune, Mumbai, Nashik"
                     {...form.register("fromLocation")}
                     onFocus={() => setFromDropdownOpen(true)}
-                    onBlur={() => setTimeout(() => setFromDropdownOpen(false), 160)}
+                    onBlur={() =>
+                      setTimeout(() => setFromDropdownOpen(false), 160)
+                    }
                     className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 pl-10 pr-3.5 text-sm font-medium text-brand-ink placeholder:text-slate-400 focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
                   />
                 </div>
@@ -287,9 +330,13 @@ export function JourneySearchSection() {
                             </p>
                           </div>
                           <Badge
-                            variant={station.isDemoSupported ? "teal" : "outline"}
+                            variant={
+                              station.isDemoSupported ? "teal" : "outline"
+                            }
                           >
-                            {station.isDemoSupported ? "Demo Active" : "Phase 2"}
+                            {station.isDemoSupported
+                              ? "Demo Active"
+                              : "Phase 2"}
                           </Badge>
                         </button>
                       </li>
@@ -328,7 +375,9 @@ export function JourneySearchSection() {
                     placeholder="e.g. Delhi, Pune, Bengaluru, Goa"
                     {...form.register("toLocation")}
                     onFocus={() => setToDropdownOpen(true)}
-                    onBlur={() => setTimeout(() => setToDropdownOpen(false), 160)}
+                    onBlur={() =>
+                      setTimeout(() => setToDropdownOpen(false), 160)
+                    }
                     className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 pl-10 pr-3.5 text-sm font-medium text-brand-ink placeholder:text-slate-400 focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
                   />
                 </div>
@@ -369,9 +418,13 @@ export function JourneySearchSection() {
                             </p>
                           </div>
                           <Badge
-                            variant={station.isDemoSupported ? "teal" : "outline"}
+                            variant={
+                              station.isDemoSupported ? "teal" : "outline"
+                            }
                           >
-                            {station.isDemoSupported ? "Demo Active" : "Phase 2"}
+                            {station.isDemoSupported
+                              ? "Demo Active"
+                              : "Phase 2"}
                           </Badge>
                         </button>
                       </li>
@@ -381,27 +434,45 @@ export function JourneySearchSection() {
               </div>
             </div>
 
-            {/* Optional Multi-Stop Field */}
+            {/* Mandatory Multi-Stop Field */}
             {watchedMultiStop && (
-              <div className="rounded-xl border border-slate-200/90 bg-brand-ice/70 p-4">
-                <label
-                  htmlFor="search-via"
-                  className="block text-xs font-semibold text-brand-midnight mb-1.5"
-                >
-                  Preferred Intermediate Hub or Stopover (Optional)
-                </label>
+              <div className="rounded-xl border border-slate-200/90 bg-brand-ice/70 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="search-via"
+                    className="block text-xs font-semibold text-brand-midnight"
+                  >
+                    Mandatory Intermediate Hub or Stopover
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-brand-slate">Quick hubs:</span>
+                    {["Kalyan", "Thane", "Borivali", "Miraj"].map((hub) => (
+                      <button
+                        key={hub}
+                        type="button"
+                        onClick={() => {
+                          form.setValue("viaStop", hub);
+                          runSearch({ ...form.getValues(), viaStop: hub });
+                        }}
+                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-brand-midnight hover:border-brand-royal"
+                      >
+                        {hub}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <input
                   id="search-via"
                   type="text"
-                  placeholder="e.g. Kalyan Junction, Thane, Miraj, Home Stopover"
+                  placeholder="e.g. Kalyan, KYN, Thane, Borivali, Miraj"
                   {...form.register("viaStop")}
                   className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-brand-ink placeholder:text-slate-400 focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
                 />
               </div>
             )}
 
-            {/* Schedule, Passengers, Deadline & Optimization Row */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {/* Schedule, Passengers, Deadline (Date + Time) & Optimization Row */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
               <div>
                 <label
                   htmlFor="search-date"
@@ -425,7 +496,7 @@ export function JourneySearchSection() {
                   htmlFor="search-time"
                   className="block text-xs font-semibold text-brand-midnight mb-1.5"
                 >
-                  Departure Time
+                  Depart After
                 </label>
                 <div className="relative">
                   <Clock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-brand-slate" />
@@ -440,11 +511,27 @@ export function JourneySearchSection() {
 
               <div>
                 <label
+                  htmlFor="search-deadline-date"
+                  className="block text-xs font-semibold text-brand-midnight mb-1.5"
+                >
+                  Deadline Date{" "}
+                  <span className="font-normal text-brand-slate">(Opt)</span>
+                </label>
+                <input
+                  id="search-deadline-date"
+                  type="date"
+                  {...form.register("arrivalDeadlineDate")}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3 text-sm font-medium text-brand-ink tabular-nums focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+                />
+              </div>
+
+              <div>
+                <label
                   htmlFor="search-deadline"
                   className="block text-xs font-semibold text-brand-midnight mb-1.5"
                 >
-                  Arrival Deadline{" "}
-                  <span className="font-normal text-brand-slate">(Optional)</span>
+                  Arrive By{" "}
+                  <span className="font-normal text-brand-slate">(Opt)</span>
                 </label>
                 <input
                   id="search-deadline"
@@ -465,7 +552,13 @@ export function JourneySearchSection() {
                   <Users className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-brand-slate" />
                   <select
                     id="search-passengers"
-                    {...form.register("passengers", { valueAsNumber: true })}
+                    {...form.register("passengers", {
+                      valueAsNumber: true,
+                      onChange: (e) => {
+                        const nextPax = Number(e.target.value) || 1;
+                        runSearch({ ...form.getValues(), passengers: nextPax });
+                      },
+                    })}
                     className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 pl-9 pr-3 text-sm font-medium text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
                   >
                     {[1, 2, 3, 4, 5, 6].map((count) => (
@@ -486,7 +579,12 @@ export function JourneySearchSection() {
                 </label>
                 <select
                   id="search-preference"
-                  {...form.register("preference")}
+                  {...form.register("preference", {
+                    onChange: (e) => {
+                      const nextPref = e.target.value as TravelPreference;
+                      runSearch({ ...form.getValues(), preference: nextPref });
+                    },
+                  })}
                   className="h-11 w-full rounded-xl border border-slate-200 bg-brand-ice/60 px-3 text-sm font-medium text-brand-ink focus:border-brand-royal focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
                 >
                   {PREFERENCE_OPTIONS.map((opt) => (
@@ -533,7 +631,7 @@ export function JourneySearchSection() {
 
         {/* Search Results Container */}
         <div className="space-y-4">
-          {evaluation.status === "unsupported_coverage" ? (
+          {evaluation.status === "unsupported_coverage" && (
             <div className="rounded-2xl border border-slate-200 bg-brand-ice p-6 sm:p-8">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-2 max-w-2xl">
@@ -543,10 +641,12 @@ export function JourneySearchSection() {
                   </div>
                   <h3 className="text-lg font-semibold text-brand-midnight">
                     Live route aggregation is not yet connected for{" "}
-                    {watchedFrom || "this origin"} → {watchedTo || "this destination"}.
+                    {watchedFrom || "this origin"} →{" "}
+                    {watchedTo || "this destination"}.
                   </h3>
                   <p className="text-sm leading-relaxed text-brand-slate">
-                    {evaluation.coverageMessage} TripReflow never manufactures synthetic live schedules for unverified corridors.
+                    {evaluation.coverageMessage} TripReflow never manufactures
+                    synthetic live schedules for unverified corridors.
                   </p>
                 </div>
                 <Button
@@ -557,38 +657,134 @@ export function JourneySearchSection() {
                 </Button>
               </div>
             </div>
-          ) : (
-            <>
-              {evaluation.coverageMessage && (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs font-medium text-amber-900">
-                  <Info className="h-4 w-4 shrink-0 text-amber-700" />
-                  <span>{evaluation.coverageMessage}</span>
+          )}
+
+          {evaluation.status === "no_feasible_route" && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-6 sm:p-7">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-2 max-w-2xl">
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-800">
+                      <AlertTriangle className="h-4 w-4" />
+                      No Feasible Route Meets Active Constraints
+                    </div>
+                    <h3 className="text-lg font-semibold text-brand-midnight">
+                      0 routes satisfied your schedule, stopover, or arrival
+                      deadline on {evaluation.originHub?.city} →{" "}
+                      {evaluation.destinationHub?.city}.
+                    </h3>
+                    <p className="text-sm leading-relaxed text-slate-700">
+                      {evaluation.coverageMessage}
+                    </p>
+                  </div>
+                  <Button variant="outline" onClick={relaxConstraints}>
+                    <RotateCcw className="h-4 w-4" />
+                    Relax Constraints
+                  </Button>
+                </div>
+              </div>
+
+              {/* Separated Infeasible Alternatives with Shortfalls */}
+              {evaluation.infeasibleRoutes.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-semibold text-brand-midnight">
+                      Infeasible Corridor Alternatives &amp; Constraint
+                      Shortfalls ({evaluation.infeasibleRoutes.length})
+                    </h4>
+                    <span className="text-xs text-brand-slate">
+                      Shown separately for decision transparency — none satisfy
+                      all active constraints
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5">
+                    {evaluation.infeasibleRoutes.map((inf) => (
+                      <div
+                        key={inf.id}
+                        className="rounded-2xl border border-slate-200 bg-brand-ice/60 p-5 space-y-3"
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge variant="missed">Infeasible</Badge>
+                              {inf.deadlineShortfallMinutes !== null && (
+                                <Badge variant="high_risk">
+                                  Deadline Shortfall:{" "}
+                                  {formatDurationMinutes(
+                                    inf.deadlineShortfallMinutes
+                                  )}
+                                </Badge>
+                              )}
+                              <Badge variant="demo">Illustrative Demo</Badge>
+                            </div>
+                            <h5 className="text-base font-semibold text-brand-midnight">
+                              {inf.modeCombinationLabel} ({inf.viaSummary})
+                            </h5>
+                          </div>
+
+                          <div className="flex items-center gap-6 tabular-nums">
+                            <div>
+                              <span className="block text-[11px] text-brand-slate">
+                                Arrives ({inf.arrivalDateISO})
+                              </span>
+                              <span className="text-sm font-semibold text-brand-midnight">
+                                {inf.finalArrivalFormatted}
+                              </span>
+                            </div>
+                            <div className="text-right">
+                              <span className="block text-[11px] text-brand-slate">
+                                Group Est. ({inf.passengers} pax)
+                              </span>
+                              <span className="text-base font-bold text-brand-midnight">
+                                {formatINR(inf.totalGroupCostINR)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <ul className="space-y-1 border-t border-slate-200/80 pt-2.5 text-xs text-rose-800">
+                          {inf.infeasibilityReasons.map((reason) => (
+                            <li key={reason}>• {reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
+            </div>
+          )}
 
+          {evaluation.status === "matched" && (
+            <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium text-brand-slate">
                   Showing{" "}
                   <span className="font-semibold text-brand-midnight">
-                    {evaluation.routes.length} interconnected{" "}
+                    {evaluation.routes.length} feasible interconnected{" "}
                     {evaluation.routes.length === 1 ? "option" : "options"}
                   </span>{" "}
                   for{" "}
                   <span className="font-semibold text-brand-midnight">
-                    {evaluation.originHub?.city} → {evaluation.destinationHub?.city}
+                    {evaluation.originHub?.city} →{" "}
+                    {evaluation.destinationHub?.city}
                   </span>{" "}
-                  ({watchedPassengers}{" "}
-                  {watchedPassengers === 1 ? "traveller" : "travellers"})
+                  on{" "}
+                  <span className="font-mono text-xs font-semibold text-brand-midnight">
+                    {evaluation.departureDateISO}
+                  </span>{" "}
+                  ({evaluation.passengers}{" "}
+                  {evaluation.passengers === 1 ? "traveller" : "travellers"})
                 </p>
                 <span className="text-xs text-brand-slate">
-                  Illustrative schedules & fares for demonstration
+                  Illustrative schedules &amp; fares for demonstration
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-4">
                 {evaluation.routes.map((route, idx) => {
                   const isExpanded = expandedRouteId === route.id;
-                  const totalGroupFare = route.totalCostINR * (watchedPassengers || 1);
 
                   return (
                     <div
@@ -610,6 +806,15 @@ export function JourneySearchSection() {
                                 {route.recommendedBadge}
                               </Badge>
                             )}
+                            {route.deadlineBufferMinutes !== null && (
+                              <Badge variant="safe">
+                                Arrives{" "}
+                                {formatDurationMinutes(
+                                  route.deadlineBufferMinutes
+                                )}{" "}
+                                before deadline
+                              </Badge>
+                            )}
                             {!route.isDirectAvailable && (
                               <Badge variant="outline">
                                 Multi-Hop Hub Discovery
@@ -623,7 +828,8 @@ export function JourneySearchSection() {
                               {route.modeCombinationLabel}
                             </h3>
                             <p className="text-xs font-medium text-brand-slate">
-                              {route.viaSummary} • {route.reliabilityReason}
+                              {route.viaSummary} • Arrives {route.arrivalDateISO}{" "}
+                              ({route.finalArrivalFormatted})
                             </p>
                           </div>
 
@@ -661,11 +867,15 @@ export function JourneySearchSection() {
                                 Duration
                               </span>
                               <span className="text-base font-semibold text-brand-midnight tabular-nums">
-                                {formatDurationMinutes(route.totalDurationMinutes)}
+                                {formatDurationMinutes(
+                                  route.totalDurationMinutes
+                                )}
                               </span>
                               <span className="block text-[11px] text-brand-slate tabular-nums">
                                 {route.transferCount}{" "}
-                                {route.transferCount === 1 ? "change" : "changes"}
+                                {route.transferCount === 1
+                                  ? "change"
+                                  : "changes"}
                               </span>
                             </div>
 
@@ -683,14 +893,15 @@ export function JourneySearchSection() {
 
                             <div>
                               <span className="block text-[11px] font-medium uppercase tracking-wider text-brand-slate">
-                                Est. Total
+                                Group Total
                               </span>
                               <span className="text-lg font-bold text-brand-midnight tabular-nums">
-                                {formatINR(totalGroupFare)}
+                                {formatINR(route.totalGroupCostINR)}
                               </span>
-                              {watchedPassengers > 1 && (
+                              {route.passengers > 1 && (
                                 <span className="block text-[11px] text-brand-slate tabular-nums">
-                                  {formatINR(route.totalCostINR)} / person
+                                  ~{formatINR(route.averageCostPerPassengerINR)}{" "}
+                                  / pax
                                 </span>
                               )}
                             </div>
@@ -722,54 +933,45 @@ export function JourneySearchSection() {
                       {isExpanded && (
                         <div className="mt-5 border-t border-slate-200/80 pt-5">
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                            {route.legs.map((leg, legIndex) => {
-                              const depFormatted = formatMinutesFromMidnight(
-                                parseClockToMinutes(
-                                  leg.departureTime24,
-                                  leg.departureDayOffset ?? 0
-                                )
-                              );
-                              const arrFormatted = formatMinutesFromMidnight(
-                                parseClockToMinutes(
-                                  leg.arrivalTime24,
-                                  leg.arrivalDayOffset ?? 0
-                                )
-                              );
-
-                              return (
-                                <div
-                                  key={leg.id}
-                                  className="rounded-xl border border-slate-200/80 bg-brand-ice/70 p-3.5 space-y-2"
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-midnight">
-                                      <TransportModeIcon
-                                        mode={leg.mode}
-                                        className="text-brand-royal"
-                                      />
-                                      Leg {legIndex + 1} •{" "}
-                                      {getTransportModeLabel(leg.mode)}
-                                    </span>
-                                    <span className="text-xs font-semibold text-brand-midnight tabular-nums">
-                                      {formatINR(leg.estimatedFareINR)}
-                                    </span>
-                                  </div>
-                                  <p className="text-xs font-medium text-brand-ink">
-                                    {leg.fromStation} ({leg.fromCode}) →{" "}
-                                    {leg.toStation} ({leg.toCode})
-                                  </p>
-                                  <div className="flex items-center justify-between text-[11px] text-brand-slate tabular-nums">
-                                    <span>
-                                      {depFormatted.fullLabel} –{" "}
-                                      {arrFormatted.fullLabel}
-                                    </span>
-                                    <span>
-                                      {formatDurationMinutes(leg.durationMinutes)}
-                                    </span>
-                                  </div>
+                            {route.legSchedules.map((sched, legIndex) => (
+                              <div
+                                key={sched.leg.id}
+                                className="rounded-xl border border-slate-200/80 bg-brand-ice/70 p-3.5 space-y-2"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-midnight">
+                                    <TransportModeIcon
+                                      mode={sched.leg.mode}
+                                      className="text-brand-royal"
+                                    />
+                                    Leg {legIndex + 1} •{" "}
+                                    {getTransportModeLabel(sched.leg.mode)}
+                                  </span>
+                                  <span className="text-xs font-semibold text-brand-midnight tabular-nums">
+                                    {formatINR(sched.groupLegFareINR)}
+                                  </span>
                                 </div>
-                              );
-                            })}
+                                <p className="text-xs font-medium text-brand-ink">
+                                  {sched.leg.fromStation} ({sched.leg.fromCode})
+                                  → {sched.leg.toStation} ({sched.leg.toCode})
+                                </p>
+                                <div className="flex items-center justify-between text-[11px] text-brand-slate tabular-nums">
+                                  <span>
+                                    {sched.departureFormatted} –{" "}
+                                    {sched.arrivalFormatted}
+                                  </span>
+                                  <span>
+                                    {formatDurationMinutes(
+                                      sched.leg.durationMinutes
+                                    )}
+                                  </span>
+                                </div>
+                                <p className="text-[10px] font-medium text-brand-tealAccessible">
+                                  {sched.departureDateISO} •{" "}
+                                  {sched.pricingAllocationNote}
+                                </p>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       )}
@@ -777,6 +979,55 @@ export function JourneySearchSection() {
                   );
                 })}
               </div>
+
+              {/* Optional Inspection of Excluded Corridor Options */}
+              {evaluation.infeasibleRoutes.length > 0 && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowFilteredOut((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-slate hover:text-brand-midnight"
+                  >
+                    {showFilteredOut ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                    {showFilteredOut ? "Hide" : "Show"}{" "}
+                    {evaluation.infeasibleRoutes.length} excluded corridor{" "}
+                    {evaluation.infeasibleRoutes.length === 1
+                      ? "option"
+                      : "options"}{" "}
+                    (missed departure window, stopover, or deadline)
+                  </button>
+
+                  {showFilteredOut && (
+                    <div className="mt-3 grid grid-cols-1 gap-2.5">
+                      {evaluation.infeasibleRoutes.map((inf) => (
+                        <div
+                          key={inf.id}
+                          className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-brand-ice/60 px-4 py-3 text-xs sm:flex-row sm:items-center"
+                        >
+                          <div>
+                            <span className="font-semibold text-brand-midnight">
+                              {inf.modeCombinationLabel}
+                            </span>{" "}
+                            <span className="text-brand-slate">
+                              ({inf.viaSummary})
+                            </span>
+                            <p className="text-rose-700 mt-0.5">
+                              {inf.infeasibilityReasons.join(" • ")}
+                            </p>
+                          </div>
+                          <span className="font-mono font-semibold text-brand-slate tabular-nums">
+                            {formatINR(inf.totalGroupCostINR)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

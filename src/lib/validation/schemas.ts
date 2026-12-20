@@ -24,6 +24,13 @@ export const journeySearchSchema = z
       .int()
       .min(1, "At least 1 passenger required")
       .max(9, "For 10+ travellers, Group Journey mode is planned"),
+    arrivalDeadlineDate: z
+      .string()
+      .optional()
+      .refine(
+        (val) => !val || val === "" || /^\d{4}-\d{2}-\d{2}$/.test(val),
+        "Select a valid deadline date"
+      ),
     arrivalDeadline: z
       .string()
       .optional()

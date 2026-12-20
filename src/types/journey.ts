@@ -67,6 +67,9 @@ export interface JourneyLeg {
   durationMinutes: number;
   distanceKm: number;
   estimatedFareINR: number;
+  /** Pricing basis: per_passenger (rail/bus/flight/metro) vs per_vehicle (auto up to 3, cab up to 4) */
+  pricingModel?: "per_passenger" | "per_vehicle";
+  vehicleCapacity?: number;
   platformNote?: string;
   isPersonalBlock?: boolean;
 }
@@ -76,11 +79,16 @@ export interface CandidateRoute {
   originCity: string;
   destinationCity: string;
   viaSummary: string;
+  /** Intermediate hub names/codes visited along this route for stopover matching */
+  intermediateHubs?: string[];
+  /** Days of week this route operates (0 = Sun ... 6 = Sat). Defaults to daily [0..6]. */
+  operatingDaysOfWeek?: number[];
   isDirectAvailable: boolean;
   modeCombinationLabel: string;
   primaryFilterCategory: SearchModeFilter[];
   legs: JourneyLeg[];
   totalDurationMinutes: number;
+  /** Base 1-passenger door-to-door cost in INR */
   totalCostINR: number;
   totalDistanceKm: number;
   transferCount: number;
@@ -94,9 +102,60 @@ export interface CandidateRoute {
   isIllustrativeDemo: true;
 }
 
+export interface EvaluatedLegSchedule {
+  leg: JourneyLeg;
+  departureDateISO: string;
+  departureFormatted: string;
+  arrivalDateISO: string;
+  arrivalFormatted: string;
+  departureOffsetMinutes: number;
+  arrivalOffsetMinutes: number;
+  groupLegFareINR: number;
+  pricingAllocationNote: string;
+}
+
+export interface EvaluatedCandidateRoute extends CandidateRoute {
+  passengers: number;
+  departureDateISO: string;
+  arrivalDateISO: string;
+  firstDepartureOffsetMinutes: number;
+  finalArrivalOffsetMinutes: number;
+  finalArrivalFormatted: string;
+  totalGroupCostINR: number;
+  averageCostPerPassengerINR: number;
+  deadlineBufferMinutes: number | null;
+  legSchedules: EvaluatedLegSchedule[];
+}
+
+export type RouteInfeasibilityCode =
+  | "missed_arrival_deadline"
+  | "departs_before_requested_time"
+  | "missing_intermediate_stop"
+  | "mode_filter_mismatch"
+  | "non_operating_day";
+
+export interface InfeasibleCandidateRoute extends EvaluatedCandidateRoute {
+  infeasibilityCodes: RouteInfeasibilityCode[];
+  infeasibilityReasons: string[];
+  /** Positive minutes by which the route exceeds the user's arrival deadline (null if deadline satisfied or not set) */
+  deadlineShortfallMinutes: number | null;
+  /** Positive minutes before requested departure time when this service leaves */
+  departureWindowShortfallMinutes: number | null;
+}
+
+export interface JourneyCheckpoint {
+  code: string;
+  name: string;
+  sequence: number;
+  scheduledTime24: string;
+  scheduledDayOffset?: number;
+}
+
 export interface FogSimulatorPreset {
   id: string;
   corridorTitle: string;
+  checkpoints: JourneyCheckpoint[];
+  defaultCurrentPositionCode: string;
   leg1: {
     trainNumber: string;
     trainName: string;
@@ -122,6 +181,108 @@ export interface FogSimulatorPreset {
   defaultPlatformTransferMinutes: number;
 }
 
+export type AlternativeSeatAvailability =
+  | "available"
+  | "limited"
+  | "waitlisted"
+  | "sold_out";
+
+export interface RecoveryAlternative {
+  id: string;
+  strategyType:
+    | "intermediate_intercept"
+    | "next_available_rail"
+    | "multimodal_air_bridge"
+    | "intercity_bus_connect";
+  title: string;
+  switchingPoint: string;
+  switchingStationCode: string;
+  switchingStationSequence: number;
+  /** Scheduled time when Leg 1 reaches switchingStationCode ("HH:mm") */
+  stationScheduledArrival24: string;
+  stationScheduledDayOffset?: number;
+  /** Alternative's scheduled departure ("HH:mm") from its boarding point */
+  alternativeDeparture24: string;
+  alternativeDepartureDayOffset?: number;
+  /** True if this alternative intercepts the same Train 2 (so Train 2 delays shift its departure too) */
+  tracksSecondTrainDelay?: boolean;
+  /** Final destination arrival ("HH:mm") */
+  destinationArrival24: string;
+  destinationArrivalDayOffset?: number;
+  /** Physical transfer time from switchingStationCode to alternative boarding point */
+  transferDurationMinutes: number;
+  /** Minimum minutes before alternative departure required to book/confirm ticket or cab */
+  bookingCutoffMinutes: number;
+  /** Minimum station/airport gate reporting lead time before alternative departure */
+  reportingLeadMinutes: number;
+  departureTimeLabel: string;
+  arrivalTimeLabel: string;
+  /** Base additional cost per passenger (or per vehicle if shared cab) in INR */
+  additionalCostINR: number;
+  pricingModel?: "per_passenger" | "per_vehicle";
+  vehicleCapacity?: number;
+  seatAvailabilityStatus: AlternativeSeatAvailability;
+  availableSeatsCount: number;
+  timeDeltaLabel: string;
+  modes: TransportMode[];
+  summary: string;
+  applicableWhenStatuses: ConnectionRiskStatus[];
+  isIllustrativeDemo: true;
+}
+
+export type DecisionBindingConstraint =
+  | "station_arrival"
+  | "transfer_and_reporting"
+  | "booking_cutoff"
+  | "expired"
+  | "unavailable";
+
+export interface DecisionWindowEvaluation {
+  alternativeId: string | null;
+  alternativeTitle: string | null;
+  decisionDeadlineMinutes: number | null;
+  decisionDeadlineFormatted: string | null;
+  decisionDeadlineDayBadge: string | null;
+  currentReferenceMinutes: number;
+  minutesRemainingToDecide: number | null;
+  uncertaintyBufferMinutes: number;
+  bindingConstraint: DecisionBindingConstraint;
+  isExpired: boolean;
+  summaryNote: string;
+}
+
+export type RecoveryInfeasibilityReasonCode =
+  | "unreachable_station"
+  | "already_departed"
+  | "insufficient_transfer_or_reporting_time"
+  | "decision_cutoff_passed"
+  | "exceeds_arrival_deadline"
+  | "exceeds_budget"
+  | "unavailable_inventory";
+
+export interface EvaluatedRecoveryAlternative {
+  alternative: RecoveryAlternative;
+  isFeasible: boolean;
+  isRecommendedPrimary: boolean;
+  passengers: number;
+  totalAdditionalCostINR: number;
+  arrivalAtSwitchMinutes: number;
+  arrivalAtSwitchFormatted: string;
+  effectiveAlternativeDepartureMinutes: number;
+  effectiveAlternativeDepartureFormatted: string;
+  effectiveDestinationArrivalMinutes: number;
+  effectiveDestinationArrivalFormatted: string;
+  transferSlackMinutes: number;
+  decisionDeadlineMinutes: number;
+  decisionDeadlineFormatted: string;
+  minutesRemainingToDecide: number;
+  bindingConstraint: DecisionBindingConstraint;
+  infeasibilityCodes: RecoveryInfeasibilityReasonCode[];
+  infeasibilityNotes: string[];
+  deadlineShortfallMinutes: number | null;
+  budgetOverrunINR: number | null;
+}
+
 export interface TransferSimulationInput {
   scheduledArrival24: string;
   scheduledArrivalDayOffset?: number;
@@ -132,6 +293,20 @@ export interface TransferSimulationInput {
   requiredTransferMinutes: number;
   weatherCondition: WeatherCondition;
   dataFreshness: DataFreshness;
+  /** Current passenger position along Leg 1 (e.g. "PUNE", "LNL", "KYN", "TNA", "DDR", "MMCT") */
+  currentPositionCode?: string;
+  /** Optional explicit current clock minutes from Day 0 midnight; otherwise derived from checkpoint + Leg 1 delay */
+  currentClockMinutes?: number;
+  /** Optional passenger count for recovery inventory & cost checks (defaults to 1) */
+  passengers?: number;
+  /** Optional extra-spend ceiling in INR for recovery evaluation */
+  maxExtraBudgetINR?: number;
+  /** Optional destination arrival deadline in minutes from Day 0 midnight */
+  destinationArrivalDeadlineMinutes?: number;
+  /** Optional candidate recovery alternatives to compute alternative-specific Last Safe Decision Window */
+  candidateAlternatives?: RecoveryAlternative[];
+  /** Optional Leg 1 checkpoints for position resolution */
+  checkpoints?: JourneyCheckpoint[];
 }
 
 export interface TransferSimulationResult {
@@ -150,32 +325,26 @@ export interface TransferSimulationResult {
   shortfallMinutes: number;
   bufferSummaryLabel: string;
   recommendedSafetyMarginMinutes: number;
+  uncertaintyBufferMinutes: number;
   riskStatus: ConnectionRiskStatus;
   riskLabel: string;
   dataConfidenceLabel: string;
   dataConfidenceDescription: string;
   weatherImpactNote: string;
+  decisionWindow: DecisionWindowEvaluation;
+  evaluatedAlternatives: EvaluatedRecoveryAlternative[];
   recoveryRecommendation: {
     headline: string;
-    actionType: "continue_planned" | "prepare_fast_transfer" | "switch_intermediate" | "rebook_onward" | "verify_live_board";
+    actionType:
+      | "continue_planned"
+      | "prepare_fast_transfer"
+      | "switch_intermediate"
+      | "rebook_onward"
+      | "verify_live_board"
+      | "no_viable_recovery";
     explanation: string;
     lastSafeDecisionNote: string;
   };
-}
-
-export interface RecoveryAlternative {
-  id: string;
-  strategyType: "intermediate_intercept" | "next_available_rail" | "multimodal_air_bridge" | "intercity_bus_connect";
-  title: string;
-  switchingPoint: string;
-  departureTimeLabel: string;
-  arrivalTimeLabel: string;
-  additionalCostINR: number;
-  timeDeltaLabel: string;
-  modes: TransportMode[];
-  summary: string;
-  applicableWhenStatuses: ConnectionRiskStatus[];
-  isIllustrativeDemo: true;
 }
 
 export interface MissionItineraryStep {
