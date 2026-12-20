@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 230" fill="none" role="img" aria-label="TripReflow Official Fog Mode and Intermediate Station Recovery">
+  <rect width="920" height="230" rx="18" fill="#081B33"/>
+  <rect x="1" y="1" width="918" height="228" rx="17" stroke="#1E3A5F" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="28" y="22" width="184" height="24" rx="12" fill="#00B8A9" fill-opacity="0.16"/>
+  <circle cx="42" cy="34" r="4" fill="#00B8A9"/>
+  <text x="54" y="38" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" letter-spacing="0.6" fill="#5CE6DA">FOG MODE RECOVERY</text>
+  <text x="892" y="38" text-anchor="end" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#94A3B8">Pune → Mumbai → New Delhi (Illustrative Demo)</text>
+
+  <!-- Main Scheduled Corridor (Missed at Mumbai Central) -->
+  <line x1="88" y1="142" x2="290" y2="142" stroke="#3B82F6" stroke-width="4" stroke-linecap="round"/>
+  <line x1="290" y1="142" x2="520" y2="142" stroke="#EF4444" stroke-width="3" stroke-dasharray="6 6"/>
+  <line x1="520" y1="142" x2="655" y2="142" stroke="#475569" stroke-width="2.5" stroke-dasharray="4 5"/>
+
+  <!-- Early Intermediate Switch Bypass (Kalyan -> Vasai Road -> New Delhi) -->
+  <path d="M 290 142 C 335 76, 560 76, 655 118 L 832 96" stroke="#00B8A9" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 822 90 L 834 96 L 824 104" stroke="#00B8A9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Callout Pill on Bypass -->
+  <rect x="372" y="60" width="236" height="28" rx="14" fill="#0D2847" stroke="#00B8A9" stroke-width="1.2"/>
+  <text x="490" y="78" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600" fill="#5CE6DA">Early Switch: Connecting Cab (+₹640 • 52m)</text>
+
+  <!-- Missed Connection Pill -->
+  <rect x="348" y="156" width="186" height="24" rx="12" fill="#3B121E" stroke="#F43F5E" stroke-width="1"/>
+  <text x="441" y="172" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5" font-weight="600" fill="#FDA4AF">Fog Delay +90m → Missed by 50m</text>
+
+  <!-- Station Nodes -->
+  <circle cx="88" cy="142" r="7" fill="#FFFFFF" stroke="#3B82F6" stroke-width="3"/>
+  <circle cx="290" cy="142" r="8" fill="#00B8A9" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="520" cy="142" r="6.5" fill="#1E293B" stroke="#F43F5E" stroke-width="2.5"/>
+  <circle cx="655" cy="118" r="7" fill="#081B33" stroke="#5CE6DA" stroke-width="2.5"/>
+  <circle cx="832" cy="96" r="7.5" fill="#00B8A9" stroke="#FFFFFF" stroke-width="2.5"/>
+
+  <!-- Labels -->
+  <text x="88" y="170" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Pune Jn</text>
+  <text x="88" y="186" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5" fill="#94A3B8">Dep 06:10</text>
+
+  <text x="290" y="170" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#5CE6DA">Kalyan Jn</text>
+  <text x="290" y="186" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5" fill="#CBD5E1">Alight Early</text>
+
+  <text x="520" y="200" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600" fill="#FDA4AF">Mumbai Central</text>
+  <text x="520" y="214" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10" fill="#94A3B8">Missed 10:30 Dep</text>
+
+  <text x="655" y="146" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Vasai Road</text>
+  <text x="655" y="161" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5" fill="#5CE6DA">Re-board 11:20</text>
+
+  <text x="832" y="126" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">New Delhi</text>
+  <text x="832" y="142" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.5" fill="#5CE6DA">Journey Saved</text>
+</svg>
