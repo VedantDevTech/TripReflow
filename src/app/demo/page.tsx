@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { GuestDemoHub } from "@/components/dashboard/guest-demo-hub";
 
 export const metadata: Metadata = {
-  title: "Guest Judge Demo Workspace",
+  title: "Interactive Guest Demo — Demo Workspace",
   description:
-    "Explore Scenario A (Official Fog Mode), Scenario B (IIT Bombay to Google Hackathon), and the full TripReflow SaaS dashboard without registration.",
+    "Explore Scenario A (Winter Fog & Missed Connections), Scenario B (Smart Journey Simulator — Mumbai to Pune Overnight Journey), and the full TripReflow travel workspace without registration.",
 };
 
 export default function DemoPage() {

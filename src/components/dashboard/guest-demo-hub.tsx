@@ -21,7 +21,7 @@ import {
 } from "@/lib/db/demo-provider";
 import { cn } from "@/lib/utils";
 
-type JudgeTopTab = "scenarios" | "dashboard-workspace";
+type DemoTopTab = "scenarios" | "dashboard-workspace";
 
 export function GuestDemoHub() {
   const initialSnapshot = React.useMemo(
@@ -29,7 +29,7 @@ export function GuestDemoHub() {
     []
   );
 
-  const [topTab, setTopTab] = React.useState<JudgeTopTab>("scenarios");
+  const [topTab, setTopTab] = React.useState<DemoTopTab>("scenarios");
   const [activeSection, setActiveSection] =
     React.useState<WorkspaceSectionId>("dashboard");
   const [profile, setProfile] = React.useState(initialSnapshot.profile);
@@ -111,7 +111,7 @@ export function GuestDemoHub() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-teal/15 px-2.5 py-0.5 font-semibold text-brand-tealAccessible dark:text-brand-teal">
               <Sparkles className="h-3 w-3" />
-              Guest Demo Mode (No Registration Needed)
+              Interactive Guest Demo (No Registration Needed)
             </span>
             <span className="text-muted-foreground">
               Sample journeys isolated from real user accounts.
@@ -131,7 +131,7 @@ export function GuestDemoHub() {
                 )}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                Judge Scenarios (A &amp; B)
+                Demo Scenarios (A &amp; B)
               </button>
               <button
                 type="button"

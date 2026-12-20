@@ -35,7 +35,7 @@ export interface DashboardShellProps {
   homeCity?: string;
   unreadNotificationsCount?: number;
   contextualStatusLabel?: string;
-  /** Used in `/demo` guest mode so judges can explore every sidebar view without hitting login */
+  /** Used in `/demo` guest mode so visitors can explore every sidebar view without hitting login */
   activeGuestSection?: WorkspaceSectionId;
   onSelectGuestSection?: (section: WorkspaceSectionId) => void;
   headerBanner?: React.ReactNode;
@@ -459,7 +459,7 @@ export function DashboardShell({
                 <span className="truncate">
                   {contextualStatusLabel ??
                     (mode === "guest"
-                      ? "Guest Judge Workspace • Sample data isolated from real accounts"
+                      ? "Demo Workspace • Sample data isolated from real accounts"
                       : homeCity
                         ? `Home hub: ${homeCity} • Connected Corridor Monitor`
                         : "Connected Corridor Monitor")}

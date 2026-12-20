@@ -1,13 +1,13 @@
 import type { MissionItineraryStep } from "@/types/journey";
 
 export const FOUNDER_MISSION_PROMPT =
-  "I am attending an EDM night at IIT Bombay until 10 PM. Tomorrow I have a Google hackathon at Coditas, Pune, at 9 AM. I need to reach by 8:45 AM, visit home, maximize my sleep and stay within a ₹1,500 budget.";
+  "I have an evening event in Mumbai that ends at 10 PM and an important business meeting in Pune tomorrow at 9 AM. I need to reach by 8:45 AM, visit home, get as much rest as possible and keep my total travel expenses within ₹1,500. Prefer public transportation and suggest backup options if my journey is disrupted.";
 
 export const MISSION_CONSTRAINTS_SUMMARY = [
-  { label: "Origin Departure", value: "After 10:00 PM (IIT Bombay)" },
-  { label: "Mandatory Stop", value: "Home visit + personal prep" },
-  { label: "Reporting Lock", value: "08:45 AM at Coditas, Pune" },
-  { label: "Budget Ceiling", value: "₹1,500 maximum" },
+  { label: "Origin Departure", value: "After 10:00 PM (Event Venue, Powai)" },
+  { label: "Mandatory Stop", value: "Home + Rest & Personal Preparation" },
+  { label: "Required Arrival Time", value: "08:45 AM at Office, Pune" },
+  { label: "Travel Budget", value: "₹1,500 maximum" },
 ] as const;
 
 export const MISSION_OPTIMIZATION_METRICS = {
@@ -25,8 +25,8 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
   {
     id: "m-step-1",
     stepNumber: 1,
-    nodeTitle: "IIT Bombay Campus Gate",
-    subtitle: "Depart post-EDM night from Main Gate, Powai",
+    nodeTitle: "Event Venue, Powai",
+    subtitle: "Depart after evening event ends in Powai, Mumbai",
     startTimeLabel: "10:05 PM",
     endTimeLabel: "10:10 PM",
     durationMinutes: 5,
@@ -38,7 +38,7 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
   {
     id: "m-step-2",
     stepNumber: 2,
-    nodeTitle: "Auto-Rickshaw → Kanjurmarg Station",
+    nodeTitle: "Auto-Rickshaw → Kanjurmarg Railway Station",
     subtitle: "JVLR direct eastbound link to Central Line",
     startTimeLabel: "10:10 PM",
     endTimeLabel: "10:26 PM",
@@ -51,8 +51,8 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
   {
     id: "m-step-3",
     stepNumber: 3,
-    nodeTitle: "Kanjurmarg → Thane (Mumbai Local)",
-    subtitle: "Central Line suburban slow/semi-fast service",
+    nodeTitle: "Kanjurmarg Railway Station → Thane Railway Station",
+    subtitle: "Central Line suburban train connection",
     startTimeLabel: "10:35 PM",
     endTimeLabel: "10:53 PM",
     durationMinutes: 18,
@@ -64,8 +64,8 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
   {
     id: "m-step-4",
     stepNumber: 4,
-    nodeTitle: "Thane → Pune Junction (Night Express)",
-    subtitle: "Reserved sleeper/chair coach — 2h 35m on-board rest",
+    nodeTitle: "Thane Railway Station → Pune Junction",
+    subtitle: "Overnight express coach — 2h 35m on-board rest",
     startTimeLabel: "11:20 PM",
     endTimeLabel: "02:35 AM (+1d)",
     durationMinutes: 195,
@@ -77,8 +77,8 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
   {
     id: "m-step-5",
     stepNumber: 5,
-    nodeTitle: "Auto-Rickshaw → Home (Pune)",
-    subtitle: "Clear late-night city roads from Pune Junction",
+    nodeTitle: "Pune Junction → Home",
+    subtitle: "Late-night metered auto to approximate Pune home stop",
     startTimeLabel: "02:42 AM",
     endTimeLabel: "03:05 AM",
     durationMinutes: 23,
@@ -90,20 +90,20 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
   {
     id: "m-step-6",
     stepNumber: 6,
-    nodeTitle: "Home Sleep & Morning Preparation",
-    subtitle: "Protected 3h 40m home sleep + 35m shower & kit check",
+    nodeTitle: "Rest & Personal Preparation",
+    subtitle: "Protected 3h 40m home sleep + 35m morning preparation",
     startTimeLabel: "03:05 AM",
     endTimeLabel: "07:20 AM",
     durationMinutes: 255,
     mode: "rest_window",
     costINR: 0,
-    bufferNote: "Core rest block preserved",
+    bufferNote: "Core rest duration preserved",
     category: "rest",
   },
   {
     id: "m-step-7",
     stepNumber: 7,
-    nodeTitle: "PMPML Feeder Bus → Metro Station",
+    nodeTitle: "PMPML Bus Connection → Pune Metro",
     subtitle: "Morning city bus link to Aqua Line corridor",
     startTimeLabel: "07:25 AM",
     endTimeLabel: "07:45 AM",
@@ -117,26 +117,26 @@ export const FOUNDER_MISSION_ITINERARY: MissionItineraryStep[] = [
     id: "m-step-8",
     stepNumber: 8,
     nodeTitle: "Pune Metro → Kalyani Nagar",
-    subtitle: "Grade-separated Aqua Line bypassing morning traffic",
+    subtitle: "Grade-separated Aqua Line bypassing morning road traffic",
     startTimeLabel: "07:53 AM",
     endTimeLabel: "08:14 AM",
     durationMinutes: 21,
     mode: "metro",
     costINR: 35,
-    bufferNote: "Immune to Nagar Road congestion",
+    bufferNote: "Consistent urban rail travel time",
     category: "transit",
   },
   {
     id: "m-step-9",
     stepNumber: 9,
-    nodeTitle: "Auto-Rickshaw → Coditas (Google Hackathon)",
-    subtitle: "Last-mile drop to Viman Nagar / Kalyani Nagar venue",
+    nodeTitle: "Kalyani Nagar → Office, Pune",
+    subtitle: "Last-mile auto to morning business meeting destination",
     startTimeLabel: "08:18 AM",
     endTimeLabel: "08:31 AM",
     durationMinutes: 13,
     mode: "auto_rickshaw",
     costINR: 110,
-    bufferNote: "Arrives 14m before 08:45 AM reporting",
+    bufferNote: "Arrives 14m before 08:45 AM required arrival time",
     category: "milestone",
   },
 ];

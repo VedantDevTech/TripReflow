@@ -4,7 +4,7 @@
 **Default Branch:** `main`  
 **Official Production Domain:** `https://tripreflow.vedantai.me` *(EC2 Deployment Suite Ready — Pending Live Instance Verification)*  
 **Official Guest Demo URL:** `https://tripreflow.vedantai.me/demo`  
-**Last Updated:** 2026-12-21 (IST — Phase 3B Complete: Production Deployment Suite, `/api/health`, Guest UX Audit, Flagship Hackathon README & Demo Script)
+**Last Updated:** 2026-12-21 (IST — Phase 3B + Professional Scenario & Content Refinement: Smart Journey Simulator, Editable Mission Prompt, EC2 Suite & `66/66` Tests)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -21,13 +21,16 @@ This living engineering report is updated on every meaningful push and audited a
   2. Implemented a zero-secret health endpoint **`GET /api/health`** (`src/app/api/health/route.ts`) returning strictly `{ application, status, version, timestamp }` with `Cache-Control: no-store, max-age=0`.
   3. Created an idempotent, non-destructive **Ubuntu EC2 + Node.js 22 + PM2 + Nginx + Certbot** deployment suite (`ecosystem.config.cjs`, `deploy/nginx/tripreflow.conf`, `deploy/setup-ubuntu.sh`, `deploy/deploy.sh`, `deploy/update.sh`, `deploy/rollback.sh`, `.env.production.example`, `docs/EC2_DEPLOYMENT.md`, `.gitattributes` LF enforcement).
   4. Audited Guest Demo (`/demo`) and public pages so zero CTAs inside `/demo` redirect unauthenticated judges to `/login` and zero developer config jargon appears on public screens.
-  5. Redesigned the flagship GitHub `README.md` (with adaptive dark/light SVG branding, custom corridor SVGs, the actual December 18 IIT Bombay Techfest → Coditas Pune founder story, 9 vertical Mermaid diagrams separating implemented vs. proposed AWS architecture, and the complete 27-module roadmap matrix) and authored the `2:45` demonstration video script in `docs/DEMO_SCRIPT.md`.
-  6. Expanded automated test coverage to **`64/64` passing tests across `11` Vitest test suites**.
+  5. Redesigned the flagship GitHub `README.md` (retaining the genuine December 18 founder origin story strictly inside a concise Project Inspiration section while presenting commercial TravelTech scenarios everywhere else) and authored the `2:45` demonstration video script in `docs/DEMO_SCRIPT.md`.
+  6. Generalized all customer-facing scenario terminology across the landing page, Interactive Guest Demo (`/demo`), maps, notifications, and simulation engine into **Scenario A: Winter Fog & Missed Connections** (`Pune → Mumbai → New Delhi`) and **Scenario B: Smart Journey Simulator** (`Mumbai → Pune` — `Event Venue, Powai` → `Home` → `Office, Pune`), with an editable AI Mission Planner example and dynamic `Required Arrival Time` and `Missed Connection` controls.
+  7. Expanded automated test coverage to **`66/66` passing tests across `11` Vitest test suites**, including regression checks locking out personalized event/judge references from customer-facing UI and data.
 
 ---
 
 ## 2. Completed Features
 
+- **Professional Scenario & Content Generalization (`Completed`, `Tested`):**
+  - Generalized customer-facing scenarios into **Winter Fog & Missed Connections** (`Pune → Mumbai → New Delhi`) and **Smart Journey Simulator** (`Mumbai → Pune` — `Event Venue, Powai` → `Kanjurmarg Railway Station` → `Thane Railway Station` → `Pune Junction` → `Home` → `Rest & Personal Preparation` → `PMPML Bus Connection` → `Pune Metro` → `Kalyani Nagar` → `Office, Pune`), with an editable AI Mission Planner prompt and regression assertions in `tests/production-readiness.test.ts`.
 - **Phase 3B — Official Production Domain, Canonical Metadata & Secret-Free Health Probe (`Completed`, `Tested`):**
   - Updated `src/config/site.ts` (`v0.3.0`, `https://tripreflow.vedantai.me`, `https://tripreflow.vedantai.me/demo`) and `src/app/layout.tsx` (`metadataBase`, canonical URL, OpenGraph/Twitter cards, SVG brand icons).
   - Implemented `GET /api/health` (`src/app/api/health/route.ts`) verified by unit tests (`tests/production-readiness.test.ts`) to never leak `process.env` secrets.
@@ -56,7 +59,7 @@ This living engineering report is updated on every meaningful push and audited a
 
 ## 4. Modified & Created Files (Phase 3B)
 
-- **Domain, Metadata, Health API & UX Safeguards:** `package.json`, `src/config/site.ts`, `src/app/layout.tsx`, `src/app/api/health/route.ts`, `src/lib/aws/config.ts`, `src/app/api/auth/callback/cognito/route.ts`, `src/components/dashboard/{guest-demo-hub,workspace-sections,live-journey-view,dashboard-home}.tsx`, `src/components/shared/auth-shell.tsx`, `.env.example`, `tests/production-readiness.test.ts`
+- **Domain, Metadata, Health API, Scenario Generalization & UX Safeguards:** `package.json`, `src/config/site.ts`, `src/app/layout.tsx`, `src/app/demo/page.tsx`, `src/app/api/health/route.ts`, `src/lib/aws/config.ts`, `src/lib/db/demo-provider.ts`, `src/data/demo/{mission-planner,stations,content}.ts`, `src/features/simulation/hackathon-mission-sim.ts`, `src/components/maps/corridor-presets.ts`, `src/components/landing/mission-planner-section.tsx`, `src/components/dashboard/{guest-demo-hub,guest-scenarios-panel,dashboard-shell,weather-intelligence-view,settings-view,workspace-sections,live-journey-view,dashboard-home}.tsx`, `src/components/shared/auth-shell.tsx`, `.env.example`, `tests/production-readiness.test.ts`
 - **Ubuntu EC2 Deployment Suite:** `.gitignore`, `.gitattributes`, `.env.production.example`, `ecosystem.config.cjs`, `deploy/nginx/tripreflow.conf`, `deploy/setup-ubuntu.sh`, `deploy/deploy.sh`, `deploy/update.sh`, `deploy/rollback.sh`, `docs/EC2_DEPLOYMENT.md`, `docs/AUTH_SETUP.md`, `docs/AWS_SETUP.md`
 - **Submission Readiness Documentation & Visual Assets:** `README.md`, `docs/DEMO_SCRIPT.md`, `public/brand/readme-fog-corridor.svg`, `public/brand/readme-founder-mission.svg`, `docs/DEVELOPMENT_PROGRESS.md`
 
@@ -77,7 +80,7 @@ This living engineering report is updated on every meaningful push and audited a
 | Route | Status | Mode / Protection | Description |
 |---|---|---|---|
 | `/` | `200 OK` | Public | 13-section landing page with structured station search & simulators |
-| `/demo` | `200 OK` | Public Guest | Zero-login Judge Workspace: Scenario A, Scenario B (with Leaflet maps) & Full SaaS Dashboard |
+| `/demo` | `200 OK` | Public Guest | Interactive Guest Demo: Scenario A (`Winter Fog & Missed Connections`), Scenario B (`Smart Journey Simulator`) & Full SaaS Dashboard |
 | `/login`, `/signup`, `/forgot-password` | `200 OK` | Public | Split-screen Cognito auth UI (honestly disabled until env vars supplied; links to `/demo`) |
 | `/privacy`, `/terms` | `200 OK` | Public | Legal & privacy informational pages |
 | `/api/health` (`GET`) | `200 OK` | Public Health Probe | Non-sensitive `{ application, status, version, timestamp }` JSON (`Cache-Control: no-store`) |
@@ -143,14 +146,14 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `11` test files passed, `64/64` deterministic unit/regression tests passed (`0` failures).**
+- **Result:** **PASS — `11` test files passed, `66/66` deterministic unit/regression tests passed (`0` failures).**
   - `tests/transfer-engine.test.ts` (`10` passed)
   - `tests/nexa-audit-regressions.test.ts` (`10` passed)
   - `tests/phase3a-recovery-and-budget.test.ts` (`8` passed)
+  - `tests/production-readiness.test.ts` (`7` passed — `tripreflow.vedantai.me` domain audit, secret-free `/api/health`, unconfigured AWS resilience, LF bash script checks, commercial TravelTech terminology audit & Smart Journey Simulator control checks)
   - `tests/navigation-and-datasets.test.ts` (`6` passed)
   - `tests/station-matching.test.ts` (`6` passed)
   - `tests/auth-and-db-security.test.ts` (`6` passed)
-  - `tests/production-readiness.test.ts` (`5` passed — `tripreflow.vedantai.me` domain audit, secret-free `/api/health`, unconfigured AWS resilience & LF bash script checks)
   - `tests/hackathon-scenario-sim.test.ts` (`4` passed)
   - `tests/weather-intelligence.test.ts` (`4` passed)
   - `tests/geocoding-and-coordinates.test.ts` (`3` passed)

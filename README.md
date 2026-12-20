@@ -16,7 +16,7 @@
 Built for **AWS × WeMakeDevs Winter Hacks 2026**
 
 [![Live Production URL — Pending EC2 Verification](https://img.shields.io/badge/Live_Platform_(EC2_Pending_Verification)-tripreflow.vedantai.me-2563EB?style=for-the-badge&logo=amazonaws&logoColor=white)](https://tripreflow.vedantai.me)
-[![Guest Judge Demo — No Sign-Up Needed](https://img.shields.io/badge/Instant_Guest_Demo_(No_Login)-tripreflow.vedantai.me%2Fdemo-00B8A9?style=for-the-badge&logo=googlemaps&logoColor=white)](https://tripreflow.vedantai.me/demo)
+[![Interactive Guest Demo — No Sign-Up Needed](https://img.shields.io/badge/Interactive_Guest_Demo_(No_Login)-tripreflow.vedantai.me%2Fdemo-00B8A9?style=for-the-badge&logo=googlemaps&logoColor=white)](https://tripreflow.vedantai.me/demo)
 
 [![Next.js 15](https://img.shields.io/badge/Next.js-15.3_(App_Router)-081B33?style=flat-square&logo=nextdotjs)](https://nextjs.org/)
 [![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8_(Strict)-2563EB?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -34,17 +34,17 @@ Built for **AWS × WeMakeDevs Winter Hacks 2026**
 ## Table of Contents
 
 1. [Official Problem Statement — Fog Mode](#1-official-problem-statement--fog-mode)
-2. [Founder Inspiration (December 18 Story)](#2-founder-inspiration-december-18-story)
+2. [Project Inspiration](#2-project-inspiration)
 3. [Problem Explanation](#3-problem-explanation)
 4. [Our Solution](#4-our-solution)
-5. [Interactive Demonstration Instructions (For Judges)](#5-interactive-demonstration-instructions-for-judges)
+5. [Interactive Demonstration Instructions](#5-interactive-demonstration-instructions)
 6. [Core Innovations](#6-core-innovations)
 7. [Multimodal Transportation Support](#7-multimodal-transportation-support)
 8. [Features & 27-Module Implementation Status](#8-features--27-module-implementation-status)
 9. [Real-World Journey Examples](#9-real-world-journey-examples)
 10. [Technical Architecture (Implemented vs. Proposed AWS)](#10-technical-architecture-implemented-vs-proposed-aws)
 11. [Application Workflow Diagrams](#11-application-workflow-diagrams)
-12. [Journey Recovery, Mission, Weather & Founder Workflows](#12-journey-recovery-mission-weather--founder-workflows)
+12. [Journey Recovery, Mission, Weather & Overnight Journey Workflows](#12-journey-recovery-mission-weather--overnight-journey-workflows)
 13. [Technology Stack](#13-technology-stack)
 14. [AWS Services Matrix](#14-aws-services-matrix)
 15. [Algorithms & Engineering Challenges](#15-algorithms--engineering-challenges)
@@ -77,28 +77,25 @@ Traditional booking apps treat each PNR in isolation. The passenger is left gues
 
 ---
 
-## 2. Founder Inspiration (December 18 Story)
+## 2. Project Inspiration
 
-TripReflow grew directly out of a real student travel dilemma on **December 18**:
+TripReflow was originally inspired by a real founder experience on December 18—trying to get from IIT Bombay Techfest's EDM night ending at 10:00 PM to Google's Gemini Sprint hackathon at Coditas, Pune by 8:45 AM the next morning, while stopping home for rest and staying within a ₹1,500 budget across nine connected rides.
 
-On December 18, a student attending **IIT Bombay Techfest** wanted to stay for the **EDM night ending at 10:00 PM** in Mumbai and still report to the **Google Gemini Sprint at Coditas, Pune**, the next morning by **8:45 AM**—all while stopping home briefly to sleep, freshen up, and stay within a **₹1,500 student budget**.
+Inside the commercial platform, we generalized that experience into **Multi-Event Journey Planning (`Smart Journey Simulator`)** so any traveller worldwide can coordinate evening events, overnight connections, rest at home, travel budgets, and morning business commitments:
 
 <p align="center">
-  <img src="./public/brand/readme-founder-mission.svg" alt="December 18 Founder Journey Chain from IIT Bombay to Coditas Pune" width="100%" />
+  <img src="./public/brand/readme-founder-mission.svg" alt="Smart Journey Simulator: Mumbai to Pune Overnight Journey" width="100%" />
 </p>
 
-The journey required **nine tightly linked stages**:
-1. **IIT Bombay Campus** (Techfest EDM night ending at 10:00 PM)
-2. **Auto-rickshaw** to Kanjurmarg Railway Station
-3. **Mumbai Suburban Local Train** to Thane Junction
-4. **Overnight Express Train** to Pune Junction
-5. **Auto-rickshaw** to Home (Pune)
-6. **Sleep & Personal Preparation** (protected rest window)
-7. **PMPML City Bus** to Metro Feeder
-8. **Pune Metro** toward Kalyani Nagar
-9. **Last-mile Auto** to **Coditas, Pune** before the **8:45 AM** reporting cutoff
-
-A single delay—the concert running 90 minutes late, winter fog slowing the express train, or a missed morning alarm—could break the entire chain. That experience inspired TripReflow to treat travel not as isolated tickets, but as one **living door-to-door schedule** balancing **connections, deadlines, budget, and human rest**.
+1. **Event Venue, Powai** (Evening event ending at 10:00 PM)
+2. **Kanjurmarg Railway Station** (First-mile auto transfer)
+3. **Thane Railway Station** (Mumbai suburban connection)
+4. **Pune Junction** (Overnight express train)
+5. **Home** (Late-night station auto)
+6. **Rest & Personal Preparation** (Protected rest window)
+7. **PMPML Bus Connection** (Morning feeder link)
+8. **Pune Metro → Kalyani Nagar** (Urban rail link)
+9. **Office, Pune** (Arrival before **8:45 AM** required arrival time)
 
 ---
 
@@ -123,19 +120,19 @@ A single delay—the concert running 90 minutes late, winter fog slowing the exp
 
 ---
 
-## 5. Interactive Demonstration Instructions (For Judges)
+## 5. Interactive Demonstration Instructions
 
-Judges can test every implemented module **immediately without creating an account**:
+Visitors can explore every implemented module **immediately without creating an account**:
 
-- **Guest Judge Workspace (Production Target):** `https://tripreflow.vedantai.me/demo` *(or `http://localhost:3001/demo` locally)*
+- **Interactive Guest Demo (Production Target):** `https://tripreflow.vedantai.me/demo` *(or `http://localhost:3001/demo` locally)*
 - **Public Interactive Landing Page:** `https://tripreflow.vedantai.me` *(or `http://localhost:3001` locally)*
 
-### 4-Step Judge Walkthrough (`~2.5 minutes`)
+### 4-Step Interactive Walkthrough (`~2.5 minutes`)
 
 | Step | Where to Click | What to Test & Verify |
 |---|---|---|
-| **1. Official Fog Mode** | Open `/demo` → **Scenario A: Official Fog Mode** | Drag **Train 1 Delay** from `0m` (`+40m` safe buffer) → `90m` (`missed by 50m`) → set **Train 2 Delay** to `120m` (`+70m` restored buffer). Inspect the **Last Safe Decision Window** and click **Kalyan → Vasai Road** bypass. |
-| **2. Founder Dec 18 Mission** | Click **Scenario B: IIT Bombay → Coditas Hackathon** | Click preset **EDM +90m**: verify Thane arrival (`00:23`) rejects the `00:10` bus as **Already Departed** and advances to the immutable `00:45` bus. Lower budget to `₹1,200` to trigger the **Pre-Selection Budget Gate** (`₹60` over budget—requires explicit approval). |
+| **1. Winter Fog & Missed Connections** | Open `/demo` → **Scenario A: Winter Fog & Missed Connections** | Drag **Train 1 Delay** from `0m` (`+40m` safe buffer) → `90m` (`missed by 50m`) → set **Train 2 Delay** to `120m` (`+70m` restored buffer). Inspect the **Last Safe Decision Window** and click **Kalyan → Vasai Road** bypass. |
+| **2. Smart Journey Simulator** | Click **Scenario B: Smart Journey Simulator (`Mumbai → Pune`)** | Click preset **Event Delay +90m**: verify Thane arrival (`12:23 AM`) rejects the `12:10 AM` coach as **Already Departed** and advances to the next reachable immutable departure. Lower **Travel Budget** to `₹1,200` with morning disruptions to trigger the **Pre-Selection Budget Gate** (`₹60` over cap—requires explicit approval). |
 | **3. Live Weather & Maps** | Switch top toggle to **Full SaaS Dashboard** → **Weather Intelligence** / **Live Journey** | Inspect **live Open-Meteo** temperature, visibility (km), humidity, wind, Recharts hourly curves, and interactive **Leaflet WGS84 maps** with schematic corridor polylines and station popups. |
 | **4. Station Precision & Recovery** | Open **Plan Journey** & **Recovery Center** | Search `Pune Airport` vs `Pune Junction` vs `Puneville` to see structured 7-category location matching, and filter backup routes by **Within Budget**, **Before Deadline**, and **Independent Feeders**. |
 
@@ -181,7 +178,7 @@ TripReflow's type system, routing engine, map symbology, and 10-domain provider 
 | **Domestic Flights** | Emergency deadline recovery (Pune / Mumbai → Delhi Airport) | Multimodal comparison + flight provider contract ready |
 | **Taxis & Intercity Cabs** | On-demand bridge links (Kalyan → Vasai Road, Thane → Pune) | On-demand availability logic separated from fixed-schedule transit |
 | **Shared Cabs** | Budget-conscious hub transfers | Supported in transport preferences & multimodal schema |
-| **Auto-Rickshaws** | First-mile / last-mile campus & venue links (IITB → Kanjurmarg, Metro → Coditas) | Integrated into door-to-door cost & transfer time math |
+| **Auto-Rickshaws** | First-mile / last-mile venue & office links (Event Venue, Powai → Kanjurmarg, Kalyani Nagar → Office, Pune) | Integrated into door-to-door cost & transfer time math |
 | **Walking & Personal Vehicles** | Station platform/exit transfers & park-and-ride segments | Explicit walking transfer durations + map polylines |
 
 ---
@@ -193,7 +190,7 @@ Every module from [`docs/PRODUCT_BLUEPRINT.md`](./docs/PRODUCT_BLUEPRINT.md) is 
 | # | Roadmap Module | Classification | Implementation Notes |
 |---|---|---|---|
 | **01** | Intelligent multimodal journey planner | `Implemented` | Search, passenger fare scaling, intermediate stops, deadlines & 7-category station matching (`src/features/routing/`). |
-| **02** | Natural-language AI Mission Planner | `Simulated` | Interactive Founder Dec 18 mission simulator implemented; live Amazon Bedrock LLM parsing `Planned` / `Requires configuration`. |
+| **02** | Natural-language AI Mission Planner | `Simulated` | Editable multi-event prompt preview & Smart Journey Simulator implemented; live Amazon Bedrock LLM parsing `Planned` / `Requires configuration`. |
 | **03** | Journey Digital Twin | `Implemented` | Synchronized timeline, scheduled vs. predicted times, position modes & Leaflet map (`LiveJourneyView`). |
 | **04** | Predictive connection risk engine | `Implemented` | Deterministic epoch-minute transfer & midnight rollover engine (`src/features/simulation/transfer-engine.ts`). |
 | **05** | Intelligent journey recovery engine | `Implemented` | Immutable departure checks, boarding buffer math & budget gate (`src/features/recovery/`). |
@@ -218,7 +215,7 @@ Every module from [`docs/PRODUCT_BLUEPRINT.md`](./docs/PRODUCT_BLUEPRINT.md) is 
 | **24** | Shared failure detection for backup routes | `Implemented` | Detects and flags recovery options sharing the same delayed upstream feeder service. |
 | **25** | Minimum constraint relaxation | `Implemented` | Quantifies exact rupee budget shortfall or deadline miss so users can consciously approve trade-offs. |
 | **26** | Stay aboard versus intermediate switching | `Implemented` | Side-by-side comparison in `/recovery` evaluating terminal arrival vs. early junction intercept. |
-| **27** | Journey change history and explanation | `Implemented` | Full chronological event log and segment-by-segment change reasons in Live Journey & Founder Simulator. |
+| **27** | Journey change history and explanation | `Implemented` | Full chronological event log and segment-by-segment change reasons in Live Journey & Smart Journey Simulator. |
 
 *Authentication & Persistence Note:* **Amazon Cognito** (`@aws-sdk/client-cognito-identity-provider` + Google OAuth PKCE + HTTP-only `AES-256-GCM` session cookies) and **Amazon DynamoDB** (`@aws-sdk/lib-dynamodb` + CloudFormation template) are **`Implemented`** in code and **`Requires configuration`** of AWS account environment variables on EC2.
 
@@ -237,9 +234,9 @@ Every module from [`docs/PRODUCT_BLUEPRINT.md`](./docs/PRODUCT_BLUEPRINT.md) is 
 | **Lonavala Fog Delay** | `+90m` | `+0m` | `11:00 AM` | `10:30 AM` | **`Missed by 50 min`** | `Missed — Switch at Kalyan Jn (+₹640 cab to Vasai Rd)` |
 | **Correlated Corridor Fog** | `+90m` | `+120m` | `11:00 AM` | `12:30 PM` | **`+70 min` buffer** | `Safe Connection Restored (Stay Aboard)` |
 
-### Example B — Founder Dec 18 Hackathon Scenario (`IIT Bombay → Coditas, Pune`)
-- **EDM Event Extended `+90m` (`11:30 PM` exit):** Traveller reaches **Thane Junction at `12:23 AM`**. TripReflow **rejects** the `12:10 AM` bus as `Already Departed`, preserves immutable timetable departures, and recommends the **`12:45 AM` MSRTC Shivneri (`+₹310`)**, preserving `3h 25m` of sleep at home and reaching Coditas at **`08:32 AM`** (`13m` before the `08:45 AM` cutoff).
-- **Tight Student Budget (`₹1,200` cap vs. `₹1,260` recovery):** TripReflow **blocks automatic application**, highlights the exact **`₹60` budget shortfall**, and lets the student either approve the extra `₹60` or choose a within-budget alternative.
+### Example B — Smart Journey Simulator (`Mumbai → Pune Overnight Journey`)
+- **Event Delay `+90m` (`11:30 PM` exit from Event Venue, Powai):** Traveller reaches **Thane Railway Station at `12:23 AM`**. TripReflow **rejects** the `12:10 AM` coach as `Already Departed`, preserves immutable timetable departures, and recommends the next reachable scheduled service while recalculating available home rest and reaching **Office, Pune** before the **`08:45 AM`** required arrival time.
+- **Tight Travel Budget (`₹1,200` cap vs. `₹1,260` recovery):** TripReflow **blocks automatic application**, highlights the exact **`₹60` budget shortfall**, and lets the traveller either approve the extra `₹60` or choose a within-budget alternative.
 
 ---
 
@@ -344,7 +341,7 @@ flowchart TD
 
 ---
 
-## 12. Journey Recovery, Mission, Weather & Founder Workflows
+## 12. Journey Recovery, Mission, Weather & Overnight Journey Workflows
 
 ### Diagram 6 — Intelligent Journey Recovery & Budget Protection Workflow
 
@@ -374,29 +371,29 @@ flowchart TD
     HeuristicEval --> AdvisoryOut["Emit Advisory (Low, Moderate, High, Severe, Unknown) + Cushion Guidance"]
 ```
 
-### Diagram 8 — Founder Journey Workflow (Dec 18 IIT Bombay → Coditas, Pune)
+### Diagram 8 — Smart Journey Simulator Workflow (`Mumbai → Pune Overnight Journey`)
 
 ```mermaid
 flowchart TD
-    EDM["IIT Bombay Techfest EDM Ends (22:00 Base or +30m / +90m Late)"] --> LocalChain["Auto to Kanjurmarg -> Local Train to Thane Junction"]
-    LocalChain --> NightTransit{"Reach Thane Before Express / Shivneri Cutoff?"}
+    EventEnd["Evening Event Ends in Powai (22:00 Base or +30m / +90m Delay)"] --> LocalChain["Auto to Kanjurmarg -> Local Train to Thane Railway Station"]
+    LocalChain --> NightTransit{"Reach Thane Before Overnight Express Cutoff?"}
     NightTransit -- "On Time" --> NightTrain["Board Scheduled Overnight Pune Service"]
     NightTransit -- "Missed Cutoff" --> NextImmutable["Select Next Reachable Immutable Departure or On-Demand Cab"]
-    NextImmutable --> HomeTurn["Auto to Pune Home -> Recalculate Net Sleep & Wake-Up Alarm"]
+    NextImmutable --> HomeTurn["Auto to Home -> Recalculate Available Rest & Wake-Up Alarm"]
     NightTrain --> HomeTurn
-    HomeTurn --> MorningChain["PMPML Bus -> Pune Metro (or Direct Auto if Metro Disrupted)"]
-    MorningChain --> VenueCheck["Verify Arrival at Coditas Before 08:45 AM & Budget <= ₹1,500"]
+    HomeTurn --> MorningChain["PMPML Bus -> Pune Metro -> Kalyani Nagar (or Direct Cab if Disrupted)"]
+    MorningChain --> VenueCheck["Verify Arrival at Office, Pune Before 08:45 AM & Budget <= ₹1,500"]
 ```
 
 ### Diagram 9 — AI Mission Planner Target Architecture (Previewed Today → Bedrock Next)
 
 ```mermaid
 flowchart TD
-    Prompt["Natural-Language Travel & Commitment Prompt"] --> Guardrails["Zod Constraint Schema (Deadlines, Home Stop, Budget, Min Rest)"]
-    Guardrails --> CurrentPreview["Today: Deterministic Founder Mission Simulator (Scripted NLP Preview)"]
+    Prompt["Natural-Language Travel & Commitment Prompt"] --> Guardrails["Zod Constraint Schema (Arrival Time, Home Stop, Budget, Min Rest)"]
+    Guardrails --> CurrentPreview["Today: Deterministic Smart Journey Simulator (Editable Prompt Preview)"]
     Guardrails -. "Planned Phase 4" .-> BedrockLLM["Amazon Bedrock Claude Haiku / Sonnet Intent Extractor"]
     BedrockLLM -.-> Solver["Deterministic Multi-Hop & Schedule Optimizer"]
-    CurrentPreview --> VerifiedPlan["Explainable Door-to-Door Itinerary + Sleep & Budget Breakdown"]
+    CurrentPreview --> VerifiedPlan["Explainable Door-to-Door Itinerary + Rest & Budget Breakdown"]
     Solver -.-> VerifiedPlan
 ```
 
@@ -498,7 +495,7 @@ npm run dev
 
 Open:
 - **Public Homepage:** `http://localhost:3001`
-- **Guest Judge Demo Workspace:** `http://localhost:3001/demo`
+- **Interactive Guest Demo:** `http://localhost:3001/demo`
 - **Health Check JSON:** `http://localhost:3001/api/health`
 
 ---

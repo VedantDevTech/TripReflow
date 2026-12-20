@@ -37,7 +37,7 @@ export interface GuestScenariosPanelProps {
   onResetAll?: () => void;
 }
 
-const FOUNDER_PRESET_CASES: {
+const OVERNIGHT_PRESET_CASES: {
   id: string;
   label: string;
   patch: Partial<HackathonSimulationInput>;
@@ -48,29 +48,33 @@ const FOUNDER_PRESET_CASES: {
     patch: {
       edmLateMinutes: 0,
       fogTrainDelayMinutes: 0,
+      forceMissedConnection: false,
       missedAlarm: false,
       metroDisruption: false,
       budgetLimitINR: 1500,
+      requiredArrivalMinutesFromMidnight: 525,
       weatherScenario: "clear",
     },
   },
   {
-    id: "edm-30",
-    label: "EDM +30m",
+    id: "event-30",
+    label: "Event Delay +30m",
     patch: {
       edmLateMinutes: 30,
       fogTrainDelayMinutes: 0,
+      forceMissedConnection: false,
       missedAlarm: false,
       metroDisruption: false,
       budgetLimitINR: 1500,
     },
   },
   {
-    id: "edm-90",
-    label: "EDM +90m (12:23 AM Thane)",
+    id: "event-90",
+    label: "Event Delay +90m (12:23 AM Thane)",
     patch: {
       edmLateMinutes: 90,
       fogTrainDelayMinutes: 0,
+      forceMissedConnection: false,
       missedAlarm: false,
       metroDisruption: false,
       budgetLimitINR: 1500,
@@ -78,10 +82,11 @@ const FOUNDER_PRESET_CASES: {
   },
   {
     id: "fog-train",
-    label: "Train fog +45m",
+    label: "Train Delay +45m",
     patch: {
       edmLateMinutes: 0,
       fogTrainDelayMinutes: 45,
+      forceMissedConnection: false,
       missedAlarm: false,
       metroDisruption: false,
       weatherScenario: "moderate_fog",
@@ -90,10 +95,11 @@ const FOUNDER_PRESET_CASES: {
   },
   {
     id: "missed-conn",
-    label: "Missed 11:20 PM train",
+    label: "Missed Connection",
     patch: {
       edmLateMinutes: 45,
       fogTrainDelayMinutes: 15,
+      forceMissedConnection: true,
       missedAlarm: false,
       metroDisruption: false,
       budgetLimitINR: 1500,
@@ -101,10 +107,11 @@ const FOUNDER_PRESET_CASES: {
   },
   {
     id: "missed-alarm",
-    label: "Missed morning alarm",
+    label: "Morning Alarm Delay",
     patch: {
       edmLateMinutes: 0,
       fogTrainDelayMinutes: 0,
+      forceMissedConnection: false,
       missedAlarm: true,
       metroDisruption: false,
       budgetLimitINR: 1500,
@@ -112,10 +119,11 @@ const FOUNDER_PRESET_CASES: {
   },
   {
     id: "metro-outage",
-    label: "Metro disruption",
+    label: "Metro Service Disruption",
     patch: {
       edmLateMinutes: 0,
       fogTrainDelayMinutes: 0,
+      forceMissedConnection: false,
       missedAlarm: false,
       metroDisruption: true,
       budgetLimitINR: 1500,
@@ -123,10 +131,11 @@ const FOUNDER_PRESET_CASES: {
   },
   {
     id: "tight-budget",
-    label: "Insufficient ₹1,200 budget",
+    label: "Tight ₹1,200 Budget",
     patch: {
       edmLateMinutes: 0,
       fogTrainDelayMinutes: 0,
+      forceMissedConnection: false,
       missedAlarm: true,
       metroDisruption: true,
       budgetLimitINR: 1200,
@@ -134,10 +143,11 @@ const FOUNDER_PRESET_CASES: {
   },
   {
     id: "multi-disrupt",
-    label: "Multiple simultaneous",
+    label: "Multiple Disruptions",
     patch: {
       edmLateMinutes: 90,
       fogTrainDelayMinutes: 35,
+      forceMissedConnection: false,
       missedAlarm: true,
       metroDisruption: true,
       weatherScenario: "dense_fog",
@@ -169,7 +179,7 @@ export function GuestScenariosPanel({
     string | null
   >(null);
 
-  // Scenario B State (IIT Bombay -> Home -> Google Hackathon, Pune)
+  // Scenario B State (Mumbai to Pune Overnight Journey)
   const [hackathonInput, setHackathonInput] =
     React.useState<HackathonSimulationInput>(DEFAULT_HACKATHON_SIM_INPUT);
   const [itineraryViewMode, setItineraryViewMode] = React.useState<
@@ -248,17 +258,17 @@ export function GuestScenariosPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-              Interactive Judge Scenarios
+              Interactive Guest Demo
             </span>
             <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
               Deterministic Math • Verified Station Coordinates • Simulated Schedules
             </span>
           </div>
           <h2 className="text-xl font-semibold tracking-tight">
-            Test Multimodal Disruption Recovery &amp; Geographical Redraw
+            Multimodal Disruption Recovery &amp; Schedule Optimization
           </h2>
           <p className="text-xs text-muted-foreground max-w-2xl">
-            All transportation timetables in both demonstrations are simulated; station coordinates are verified WGS84 pins and recovery calculations enforce immutable scheduled departures and pre-selection budget checks.
+            All transportation timetables in both demonstrations are simulated; station coordinates use verified WGS84 pins and recovery calculations enforce immutable scheduled departures and pre-selection budget checks.
           </p>
         </div>
 
@@ -270,7 +280,7 @@ export function GuestScenariosPanel({
           className="shrink-0"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Reset Guest Demo
+          Reset Simulation
         </Button>
       </div>
 
@@ -292,14 +302,19 @@ export function GuestScenariosPanel({
               : "border-border bg-card hover:bg-secondary/50"
           )}
         >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-            Scenario A — Official Fog Mode
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+              Scenario A
+            </span>
+            <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-medium text-foreground">
+              Pune → Mumbai → New Delhi
+            </span>
+          </div>
           <span className="mt-1 text-base font-semibold">
-            Pune → Mumbai → New Delhi
+            Winter Fog &amp; Missed Connections
           </span>
           <span className="mt-0.5 text-xs text-muted-foreground">
-            Two-train monitoring, dynamic transfer buffer, Last Safe Decision Window &amp; corridor map.
+            Discover how TripReflow predicts connection risks and recommends alternative journeys during winter disruptions.
           </span>
         </button>
 
@@ -315,14 +330,19 @@ export function GuestScenariosPanel({
               : "border-border bg-card hover:bg-secondary/50"
           )}
         >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-tealAccessible dark:text-brand-teal">
-            Scenario B — Interactive Founder Journey
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-tealAccessible dark:text-brand-teal">
+              Scenario B
+            </span>
+            <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-medium text-foreground">
+              Mumbai → Pune
+            </span>
+          </div>
           <span className="mt-1 text-base font-semibold">
-            IIT Bombay (10 PM) → Home → Google Hackathon, Pune
+            Smart Journey Simulator
           </span>
           <span className="mt-0.5 text-xs text-muted-foreground">
-            Interactive map redraw, immutable fixed schedules, sleep &amp; wake-up planner, and pre-selection budget guard.
+            Plan an overnight journey around multiple commitments, personal schedules, travel disruptions and budget constraints.
           </span>
         </button>
       </div>
@@ -638,22 +658,28 @@ export function GuestScenariosPanel({
       )}
 
       {/* ============================================================
-          SCENARIO B — INTERACTIVE FOUNDER DEMONSTRATION (ENHANCED)
+          SCENARIO B — SMART JOURNEY SIMULATOR (MUMBAI -> PUNE)
           ============================================================ */}
       {activeScenario === "scenario-b" && (
         <div className="space-y-6">
-          {/* 9 One-Click Simulation Presets */}
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold">
-                Quick Stress-Test Cases (Scenario Date: {hackathonResult.scenarioOriginDateISO} Simulated Night)
-              </span>
-              <span className="text-muted-foreground">
-                Reporting cutoff: 08:45 AM at Coditas (Wadgaon Sheri, Pune)
-              </span>
+          {/* Scenario Context & 9 One-Click Simulation Presets */}
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-subtle space-y-3.5">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-primary">
+                  Mumbai to Pune Overnight Journey — Multi-Event Journey Planning
+                </span>
+                <span className="text-muted-foreground">
+                  Simulated Scenario Date: {hackathonResult.scenarioOriginDateISO}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                You are attending an evening event in Mumbai that ends at 10 PM. You have an important business meeting in Pune at 9 AM the following morning. You need to reach your destination by 8:45 AM, visit home, maximize your available rest and manage your journey within a budget of ₹1,500. TripReflow helps you coordinate multiple transportation services and automatically recalculates your itinerary when conditions change.
+              </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {FOUNDER_PRESET_CASES.map((preset) => (
+
+            <div className="flex flex-wrap gap-2 pt-1 border-t border-border">
+              {OVERNIGHT_PRESET_CASES.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -679,18 +705,18 @@ export function GuestScenariosPanel({
             <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-subtle space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-semibold">
-                  Disruption, Weather &amp; Budget Controls
+                  Smart Journey Simulator Controls
                 </h3>
                 <span className="rounded bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                   Simulated Schedules
                 </span>
               </div>
 
-              {/* EDM Late Slider */}
+              {/* Event Delay Slider */}
               <div className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <label htmlFor="hack-edm-late" className="font-semibold">
-                    EDM night ending late (past 10:00 PM)
+                  <label htmlFor="sim-event-delay" className="font-semibold">
+                    Event Delay (past 10:00 PM)
                   </label>
                   <span className="font-mono font-semibold text-primary tabular-nums">
                     +{hackathonInput.edmLateMinutes} min (Thane{" "}
@@ -698,7 +724,7 @@ export function GuestScenariosPanel({
                   </span>
                 </div>
                 <input
-                  id="hack-edm-late"
+                  id="sim-event-delay"
                   type="range"
                   min={0}
                   max={120}
@@ -708,6 +734,7 @@ export function GuestScenariosPanel({
                     setHackathonInput((prev) => ({
                       ...prev,
                       edmLateMinutes: Number(e.target.value),
+                      forceMissedConnection: false,
                       applyRecommendedRecovery: false,
                       approveOverBudget: false,
                       selectedRecoveryOptionId: undefined,
@@ -717,11 +744,11 @@ export function GuestScenariosPanel({
                 />
               </div>
 
-              {/* Train Fog Delay Slider */}
+              {/* Train Delay Slider */}
               <div className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <label htmlFor="hack-fog-delay" className="font-semibold">
-                    Overnight train delayed by winter fog
+                    Train Delay (overnight express)
                   </label>
                   <span className="font-mono font-semibold text-primary tabular-nums">
                     +{hackathonInput.fogTrainDelayMinutes} min
@@ -747,41 +774,41 @@ export function GuestScenariosPanel({
                 />
               </div>
 
-              {/* Budget Limit & Weather Scenario */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <label htmlFor="hack-budget" className="font-semibold">
-                      Budget ceiling
-                    </label>
-                    <span className="font-mono font-semibold text-primary tabular-nums">
-                      {formatINR(hackathonInput.budgetLimitINR)}
-                    </span>
-                  </div>
-                  <input
-                    id="hack-budget"
-                    type="range"
-                    min={900}
-                    max={2600}
-                    step={50}
-                    value={hackathonInput.budgetLimitINR}
-                    onChange={(e) =>
-                      setHackathonInput((prev) => ({
-                        ...prev,
-                        budgetLimitINR: Number(e.target.value),
-                        approveOverBudget: false,
-                      }))
-                    }
-                    className="w-full accent-brand-royal"
-                  />
+              {/* Travel Budget, Weather Conditions & Required Arrival Time */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <label htmlFor="hack-budget" className="font-semibold">
+                    Travel Budget
+                  </label>
+                  <span className="font-mono font-semibold text-primary tabular-nums">
+                    {formatINR(hackathonInput.budgetLimitINR)}
+                  </span>
                 </div>
+                <input
+                  id="hack-budget"
+                  type="range"
+                  min={900}
+                  max={2600}
+                  step={50}
+                  value={hackathonInput.budgetLimitINR}
+                  onChange={(e) =>
+                    setHackathonInput((prev) => ({
+                      ...prev,
+                      budgetLimitINR: Number(e.target.value),
+                      approveOverBudget: false,
+                    }))
+                  }
+                  className="w-full accent-brand-royal"
+                />
+              </div>
 
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="hack-weather-scen"
                     className="block text-xs font-semibold mb-1"
                   >
-                    Corridor weather scenario
+                    Weather Conditions
                   </label>
                   <select
                     id="hack-weather-scen"
@@ -800,14 +827,71 @@ export function GuestScenariosPanel({
                     <option value="dense_fog">Dense winter fog</option>
                   </select>
                 </div>
+
+                <div>
+                  <label
+                    htmlFor="sim-required-arrival"
+                    className="block text-xs font-semibold mb-1"
+                  >
+                    Required Arrival Time
+                  </label>
+                  <select
+                    id="sim-required-arrival"
+                    value={
+                      hackathonInput.requiredArrivalMinutesFromMidnight ?? 525
+                    }
+                    onChange={(e) =>
+                      setHackathonInput((prev) => ({
+                        ...prev,
+                        requiredArrivalMinutesFromMidnight: Number(
+                          e.target.value
+                        ),
+                        applyRecommendedRecovery: false,
+                        approveOverBudget: false,
+                        selectedRecoveryOptionId: undefined,
+                      }))
+                    }
+                    className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value={495}>08:15 AM</option>
+                    <option value={510}>08:30 AM</option>
+                    <option value={525}>08:45 AM (Default)</option>
+                    <option value={540}>09:00 AM</option>
+                    <option value={570}>09:30 AM</option>
+                  </select>
+                </div>
               </div>
 
               {/* Disruption Toggles */}
               <div className="space-y-2 text-xs">
                 <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-2.5 cursor-pointer">
                   <span className="inline-flex items-center gap-2 font-medium">
+                    <AlertTriangle className="h-4 w-4 text-amber-500" />
+                    <span>Missed Connection (11:20 PM Thane Express)</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={hackathonResult.missedThaneExpress}
+                    onChange={(e) =>
+                      setHackathonInput((prev) => ({
+                        ...prev,
+                        forceMissedConnection: e.target.checked,
+                        edmLateMinutes: e.target.checked
+                          ? Math.max(prev.edmLateMinutes, 45)
+                          : 0,
+                        applyRecommendedRecovery: false,
+                        approveOverBudget: false,
+                        selectedRecoveryOptionId: undefined,
+                      }))
+                    }
+                    className="h-4 w-4 rounded border-input text-primary"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-2.5 cursor-pointer">
+                  <span className="inline-flex items-center gap-2 font-medium">
                     <AlarmClockOff className="h-4 w-4 text-amber-500" />
-                    <span>Missed morning alarm (+30m wake-up slip)</span>
+                    <span>Morning Alarm Delay (+30m wake-up slip)</span>
                   </span>
                   <input
                     type="checkbox"
@@ -828,7 +912,7 @@ export function GuestScenariosPanel({
                 <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-2.5 cursor-pointer">
                   <span className="inline-flex items-center gap-2 font-medium">
                     <TrainFront className="h-4 w-4 text-rose-500" />
-                    <span>Pune Metro morning service disruption</span>
+                    <span>Metro Service Disruption (Pune Metro)</span>
                   </span>
                   <input
                     type="checkbox"
@@ -936,82 +1020,95 @@ export function GuestScenariosPanel({
                   </div>
                 )}
 
-              {/* Primary Recovery / Approval Action */}
-              {hackathonResult.appliedRecoveryOptionId ? (
-                <Button
-                  type="button"
-                  variant="midnight"
-                  className="w-full"
-                  onClick={() =>
-                    setHackathonInput((prev) => ({
-                      ...prev,
-                      applyRecommendedRecovery: false,
-                      approveOverBudget: false,
-                      selectedRecoveryOptionId: undefined,
-                    }))
-                  }
-                >
-                  <Sparkles className="h-4 w-4" />
-                  Recovery Applied (Click to Revert)
-                </Button>
-              ) : hackathonResult.canRecover ? (
-                <Button
-                  type="button"
-                  variant="default"
-                  className="w-full"
-                  onClick={() =>
-                    setHackathonInput((prev) => ({
-                      ...prev,
-                      applyRecommendedRecovery: true,
-                      approveOverBudget: false,
-                    }))
-                  }
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {hackathonResult.recoveryLabel}
-                </Button>
-              ) : hackathonResult.canRecoverWithBudgetApproval &&
-                hackathonResult.overBudgetApprovalOption ? (
+              {/* Primary Recovery / Approval & Reset Actions */}
+              <div className="space-y-2">
+                {hackathonResult.appliedRecoveryOptionId ? (
+                  <Button
+                    type="button"
+                    variant="midnight"
+                    className="w-full"
+                    onClick={() =>
+                      setHackathonInput((prev) => ({
+                        ...prev,
+                        applyRecommendedRecovery: false,
+                        approveOverBudget: false,
+                        selectedRecoveryOptionId: undefined,
+                      }))
+                    }
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Recovery Applied (Click to Revert)
+                  </Button>
+                ) : hackathonResult.canRecover ? (
+                  <Button
+                    type="button"
+                    variant="default"
+                    className="w-full"
+                    onClick={() =>
+                      setHackathonInput((prev) => ({
+                        ...prev,
+                        applyRecommendedRecovery: true,
+                        approveOverBudget: false,
+                      }))
+                    }
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Apply Recommended Recovery ({hackathonResult.recoveryLabel.replace(/^Apply:\s*/, "")})
+                  </Button>
+                ) : hackathonResult.canRecoverWithBudgetApproval &&
+                  hackathonResult.overBudgetApprovalOption ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-amber-500/60 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+                    onClick={() =>
+                      setHackathonInput((prev) => ({
+                        ...prev,
+                        applyRecommendedRecovery: true,
+                        approveOverBudget: true,
+                        selectedRecoveryOptionId:
+                          hackathonResult.overBudgetApprovalOption?.id,
+                      }))
+                    }
+                  >
+                    <AlertTriangle className="h-4 w-4" />
+                    Approve +{formatINR(
+                      hackathonResult.overBudgetApprovalOption.budgetShortfallINR
+                    )}{" "}
+                    Extra Spend &amp; Apply
+                  </Button>
+                ) : null}
+
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full border-amber-500/60 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
-                  onClick={() =>
-                    setHackathonInput((prev) => ({
-                      ...prev,
-                      applyRecommendedRecovery: true,
-                      approveOverBudget: true,
-                      selectedRecoveryOptionId:
-                        hackathonResult.overBudgetApprovalOption?.id,
-                    }))
-                  }
+                  size="sm"
+                  onClick={handleReset}
+                  className="w-full"
                 >
-                  <AlertTriangle className="h-4 w-4" />
-                  Approve +{formatINR(
-                    hackathonResult.overBudgetApprovalOption.budgetShortfallINR
-                  )}{" "}
-                  Extra Spend &amp; Apply
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset Simulation
                 </Button>
-              ) : null}
+              </div>
             </div>
 
             {/* Map, Metrics, Original vs Reconstructed Timeline & Alternatives */}
             <div className="lg:col-span-7 space-y-5">
               {/* Dynamic Geographical Map Redraw */}
               <JourneyGeoMap
-                title="IIT Bombay → Thane → Pune Home → Coditas Dynamic Map"
-                subtitle="Home stop uses a non-residential approximate demo centroid"
+                title="Mumbai → Pune Overnight Journey Dynamic Map"
+                subtitle="Event Venue, Powai → Thane → Pune Junction → Home → Office, Pune (approximate non-residential demo pins)"
                 markers={founderMap.markers}
                 segments={founderMap.segments}
                 heightClassName="h-[300px]"
               />
 
-              {/* 6-Metric Founder Summary Strip */}
+              {/* 6-Metric Journey Summary Strip */}
               <div className="rounded-2xl border border-border bg-card p-5 shadow-subtle space-y-4">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 text-xs">
                   <div className="rounded-xl border border-border bg-background p-2.5">
                     <span className="block text-[10px] text-muted-foreground">
-                      Coditas arrival
+                      Destination Arrival
                     </span>
                     <strong
                       className={cn(
@@ -1036,7 +1133,7 @@ export function GuestScenariosPanel({
 
                   <div className="rounded-xl border border-border bg-background p-2.5">
                     <span className="block text-[10px] text-muted-foreground inline-flex items-center gap-1">
-                      <Moon className="h-3 w-3" /> Sleep block
+                      <Moon className="h-3 w-3" /> Available Rest Duration
                     </span>
                     <strong className="font-mono tabular-nums">
                       {Math.floor(hackathonResult.homeSleepMinutes / 60)}h{" "}
@@ -1233,7 +1330,7 @@ export function GuestScenariosPanel({
               {hackathonResult.allEvaluatedAlternatives.length > 0 && (
                 <div className="rounded-2xl border border-border bg-card p-5 shadow-subtle space-y-3">
                   <h4 className="text-sm font-semibold">
-                    Evaluated Alternatives (Immutable Fixed Schedules vs. On-Demand Vehicles)
+                    Alternative Transportation (Fixed-Schedule vs. On-Demand Vehicles)
                   </h4>
 
                   <div className="space-y-2 text-xs">
@@ -1260,7 +1357,7 @@ export function GuestScenariosPanel({
                           </div>
                           <p className="text-muted-foreground">
                             {opt.isReachable
-                              ? `Earliest boarding ${opt.boardingBreakdown.earliestReachableBoardingLabel} • Coditas ${opt.coditasArrivalLabel} • Total ${formatINR(opt.alternativeJourneyCostINR)}`
+                              ? `Earliest boarding ${opt.boardingBreakdown.earliestReachableBoardingLabel} • Destination ${opt.coditasArrivalLabel} • Total ${formatINR(opt.alternativeJourneyCostINR)}`
                               : opt.rejectionReason}
                           </p>
                         </div>

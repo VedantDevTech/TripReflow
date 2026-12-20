@@ -125,7 +125,7 @@ export function SettingsView({
       onGuestUpdateProfile?.({
         ...initialProfile,
         preferredName: preferredName.trim() || "Guest Explorer",
-        fullName: fullName.trim() || "Guest Judge (Demo)",
+        fullName: fullName.trim() || "Guest Traveller (Demo)",
         homeCity: homeCity.trim() || "Pune",
         preferredLanguage,
         timeZone,

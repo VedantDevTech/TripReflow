@@ -15,16 +15,20 @@ const ORIGIN_MIDNIGHT_EPOCH_MS = Date.parse("2026-12-18T00:00:00+05:30");
 export type RecoveryVehicleCategory = "fixed_schedule" | "on_demand";
 
 export interface HackathonSimulationInput {
-  /** Minutes EDM night runs past 22:00 (0..120) */
+  /** Minutes evening event runs past 22:00 (0..120) */
   edmLateMinutes: number;
-  /** Overnight express train fog delay into Pune (0..120) */
+  /** Overnight express train delay into Pune (0..120) */
   fogTrainDelayMinutes: number;
-  /** Simulates oversleeping morning alarm by 30 minutes */
+  /** Simulates missing the scheduled 11:20 PM Thane connection directly */
+  forceMissedConnection?: boolean;
+  /** Simulates morning alarm delay (+30 minutes) */
   missedAlarm: boolean;
-  /** Simulates Pune Metro Aqua Line morning service suspension */
+  /** Simulates Pune Metro Aqua Line morning service disruption */
   metroDisruption: boolean;
-  /** Traveller's total door-to-door INR budget ceiling */
+  /** Traveller's total door-to-door INR travel budget ceiling */
   budgetLimitINR: number;
+  /** Required arrival time in minutes from morning midnight (default 525 = 08:45 AM) */
+  requiredArrivalMinutesFromMidnight?: number;
   /** Corridor weather condition scenario for visibility & transfer guidance */
   weatherScenario?: WeatherCondition;
   /** Whether the traveller requested applying a recovery option */
@@ -364,13 +368,13 @@ function computeTrajectorySteps(params: {
   const segmentChanges: { segment: string; reason: string }[] = [];
   let seq = 1;
 
-  // Step 1: IIT Bombay -> Kanjurmarg
+  // Step 1: Event Venue, Powai -> Kanjurmarg Railway Station
   steps.push({
     id: "step-iitb-kanjurmarg",
     sequence: seq++,
-    from: "IIT Bombay Campus",
+    from: "Event Venue, Powai",
     fromLocationId: "mumbai-iit-bombay",
-    to: "Kanjurmarg Station",
+    to: "Kanjurmarg Railway Station",
     toLocationId: "mumbai-kanjurmarg",
     mode: "auto_rickshaw",
     scheduleCategory: "on_demand",
@@ -383,15 +387,15 @@ function computeTrajectorySteps(params: {
     status: edmLate > 0 ? "delayed" : "on_time",
     note:
       edmLate > 0
-        ? `Left campus ${edmLate}m later after EDM event extension`
-        : "On-demand metered auto from IITB Main Gate",
+        ? `Departed ${edmLate}m later due to evening event delay`
+        : "On-demand metered auto from Event Venue, Powai",
   });
 
-  // Step 2: Kanjurmarg -> Thane Suburban Local
+  // Step 2: Kanjurmarg Railway Station -> Thane Railway Station
   steps.push({
     id: "step-local-thane",
     sequence: seq++,
-    from: "Kanjurmarg",
+    from: "Kanjurmarg Railway Station",
     fromLocationId: "mumbai-kanjurmarg",
     to: "Thane Railway Station",
     toLocationId: "mumbai-thane-station",
@@ -472,7 +476,7 @@ function computeTrajectorySteps(params: {
     changeReason: intercitySpec.changeReason,
   });
 
-  // Step 4: Pune Junction -> Approximate Demo Home
+  // Step 4: Pune Junction -> Home (Approximate Demo Location)
   const homeAutoDep = intercitySpec.arrPuneMin + 7;
   const homeAutoArr = homeAutoDep + 18;
   steps.push({
@@ -480,7 +484,7 @@ function computeTrajectorySteps(params: {
     sequence: seq++,
     from: "Pune Junction",
     fromLocationId: "pune-junction",
-    to: "Home Stop (Approx. Demo Pin)",
+    to: "Home",
     toLocationId: "pune-home-approx",
     mode: "auto_rickshaw",
     scheduleCategory: "on_demand",
@@ -496,10 +500,10 @@ function computeTrajectorySteps(params: {
         : intercitySpec.status === "delayed" || intercitySpec.status === "missed"
           ? "delayed"
           : "on_time",
-    note: "Prepaid station auto to approximate Pune residential demo area",
+    note: "Prepaid station auto to Home (approximate Pune demo location)",
   });
 
-  // Step 5: Home Sleep & Preparation
+  // Step 5: Rest & Personal Preparation
   // Normal morning leave = 07:10 AM (1870); Express Bus + Auto leaves 06:58 AM (1858) if not overslept
   const baseMorningLeave =
     morningStrategy === "express_bus_auto" && !missedAlarm
@@ -512,9 +516,9 @@ function computeTrajectorySteps(params: {
   steps.push({
     id: "step-home-sleep",
     sequence: seq++,
-    from: "Home Stop (Approx. Demo Pin)",
+    from: "Home",
     fromLocationId: "pune-home-approx",
-    to: "Sleep & Morning Prep",
+    to: "Rest & Personal Preparation",
     toLocationId: "pune-home-approx",
     mode: "rest_window",
     scheduleCategory: "personal_rest",
@@ -526,8 +530,8 @@ function computeTrajectorySteps(params: {
     costINR: 0,
     status: homeSleepMinutes < 180 ? "delayed" : "on_time",
     note: missedAlarm
-      ? `Overslept morning alarm by 30m (${Math.floor(homeSleepMinutes / 60)}h ${homeSleepMinutes % 60}m home block)`
-      : `Wake-up target ${formatTimelineMinutes(wakeUpMin)} (${Math.floor(homeSleepMinutes / 60)}h ${homeSleepMinutes % 60}m rest & prep)`,
+      ? `Morning alarm delay of 30m (${Math.floor(homeSleepMinutes / 60)}h ${homeSleepMinutes % 60}m available rest)`
+      : `Wake-up target ${formatTimelineMinutes(wakeUpMin)} (${Math.floor(homeSleepMinutes / 60)}h ${homeSleepMinutes % 60}m rest & personal preparation)`,
   });
 
   let coditasArrivalMin = actualMorningLeave;
@@ -537,18 +541,18 @@ function computeTrajectorySteps(params: {
     const cabArr = actualMorningLeave + 36;
     coditasArrivalMin = cabArr;
     const reason = metroDisruption
-      ? "Replaced disrupted Pune Metro + feeder bus with on-demand direct cab to protect 08:45 AM reporting"
-      : "Replaced 3-leg morning bus/metro chain with direct on-demand cab to recover time lost after late arrival/alarm";
+      ? "Replaced disrupted Pune Metro + PMPML bus connection with on-demand direct cab to meet required arrival time"
+      : "Replaced 3-leg morning bus/metro chain with direct on-demand cab to recover time lost after late arrival or alarm delay";
     segmentChanges.push({
-      segment: "Home → Coditas (Wadgaon Sheri)",
+      segment: "Home → Office, Pune",
       reason,
     });
     steps.push({
       id: "step-direct-morning-cab",
       sequence: seq++,
-      from: "Home Stop (Approx. Demo Pin)",
+      from: "Home",
       fromLocationId: "pune-home-approx",
-      to: "Coditas (Wadgaon Sheri)",
+      to: "Office, Pune",
       toLocationId: "pune-coditas-wadgaon-sheri",
       mode: "taxi",
       scheduleCategory: "on_demand",
@@ -570,17 +574,17 @@ function computeTrajectorySteps(params: {
     const autoArr = autoDep + 12;
     coditasArrivalMin = autoArr;
     const reason =
-      "Switched from disrupted Pune Metro to Nagar Road PMPML BRT Express + short Wadgaon Sheri auto within tight student budget";
+      "Switched from disrupted Pune Metro to Nagar Road PMPML BRT Express + short auto within travel budget";
     segmentChanges.push({
-      segment: "Home → Nagar Road BRT → Coditas",
+      segment: "Home → Nagar Road BRT → Office, Pune",
       reason,
     });
     steps.push({
       id: "step-nagar-brt-bus",
       sequence: seq++,
-      from: "Home Stop",
+      from: "Home",
       fromLocationId: "pune-home-approx",
-      to: "Viman Nagar / Wadgaon Sheri BRT",
+      to: "PMPML Bus Connection (Nagar Road BRT)",
       toLocationId: "pune-kalyani-nagar-metro",
       mode: "bus_govt",
       scheduleCategory: "fixed_schedule",
@@ -592,15 +596,15 @@ function computeTrajectorySteps(params: {
       durationMinutes: 50,
       costINR: 30,
       status: "recovered",
-      note: "Scheduled PMPML Nagar Road BRT corridor bus (bypasses Metro outage affordably)",
+      note: "Scheduled PMPML Nagar Road BRT corridor bus (bypasses Metro disruption affordably)",
       changeReason: reason,
     });
     steps.push({
       id: "step-coditas-short-auto",
       sequence: seq++,
-      from: "Wadgaon Sheri BRT Stop",
+      from: "Kalyani Nagar / BRT Stop",
       fromLocationId: "pune-kalyani-nagar-metro",
-      to: "Coditas (Google Hackathon)",
+      to: "Office, Pune",
       toLocationId: "pune-coditas-wadgaon-sheri",
       mode: "auto_rickshaw",
       scheduleCategory: "on_demand",
@@ -611,18 +615,18 @@ function computeTrajectorySteps(params: {
       durationMinutes: 12,
       costINR: 95,
       status: autoArr > reportingDeadlineMin ? "missed" : "recovered",
-      note: "Last-mile auto to Coditas reporting desk",
+      note: "Last-mile auto to Office, Pune",
     });
   } else {
-    // Planned PMPML feeder -> Pune Metro -> Auto
+    // Planned PMPML Bus Connection -> Pune Metro -> Kalyani Nagar -> Office, Pune
     const busDep = actualMorningLeave;
     const busArr = busDep + 22;
     steps.push({
       id: "step-pmpml-bus",
       sequence: seq++,
-      from: "Home Stop",
+      from: "Home",
       fromLocationId: "pune-home-approx",
-      to: "Civil Court Metro Interchange",
+      to: "PMPML Bus Connection (Pune Metro)",
       toLocationId: "pune-civil-court-metro",
       mode: "bus_govt",
       scheduleCategory: "fixed_schedule",
@@ -634,7 +638,7 @@ function computeTrajectorySteps(params: {
       durationMinutes: 22,
       costINR: 20,
       status: missedAlarm ? "delayed" : "on_time",
-      note: "Scheduled PMPML morning feeder bus",
+      note: "Scheduled PMPML bus connection to Pune Metro interchange",
     });
 
     if (metroDisruption) {
@@ -647,7 +651,7 @@ function computeTrajectorySteps(params: {
       steps.push({
         id: "step-metro-disrupted",
         sequence: seq++,
-        from: "Civil Court Metro Interchange",
+        from: "Pune Metro (Disrupted)",
         fromLocationId: "pune-civil-court-metro",
         to: "Kalyani Nagar",
         toLocationId: "pune-kalyani-nagar-metro",
@@ -661,7 +665,7 @@ function computeTrajectorySteps(params: {
         durationMinutes: 49,
         costINR: 25,
         status: "delayed",
-        note: "Pune Metro Aqua Line suspended — slow crowd shuttle adds +25m",
+        note: "Pune Metro service disrupted — replacement shuttle adds +25m",
       });
 
       steps.push({
@@ -669,7 +673,7 @@ function computeTrajectorySteps(params: {
         sequence: seq++,
         from: "Kalyani Nagar",
         fromLocationId: "pune-kalyani-nagar-metro",
-        to: "Coditas (Google Hackathon)",
+        to: "Office, Pune",
         toLocationId: "pune-coditas-wadgaon-sheri",
         mode: "auto_rickshaw",
         scheduleCategory: "on_demand",
@@ -680,7 +684,7 @@ function computeTrajectorySteps(params: {
         durationMinutes: 11,
         costINR: 115,
         status: lastAutoArr > reportingDeadlineMin ? "missed" : "delayed",
-        note: "Last-mile auto to Coditas reporting desk",
+        note: "Last-mile auto to Office, Pune",
       });
     } else {
       const metroDep = busArr + 6;
@@ -692,9 +696,9 @@ function computeTrajectorySteps(params: {
       steps.push({
         id: "step-pune-metro",
         sequence: seq++,
-        from: "Civil Court Metro Interchange",
+        from: "Pune Metro",
         fromLocationId: "pune-civil-court-metro",
-        to: "Kalyani Nagar Metro",
+        to: "Kalyani Nagar",
         toLocationId: "pune-kalyani-nagar-metro",
         mode: "metro",
         scheduleCategory: "fixed_schedule",
@@ -706,15 +710,15 @@ function computeTrajectorySteps(params: {
         durationMinutes: 24,
         costINR: 35,
         status: missedAlarm ? "delayed" : "on_time",
-        note: "Scheduled Pune Metro Aqua Line toward Ramwadi",
+        note: "Scheduled Pune Metro Aqua Line to Kalyani Nagar",
       });
 
       steps.push({
         id: "step-coditas-auto",
         sequence: seq++,
-        from: "Kalyani Nagar Metro",
+        from: "Kalyani Nagar",
         fromLocationId: "pune-kalyani-nagar-metro",
-        to: "Coditas (Google Hackathon)",
+        to: "Office, Pune",
         toLocationId: "pune-coditas-wadgaon-sheri",
         mode: "auto_rickshaw",
         scheduleCategory: "on_demand",
@@ -725,7 +729,7 @@ function computeTrajectorySteps(params: {
         durationMinutes: 15,
         costINR: 115,
         status: autoArr > reportingDeadlineMin ? "missed" : "on_time",
-        note: "Last-mile auto to Coditas reporting desk",
+        note: "Last-mile auto to Office, Pune",
       });
     }
   }
@@ -745,12 +749,18 @@ function computeTrajectorySteps(params: {
 
 /**
  * Pure deterministic schedule, reachability, sleep, and pre-selection budget validation engine
- * for Scenario B: IIT Bombay (10 PM) -> Home -> Google Hackathon at Coditas, Pune (08:45 AM reporting).
+ * for Scenario B: Smart Journey Simulator — Mumbai to Pune Overnight Journey.
  */
 export function simulateHackathonMission(
   input: HackathonSimulationInput
 ): HackathonSimulationResult {
-  const edmLate = Math.max(0, Math.min(180, Math.round(input.edmLateMinutes)));
+  const baseEventDelay = Math.max(
+    0,
+    Math.min(180, Math.round(input.edmLateMinutes))
+  );
+  const edmLate = input.forceMissedConnection
+    ? Math.max(baseEventDelay, 35)
+    : baseEventDelay;
   const fogBaseDelay = Math.max(
     0,
     Math.min(180, Math.round(input.fogTrainDelayMinutes))
@@ -768,7 +778,12 @@ export function simulateHackathonMission(
   const requestedApply = Boolean(input.applyRecommendedRecovery);
   const approveOverBudget = Boolean(input.approveOverBudget);
 
-  const REPORTING_DEADLINE_MIN = 1440 + 8 * 60 + 45; // 1965 (2026-12-19 08:45 AM IST)
+  const requiredArrivalMinOfDay = Math.max(
+    450,
+    Math.min(660, Math.round(input.requiredArrivalMinutesFromMidnight ?? 8 * 60 + 45))
+  );
+  const REPORTING_DEADLINE_MIN = 1440 + requiredArrivalMinOfDay;
+  const requiredArrivalLabel = formatTimelineMinutes(REPORTING_DEADLINE_MIN);
   const THANE_EXPRESS_DEP_MIN = 23 * 60 + 20; // 1400 (2026-12-18 11:20 PM IST)
   const REQUIRED_THANE_TRANSFER_MIN = 10;
 
@@ -888,9 +903,11 @@ export function simulateHackathonMission(
     let rejectionReason = spec.rejectionReason;
     if (spec.isReachable && !meetsReportingDeadline) {
       rejectionCode = "misses_reporting_deadline";
-      rejectionReason = `Arrives at Coditas at ${formatTimelineMinutes(
+      rejectionReason = `Arrives at Office, Pune at ${formatTimelineMinutes(
         traj.coditasArrivalMin
-      )}, missing the 08:45 AM deadline by ${Math.abs(reportingMarginMinutes)}m.`;
+      )}, missing the ${requiredArrivalLabel} required arrival time by ${Math.abs(
+        reportingMarginMinutes
+      )}m.`;
     }
 
     const arrivalImprovementMinutes =
@@ -1165,7 +1182,7 @@ export function simulateHackathonMission(
       id: "morning-fixed-nagar-brt",
       title: "Scheduled PMPML Nagar Road BRT Express + Auto",
       summary:
-        "Fixed-schedule BRT feeder bypassing Pune Metro outage within student budget (₹1,100 total).",
+        "Fixed-schedule BRT feeder bypassing Pune Metro disruption within travel budget (₹1,100 total).",
       category: "fixed_schedule",
       modes: ["bus_govt", "auto_rickshaw"],
       boarding: {
@@ -1204,12 +1221,11 @@ export function simulateHackathonMission(
       morningStrategy: "express_bus_auto",
     });
 
-    // 2) On-Demand Direct Morning Cab (Home -> Coditas, ₹305 -> total ₹1,260!)
+    // 2) On-Demand Direct Morning Cab (Home -> Office, Pune, ₹305 -> total ₹1,260!)
     evaluateCandidate({
       id: "morning-ondemand-direct-cab",
-      title: "On-Demand Morning Cab: Home → Coditas Direct",
-      summary:
-        "Point-to-point morning cab (36 mins, ₹305) bypassing bus & metro transfers to reach Coditas before 08:45 AM.",
+      title: "On-Demand Morning Cab: Home → Office, Pune Direct",
+      summary: `Point-to-point morning cab (36 mins, ₹305) bypassing bus & metro transfers to reach Office, Pune before ${requiredArrivalLabel}.`,
       category: "on_demand",
       modes: ["taxi"],
       boarding: {
@@ -1366,17 +1382,17 @@ export function simulateHackathonMission(
       ? `Approve +₹${overBudgetApprovalOption.budgetShortfallINR} Over-Budget: ${overBudgetApprovalOption.title}`
       : "No Reachable On-Time Alternative Available";
 
-  let headline = `Reaches Coditas at ${formatTimelineMinutes(
+  let headline = `Reaches Office, Pune at ${formatTimelineMinutes(
     activeCoditasArrivalMin
-  )} (${reportingMarginMinutes}m before 08:45 AM reporting)`;
+  )} (${reportingMarginMinutes}m before ${requiredArrivalLabel} required arrival time)`;
   if (!meetsReportingDeadline) {
     headline = `Arrives ${Math.abs(
       reportingMarginMinutes
-    )}m after the 08:45 AM hackathon reporting deadline`;
+    )}m after the ${requiredArrivalLabel} required arrival time`;
   }
 
   let recommendation =
-    "Schedule is balanced: you catch the 11:20 PM Thane Express, get 3h 57m of home rest, and reach Coditas comfortably within budget.";
+    "Schedule is balanced: you catch the 11:20 PM Thane Express, get 3h 57m of home rest, and reach Office, Pune comfortably within budget.";
 
   if (recoveryBlockedByBudget && overBudgetApprovalOption) {
     recommendation = `Budget protection active: "${overBudgetApprovalOption.title}" costs ₹${overBudgetApprovalOption.alternativeJourneyCostINR.toLocaleString(
@@ -1391,28 +1407,27 @@ export function simulateHackathonMission(
       ? `Recovery active (${appliedOption.title}): arrives at ${appliedOption.coditasArrivalLabel} within your ₹${budgetLimit.toLocaleString(
           "en-IN"
         )} budget (₹${budgetDeltaINR.toLocaleString("en-IN")} remaining).`
-      : `User-approved over-budget recovery active (${appliedOption.title}): saves 08:45 AM reporting with ₹${budgetShortfallINR.toLocaleString(
+      : `User-approved over-budget recovery active (${appliedOption.title}): meets your ${requiredArrivalLabel} required arrival time with ₹${budgetShortfallINR.toLocaleString(
           "en-IN"
         )} approved extra spend.`;
   } else if (canRecover && recommendedOption) {
-    recommendation = `Recommended within-budget recovery: "${recommendedOption.title}" reaches Coditas at ${recommendedOption.coditasArrivalLabel} for ₹${recommendedOption.alternativeJourneyCostINR.toLocaleString(
+    recommendation = `Recommended within-budget recovery: "${recommendedOption.title}" reaches Office, Pune at ${recommendedOption.coditasArrivalLabel} for ₹${recommendedOption.alternativeJourneyCostINR.toLocaleString(
       "en-IN"
     )} (₹${recommendedOption.remainingBudgetINR.toLocaleString(
       "en-IN"
     )} under your budget).`;
   } else if (canRecoverWithBudgetApproval && overBudgetApprovalOption) {
-    recommendation = `No within-budget option satisfies all constraints. "${overBudgetApprovalOption.title}" reaches Coditas at ${overBudgetApprovalOption.coditasArrivalLabel} (saving ${overBudgetApprovalOption.timeSavedMinutes}m), but requires ₹${overBudgetApprovalOption.budgetShortfallINR.toLocaleString(
+    recommendation = `No within-budget option satisfies all constraints. "${overBudgetApprovalOption.title}" reaches Office, Pune at ${overBudgetApprovalOption.coditasArrivalLabel} (saving ${overBudgetApprovalOption.timeSavedMinutes}m), but requires ₹${overBudgetApprovalOption.budgetShortfallINR.toLocaleString(
       "en-IN"
     )} above your ₹${budgetLimit.toLocaleString("en-IN")} budget.`;
   } else if (!meetsReportingDeadline && evaluatedOptions.length > 0) {
-    recommendation =
-      "All fixed-schedule departures that could beat the 08:45 AM reporting cutoff have already departed before you reach Thane.";
+    recommendation = `All fixed-schedule departures that could meet the ${requiredArrivalLabel} required arrival time have already departed before you reach Thane.`;
   } else if (!withinBudget) {
     recommendation = `Planned itinerary arrives on time, but exceeds your ₹${budgetLimit.toLocaleString(
       "en-IN"
     )} budget by ₹${budgetShortfallINR.toLocaleString("en-IN")}.`;
   } else if (reducedSleepWarning) {
-    recommendation = `You still make the 08:45 AM deadline, though night delays trim home rest to ${Math.floor(
+    recommendation = `You still meet the ${requiredArrivalLabel} required arrival time, though night delays trim home rest to ${Math.floor(
       activeSleepMinutes / 60
     )}h ${activeSleepMinutes % 60}m.`;
   }

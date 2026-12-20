@@ -71,10 +71,10 @@ const CORRIDOR_WEATHER_PRESETS: CorridorPreset[] = [
     ],
   },
   {
-    id: "iitb-thane-pune-coditas",
-    label: "IIT Bombay → Thane → Pune Jn → Coditas",
+    id: "powai-thane-pune-office",
+    label: "Event Venue, Powai → Thane → Pune Jn → Office, Pune",
     stops: [
-      { id: "wp-iitb", code: "IITB", role: "departure", offsetMinutesFromStart: 0 },
+      { id: "wp-powai", code: "POW", role: "departure", offsetMinutesFromStart: 0 },
       { id: "wp-tna", code: "TNA", role: "interchange", offsetMinutesFromStart: 50 },
       { id: "wp-pune2", code: "PUNE", role: "interchange", offsetMinutesFromStart: 290 },
       { id: "wp-vmn", code: "VMN", role: "arrival", offsetMinutesFromStart: 625 },

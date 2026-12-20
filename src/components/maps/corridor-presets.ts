@@ -251,8 +251,8 @@ export function buildPuneMumbaiDelhiCorridorMap(params: {
 }
 
 /**
- * Dynamically builds the geographical map for Scenario B:
- * IIT Bombay -> Kanjurmarg -> Thane -> Pune Jn -> Approximate Demo Home -> PMPML -> Pune Metro -> Coditas,
+ * Dynamically builds the geographical map for Scenario B (Mumbai to Pune Overnight Journey):
+ * Event Venue, Powai -> Kanjurmarg -> Thane -> Pune Jn -> Home -> PMPML -> Pune Metro -> Office, Pune,
  * overlaying both the original baseline corridor and any reconstructed recovery legs.
  */
 export function buildFounderHackathonMap(params: {

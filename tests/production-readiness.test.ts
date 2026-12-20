@@ -4,10 +4,25 @@ import { describe, expect, it } from "vitest";
 import { GET as getHealth } from "@/app/api/health/route";
 import { SITE_CONFIG } from "@/config/site";
 import {
+  LANDING_FAQ_ITEMS,
+  PROBLEM_SOLUTION_STORIES,
+} from "@/data/demo/content";
+import {
+  FOUNDER_MISSION_ITINERARY,
+  FOUNDER_MISSION_PROMPT,
+  MISSION_CONSTRAINTS_SUMMARY,
+} from "@/data/demo/mission-planner";
+import { DEMO_STATIONS } from "@/data/demo/stations";
+import {
+  DEFAULT_HACKATHON_SIM_INPUT,
+  simulateHackathonMission,
+} from "@/features/simulation/hackathon-mission-sim";
+import {
   getServerAuthConfig,
   getServerDynamoConfig,
   getServerIntegrationReadiness,
 } from "@/lib/aws/config";
+import { getGuestDemoSnapshot } from "@/lib/db/demo-provider";
 
 describe("Phase 3B — Production Readiness, Domain & Health Endpoint", () => {
   it("configures official production domain tripreflow.vedantai.me and Guest Demo URL", () => {
@@ -144,5 +159,130 @@ describe("Phase 3B — Production Readiness, Domain & Health Endpoint", () => {
     } finally {
       process.env = savedEnv;
     }
+  });
+
+  it("ensures customer-facing demo datasets, simulation outputs, and UI components use generalized commercial TravelTech terminology", () => {
+    const bannedUiTerms = [
+      /\bEDM\b/i,
+      /\bTechfest\b/i,
+      /\bCoditas\b/i,
+      /\bGoogle Hackathon\b/i,
+      /\bGemini Sprint\b/i,
+      /\bIIT Bombay\b/i,
+      /\bGuest Judge\b/i,
+      /\bJudge Scenarios\b/i,
+      /\bJudge Workspace\b/i,
+      /\bFounder Journey\b/i,
+      /\bFounder Scenario\b/i,
+    ];
+
+    expect(FOUNDER_MISSION_PROMPT).toContain(
+      "I have an evening event in Mumbai that ends at 10 PM and an important business meeting in Pune tomorrow at 9 AM."
+    );
+
+    const guestSnapshot = getGuestDemoSnapshot();
+    const stationDisplayStrings = DEMO_STATIONS.flatMap((s) => [
+      s.name,
+      ...(s.nearbyConnectors?.map((c) => c.summary) ?? []),
+    ]);
+
+    const baselineSim = simulateHackathonMission(DEFAULT_HACKATHON_SIM_INPUT);
+    const disruptedSim = simulateHackathonMission({
+      ...DEFAULT_HACKATHON_SIM_INPUT,
+      edmLateMinutes: 90,
+      missedAlarm: true,
+      metroDisruption: true,
+      budgetLimitINR: 1200,
+    });
+
+    const visiblePayloads = JSON.stringify({
+      FOUNDER_MISSION_PROMPT,
+      FOUNDER_MISSION_ITINERARY,
+      MISSION_CONSTRAINTS_SUMMARY,
+      PROBLEM_SOLUTION_STORIES,
+      LANDING_FAQ_ITEMS,
+      stationDisplayStrings,
+      profile: guestSnapshot.profile,
+      journeyTitlesAndNames: guestSnapshot.journeys.map((j) => ({
+        title: j.title,
+        originName: j.originName,
+        destinationName: j.destinationName,
+      })),
+      notifications: guestSnapshot.notifications.map((n) => ({
+        title: n.title,
+        message: n.message,
+      })),
+      expenses: guestSnapshot.expenses.map((e) => e.label),
+      history: guestSnapshot.history.map((h) => ({
+        title: h.title,
+        detail: h.detail,
+      })),
+      baselineHeadline: baselineSim.headline,
+      baselineRecommendation: baselineSim.recommendation,
+      baselineSteps: baselineSim.steps.map((s) => ({
+        from: s.from,
+        to: s.to,
+        note: s.note,
+      })),
+      disruptedHeadline: disruptedSim.headline,
+      disruptedRecommendation: disruptedSim.recommendation,
+      disruptedAlternatives: disruptedSim.allEvaluatedAlternatives.map((a) => ({
+        title: a.title,
+        summary: a.summary,
+        rejectionReason: a.rejectionReason,
+      })),
+    });
+
+    for (const pattern of bannedUiTerms) {
+      expect(visiblePayloads).not.toMatch(pattern);
+    }
+
+    expect(visiblePayloads).toContain("Event Venue, Powai");
+    expect(visiblePayloads).toContain("Office, Pune");
+
+    const repoRoot = process.cwd();
+    const uiFilesToCheck = [
+      "src/app/demo/page.tsx",
+      "src/components/dashboard/guest-scenarios-panel.tsx",
+      "src/components/dashboard/guest-demo-hub.tsx",
+      "src/components/dashboard/dashboard-shell.tsx",
+      "src/components/landing/mission-planner-section.tsx",
+      "src/components/dashboard/weather-intelligence-view.tsx",
+    ];
+
+    for (const relPath of uiFilesToCheck) {
+      const srcText = fs.readFileSync(path.join(repoRoot, relPath), "utf8");
+      for (const pattern of bannedUiTerms) {
+        expect(srcText, `Unexpected match ${pattern} in ${relPath}`).not.toMatch(
+          pattern
+        );
+      }
+    }
+
+    const scenariosPanelText = fs.readFileSync(
+      path.join(repoRoot, "src/components/dashboard/guest-scenarios-panel.tsx"),
+      "utf8"
+    );
+    expect(scenariosPanelText).toContain("Winter Fog &amp; Missed Connections");
+    expect(scenariosPanelText).toContain("Smart Journey Simulator");
+    expect(scenariosPanelText).toContain("Event Delay");
+    expect(scenariosPanelText).toContain("Available Rest Duration");
+    expect(scenariosPanelText).toContain("Destination Arrival");
+  });
+
+  it("supports dynamic Required Arrival Time and Missed Connection controls in Smart Journey Simulator", () => {
+    const forcedMiss = simulateHackathonMission({
+      ...DEFAULT_HACKATHON_SIM_INPUT,
+      forceMissedConnection: true,
+    });
+    expect(forcedMiss.missedThaneExpress).toBe(true);
+
+    const stricterDeadline = simulateHackathonMission({
+      ...DEFAULT_HACKATHON_SIM_INPUT,
+      requiredArrivalMinutesFromMidnight: 495, // 08:15 AM
+    });
+    // Baseline arrives at 08:21 AM -> misses a stricter 08:15 AM required arrival time by 6m
+    expect(stricterDeadline.meetsReportingDeadline).toBe(false);
+    expect(stricterDeadline.headline).toContain("08:15 AM required arrival time");
   });
 });

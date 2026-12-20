@@ -25,7 +25,11 @@ import { cn, formatDurationMinutes, formatINR } from "@/lib/utils";
 export function MissionPlannerSection() {
   const [selectedStepId, setSelectedStepId] = React.useState<string>("m-step-6");
   const [replaySeed, setReplaySeed] = React.useState<number>(0);
+  const [promptDraft, setPromptDraft] = React.useState<string>(
+    FOUNDER_MISSION_PROMPT
+  );
   const prefersReducedMotion = useReducedMotion();
+  const isPromptModified = promptDraft.trim() !== FOUNDER_MISSION_PROMPT;
 
   return (
     <section
@@ -35,9 +39,9 @@ export function MissionPlannerSection() {
       <div className="container space-y-10">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeader
-            eyebrow="Smart Trip Planner — Interactive Preview"
-            title="Plan around events, a stop at home, sleep, and morning deadlines."
-            description="Inspired by a real late-night IIT Bombay to morning Pune hackathon journey—fitting nine connected rides, rest at home, and a ₹1,500 budget together."
+            eyebrow="AI Mission Planner — Multi-Event Journey Planning"
+            title="Plan around evening events, a stop at home, rest, and morning commitments."
+            description="Coordinate a Mumbai to Pune overnight journey across public transport and local rides while protecting available rest and staying within a ₹1,500 travel budget."
             demoNotice="Sample Itinerary Preview"
           />
 
@@ -68,9 +72,32 @@ export function MissionPlannerSection() {
                 </span>
               </div>
 
-              <blockquote className="rounded-xl border border-white/10 bg-white/[0.06] p-4 text-sm leading-relaxed text-slate-100">
-                &ldquo;{FOUNDER_MISSION_PROMPT}&rdquo;
-              </blockquote>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="mission-planner-example-prompt"
+                    className="text-[11px] font-medium text-slate-300"
+                  >
+                    Editable Traveller Example
+                  </label>
+                  {isPromptModified && (
+                    <button
+                      type="button"
+                      onClick={() => setPromptDraft(FOUNDER_MISSION_PROMPT)}
+                      className="text-[11px] font-semibold text-[#5CE6DA] hover:underline"
+                    >
+                      Reset example
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  id="mission-planner-example-prompt"
+                  rows={5}
+                  value={promptDraft}
+                  onChange={(e) => setPromptDraft(e.target.value)}
+                  className="w-full resize-y rounded-xl border border-white/15 bg-white/[0.06] p-3.5 text-sm leading-relaxed text-slate-100 placeholder:text-slate-400 focus:border-[#5CE6DA] focus:outline-none focus:ring-1 focus:ring-[#5CE6DA]"
+                />
+              </div>
 
               <div className="space-y-2 pt-1">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -163,7 +190,7 @@ export function MissionPlannerSection() {
                     </div>
                     <div>
                       <span className="block text-xs font-semibold text-brand-midnight">
-                        Reporting Deadline Lock
+                        Required Arrival Time
                       </span>
                       <span className="text-[11px] text-brand-slate">
                         Required by {MISSION_OPTIMIZATION_METRICS.reportingDeadlineLabel}

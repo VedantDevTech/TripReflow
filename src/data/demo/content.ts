@@ -39,10 +39,10 @@ export const PROBLEM_SOLUTION_STORIES: ProblemStoryItem[] = [
     number: "03",
     challengeTitle: "Multiple commitments across different cities",
     traditionalFailure:
-      "Students and working travellers juggling late-night events, a quick stop at home, sleep, and a strict morning arrival time have to piece together 7–9 rides by hand.",
+      "Travellers juggling an evening event, a brief stop at home, rest, and a strict morning arrival time have to piece together 7–9 rides by hand.",
     tripReflowSolution:
-      "Plans around your real life—fitting local autos, suburban trains, overnight rail, sleep time at home, morning metro rides, and your budget into one clear schedule.",
-    exampleCorridor: "IIT Bombay (10 PM) → Home → Coditas Pune (08:45 AM)",
+      "Plans around your real schedule—fitting local autos, suburban trains, overnight rail, available rest at home, morning metro rides, and your travel budget into one clear itinerary.",
+    exampleCorridor: "Event Venue, Powai (10 PM) → Home → Office, Pune (08:45 AM)",
     beforeMetric: "Guesswork across apps and lost sleep",
     afterMetric: "Clear 9-step plan with rest & ₹1,500 budget",
   },
@@ -234,7 +234,7 @@ export const LANDING_FAQ_ITEMS: FaqItem[] = [
     id: "faq-commitments",
     question: "Can I plan around multiple commitments?",
     answer:
-      "Yes. TripReflow is built to factor in strict arrival deadlines, stopping by home, getting enough sleep, and sticking to a budget. You can explore a complete 9-step example from IIT Bombay to a morning event in Pune right on this page.",
+      "Yes. TripReflow is built to factor in strict required arrival times, stopping by home, getting enough rest, and staying within a travel budget. You can explore a complete Mumbai to Pune overnight journey example right on this page.",
   },
   {
     id: "faq-privacy",

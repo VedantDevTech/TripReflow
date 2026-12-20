@@ -1,63 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 195" fill="none" role="img" aria-label="Founder Story: IIT Bombay Techfest to Google Gemini Sprint at Coditas Pune">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 195" fill="none" role="img" aria-label="Smart Journey Simulator: Mumbai to Pune Overnight Journey">
   <rect width="920" height="195" rx="18" fill="#F8FAFC"/>
   <rect x="1" y="1" width="918" height="193" rx="17" stroke="#CBD5E1" stroke-width="1.5"/>
 
-  <text x="28" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" letter-spacing="0.5" fill="#2563EB">DECEMBER 18 FOUNDER MISSION — 9 CONNECTED STAGES • ₹1,500 BUDGET • 08:45 AM DEADLINE</text>
+  <text x="28" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" letter-spacing="0.5" fill="#2563EB">SMART JOURNEY SIMULATOR — MUMBAI TO PUNE OVERNIGHT JOURNEY • ₹1,500 BUDGET • 08:45 AM ARRIVAL</text>
 
   <!-- Connecting Line -->
   <line x1="58" y1="96" x2="862" y2="96" stroke="#CBD5E1" stroke-width="3"/>
   <line x1="58" y1="96" x2="508" y2="96" stroke="#2563EB" stroke-width="3.5"/>
   <line x1="508" y1="96" x2="862" y2="96" stroke="#00B8A9" stroke-width="3.5"/>
 
-  <!-- 9 Stops -->
+  <!-- 9 Connected Stops -->
   <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
     <circle cx="58" cy="96" r="8" fill="#081B33"/>
     <text x="58" y="76" font-size="10" font-weight="700" fill="#081B33">22:00</text>
-    <text x="58" y="122" font-size="10.5" font-weight="700" fill="#0F172A">IIT Bombay</text>
-    <text x="58" y="136" font-size="9.5" fill="#475569">Techfest EDM</text>
+    <text x="58" y="122" font-size="10.5" font-weight="700" fill="#0F172A">Event Venue</text>
+    <text x="58" y="136" font-size="9.5" fill="#475569">Powai, Mumbai</text>
 
     <circle cx="158" cy="96" r="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
     <text x="158" y="76" font-size="9.5" font-weight="600" fill="#2563EB">Auto</text>
     <text x="158" y="122" font-size="10.5" font-weight="600" fill="#0F172A">Kanjurmarg</text>
-    <text x="158" y="136" font-size="9.5" fill="#475569">Suburban Stn</text>
+    <text x="158" y="136" font-size="9.5" fill="#475569">Railway Stn</text>
 
     <circle cx="258" cy="96" r="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
     <text x="258" y="76" font-size="9.5" font-weight="600" fill="#2563EB">Local</text>
-    <text x="258" y="122" font-size="10.5" font-weight="600" fill="#0F172A">Thane Jn</text>
+    <text x="258" y="122" font-size="10.5" font-weight="600" fill="#0F172A">Thane Stn</text>
     <text x="258" y="136" font-size="9.5" fill="#475569">Interchange</text>
 
     <circle cx="358" cy="96" r="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
     <text x="358" y="76" font-size="9.5" font-weight="600" fill="#2563EB">Express</text>
     <text x="358" y="122" font-size="10.5" font-weight="600" fill="#0F172A">Pune Jn</text>
-    <text x="358" y="136" font-size="9.5" fill="#475569">Night Rail</text>
+    <text x="358" y="136" font-size="9.5" fill="#475569">Overnight Rail</text>
 
     <circle cx="458" cy="96" r="8" fill="#2563EB"/>
     <text x="458" y="76" font-size="9.5" font-weight="700" fill="#081B33">Auto</text>
-    <text x="458" y="122" font-size="10.5" font-weight="700" fill="#0F172A">Home Stop</text>
-    <text x="458" y="136" font-size="9.5" fill="#475569">Pune Demo Pin</text>
+    <text x="458" y="122" font-size="10.5" font-weight="700" fill="#0F172A">Home</text>
+    <text x="458" y="136" font-size="9.5" fill="#475569">Pune Stop</text>
 
     <circle cx="558" cy="96" r="8" fill="#00B8A9"/>
     <text x="558" y="76" font-size="9.5" font-weight="700" fill="#0F766E">Rest Block</text>
-    <text x="558" y="122" font-size="10.5" font-weight="700" fill="#0F766E">Sleep &amp; Prep</text>
+    <text x="558" y="122" font-size="10.5" font-weight="700" fill="#0F766E">Rest &amp; Prep</text>
     <text x="558" y="136" font-size="9.5" fill="#475569">Protected Window</text>
 
     <circle cx="658" cy="96" r="7" fill="#FFFFFF" stroke="#00B8A9" stroke-width="2.5"/>
     <text x="658" y="76" font-size="9.5" font-weight="600" fill="#0F766E">PMPML</text>
-    <text x="658" y="122" font-size="10.5" font-weight="600" fill="#0F172A">City Bus</text>
-    <text x="658" y="136" font-size="9.5" fill="#475569">Feeder Leg</text>
+    <text x="658" y="122" font-size="10.5" font-weight="600" fill="#0F172A">Bus Link</text>
+    <text x="658" y="136" font-size="9.5" fill="#475569">Metro Feeder</text>
 
     <circle cx="758" cy="96" r="7" fill="#FFFFFF" stroke="#00B8A9" stroke-width="2.5"/>
-    <text x="758" y="76" font-size="9.5" font-weight="600" fill="#0F766E">Metro</text>
+    <text x="758" y="76" font-size="9.5" font-weight="600" fill="#0F766E">Pune Metro</text>
     <text x="758" y="122" font-size="10.5" font-weight="600" fill="#0F172A">Kalyani Nagar</text>
     <text x="758" y="136" font-size="9.5" fill="#475569">Aqua Line</text>
 
     <circle cx="862" cy="96" r="8.5" fill="#081B33" stroke="#00B8A9" stroke-width="2.5"/>
     <text x="862" y="76" font-size="10" font-weight="700" fill="#0F766E">By 08:45</text>
-    <text x="862" y="122" font-size="10.5" font-weight="700" fill="#081B33">Coditas Pune</text>
-    <text x="862" y="136" font-size="9.5" fill="#475569">Gemini Sprint</text>
+    <text x="862" y="122" font-size="10.5" font-weight="700" fill="#081B33">Office, Pune</text>
+    <text x="862" y="136" font-size="9.5" fill="#475569">Morning Meeting</text>
   </g>
 
   <!-- Footer Summary -->
   <rect x="28" y="156" width="864" height="24" rx="8" fill="#E2E8F0" fill-opacity="0.65"/>
-  <text x="460" y="172" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#334155">One delay shifts every downstream leg — TripReflow recalculates boarding cutoffs, sleep duration, and budget impact in real time.</text>
+  <text x="460" y="172" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#334155">One delay shifts every downstream leg — TripReflow recalculates boarding cutoffs, available rest duration, and travel budget in real time.</text>
 </svg>
