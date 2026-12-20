@@ -6,11 +6,14 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   CloudFog,
   HelpCircle,
+  MapPin,
   Radio,
   RotateCcw,
   TrainFront,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +47,12 @@ const FRESHNESS_OPTIONS: { id: DataFreshness; label: string }[] = [
   { id: "insufficient", label: "Insufficient" },
 ];
 
+const BUDGET_CAPS: { label: string; value: number | undefined }[] = [
+  { label: "Any Budget", value: undefined },
+  { label: "Max +₹1,000", value: 1000 },
+  { label: "Max +₹2,000", value: 2000 },
+];
+
 const STATUS_BADGE_MAP: Record<
   ConnectionRiskStatus,
   "safe" | "tight" | "high_risk" | "missed" | "insufficient_data"
@@ -63,6 +72,12 @@ export function FogSimulatorSection() {
   );
   const [weather, setWeather] = React.useState<WeatherCondition>("clear");
   const [freshness, setFreshness] = React.useState<DataFreshness>("live");
+  const [currentPositionCode, setCurrentPositionCode] = React.useState<string>(
+    OFFICIAL_FOG_MODE_JOURNEY.defaultCurrentPositionCode
+  );
+  const [maxBudgetCap, setMaxBudgetCap] = React.useState<number | undefined>(
+    undefined
+  );
 
   const simulation = React.useMemo(
     () =>
@@ -79,17 +94,40 @@ export function FogSimulatorSection() {
         requiredTransferMinutes: requiredTransfer,
         weatherCondition: weather,
         dataFreshness: freshness,
+        currentPositionCode,
+        maxExtraBudgetINR: maxBudgetCap,
+        candidateAlternatives: FOG_MODE_RECOVERY_ALTERNATIVES,
+        checkpoints: OFFICIAL_FOG_MODE_JOURNEY.checkpoints,
       }),
-    [firstTrainDelay, secondTrainDelay, requiredTransfer, weather, freshness]
+    [
+      firstTrainDelay,
+      secondTrainDelay,
+      requiredTransfer,
+      weather,
+      freshness,
+      currentPositionCode,
+      maxBudgetCap,
+    ]
   );
 
   const resetSimulation = () => {
     setFirstTrainDelay(0);
     setSecondTrainDelay(0);
-    setRequiredTransfer(OFFICIAL_FOG_MODE_JOURNEY.defaultPlatformTransferMinutes);
+    setRequiredTransfer(
+      OFFICIAL_FOG_MODE_JOURNEY.defaultPlatformTransferMinutes
+    );
     setWeather("clear");
     setFreshness("live");
+    setCurrentPositionCode(OFFICIAL_FOG_MODE_JOURNEY.defaultCurrentPositionCode);
+    setMaxBudgetCap(undefined);
   };
+
+  const feasibleOptions = simulation.evaluatedAlternatives.filter(
+    (alt) => alt.isFeasible
+  );
+  const infeasibleOptions = simulation.evaluatedAlternatives.filter(
+    (alt) => !alt.isFeasible
+  );
 
   return (
     <section
@@ -101,7 +139,7 @@ export function FogSimulatorSection() {
           <SectionHeader
             eyebrow="Official Fog Mode What-If Simulator"
             title="Test winter connection delays with real transfer arithmetic."
-            description="Adjust upstream and onward train delays, platform transfer time, fog conditions, and telemetry freshness to inspect how TripReflow evaluates connection safety."
+            description="Adjust upstream and onward delays, transfer duration, current train position, fog visibility, and recovery budget caps to inspect dynamic decision cutoffs."
             demoNotice="Deterministic TypeScript Engine"
           />
 
@@ -127,7 +165,10 @@ export function FogSimulatorSection() {
               secondTrainDelay === preset.secondTrainDelayMinutes &&
               requiredTransfer === preset.requiredTransferMinutes &&
               weather === preset.weatherCondition &&
-              freshness === preset.dataFreshness;
+              freshness === preset.dataFreshness &&
+              currentPositionCode ===
+                (preset.currentPositionCode ??
+                  OFFICIAL_FOG_MODE_JOURNEY.defaultCurrentPositionCode);
 
             return (
               <button
@@ -139,6 +180,10 @@ export function FogSimulatorSection() {
                   setRequiredTransfer(preset.requiredTransferMinutes);
                   setWeather(preset.weatherCondition);
                   setFreshness(preset.dataFreshness);
+                  setCurrentPositionCode(
+                    preset.currentPositionCode ??
+                      OFFICIAL_FOG_MODE_JOURNEY.defaultCurrentPositionCode
+                  );
                 }}
                 className={cn(
                   "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
@@ -166,7 +211,7 @@ export function FogSimulatorSection() {
         {/* Main Split Simulator Grid */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
           {/* Left Panel: Interactive Controls */}
-          <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-brand-ice/70 p-5 shadow-subtle sm:p-6 space-y-6">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-brand-ice/70 p-5 shadow-subtle sm:p-6 space-y-5">
             <div className="border-b border-slate-200/90 pb-4">
               <span className="text-xs font-semibold uppercase tracking-wider text-brand-royal">
                 Sample Journey Baseline
@@ -199,7 +244,7 @@ export function FogSimulatorSection() {
             </div>
 
             {/* Control 1: First Train Delay */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="sim-delay-1"
@@ -221,14 +266,14 @@ export function FogSimulatorSection() {
                 onValueChange={(vals) => setFirstTrainDelay(vals[0] ?? 0)}
               />
               <div className="flex justify-between text-[11px] text-brand-slate tabular-nums">
-                <span>0 min (On time)</span>
+                <span>0 min</span>
                 <span>90 min</span>
                 <span>180 min</span>
               </div>
             </div>
 
             {/* Control 2: Second Train Delay */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="sim-delay-2"
@@ -250,14 +295,14 @@ export function FogSimulatorSection() {
                 onValueChange={(vals) => setSecondTrainDelay(vals[0] ?? 0)}
               />
               <div className="flex justify-between text-[11px] text-brand-slate tabular-nums">
-                <span>0 min (On time)</span>
+                <span>0 min</span>
                 <span>90 min</span>
                 <span>180 min</span>
               </div>
             </div>
 
             {/* Control 3: Platform Transfer Duration */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="sim-transfer-duration"
@@ -278,14 +323,32 @@ export function FogSimulatorSection() {
                 value={[requiredTransfer]}
                 onValueChange={(vals) => setRequiredTransfer(vals[0] ?? 20)}
               />
-              <div className="flex justify-between text-[11px] text-brand-slate tabular-nums">
-                <span>10m (Light bag)</span>
-                <span>20m (Standard)</span>
-                <span>60m (Cross-station)</span>
-              </div>
             </div>
 
-            {/* Control 4: Weather Condition */}
+            {/* Control 4: Current Journey Position */}
+            <div className="space-y-2">
+              <label
+                htmlFor="sim-current-pos"
+                className="flex items-center gap-1.5 text-sm font-semibold text-brand-midnight"
+              >
+                <MapPin className="h-4 w-4 text-brand-royal" />
+                Current Train 1 Position
+              </label>
+              <select
+                id="sim-current-pos"
+                value={currentPositionCode}
+                onChange={(e) => setCurrentPositionCode(e.target.value)}
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-brand-ink focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/20"
+              >
+                {OFFICIAL_FOG_MODE_JOURNEY.checkpoints.map((cp) => (
+                  <option key={cp.code} value={cp.code}>
+                    {cp.name} ({cp.code}) — Sched. {cp.scheduledTime24}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Control 5: Weather Condition */}
             <div className="space-y-2">
               <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-midnight">
                 <CloudFog className="h-4 w-4 text-brand-royal" />
@@ -311,7 +374,7 @@ export function FogSimulatorSection() {
               </div>
             </div>
 
-            {/* Control 5: Data Freshness */}
+            {/* Control 6: Data Freshness */}
             <div className="space-y-2">
               <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-midnight">
                 <Radio className="h-4 w-4 text-brand-tealAccessible" />
@@ -332,6 +395,32 @@ export function FogSimulatorSection() {
                     )}
                   >
                     {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Control 7: Recovery Budget Ceiling */}
+            <div className="space-y-2">
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-midnight">
+                <Wallet className="h-4 w-4 text-brand-tealAccessible" />
+                Max Recovery Extra Spend
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {BUDGET_CAPS.map((cap) => (
+                  <button
+                    key={cap.label}
+                    type="button"
+                    aria-pressed={maxBudgetCap === cap.value}
+                    onClick={() => setMaxBudgetCap(cap.value)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-royal",
+                      maxBudgetCap === cap.value
+                        ? "border-brand-midnight bg-brand-midnight text-white"
+                        : "border-slate-200 bg-white text-brand-ink hover:bg-slate-50"
+                    )}
+                  >
+                    {cap.label}
                   </button>
                 ))}
               </div>
@@ -480,102 +569,175 @@ export function FogSimulatorSection() {
                 </div>
               </div>
 
-              {/* Recovery Recommendation Callout */}
-              <div className="rounded-xl border border-brand-midnight/15 bg-brand-midnight p-4 text-white sm:p-5">
+              {/* Dynamic Last Safe Decision Window & Recovery Callout */}
+              <div className="rounded-xl border border-brand-midnight/15 bg-brand-midnight p-4 text-white sm:p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#5CE6DA]">
-                    Intelligent Recovery Guidance
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#5CE6DA]">
+                    <Clock className="h-3.5 w-3.5" />
+                    Last Safe Decision Window
                   </span>
-                  <span className="text-[11px] text-slate-300 tabular-nums">
-                    {simulation.recoveryRecommendation.lastSafeDecisionNote}
+                  <span
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
+                      simulation.decisionWindow.isExpired
+                        ? "bg-rose-500/20 text-rose-200"
+                        : "bg-white/10 text-white"
+                    )}
+                  >
+                    {simulation.decisionWindow.isExpired
+                      ? "Cutoffs Expired / Unavailable"
+                      : `Decide by ${simulation.decisionWindow.decisionDeadlineFormatted}`}
                   </span>
                 </div>
-                <h4 className="mt-1.5 text-base font-semibold">
+
+                <h4 className="text-base font-semibold">
                   {simulation.recoveryRecommendation.headline}
                 </h4>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                <p className="text-xs leading-relaxed text-slate-300">
                   {simulation.recoveryRecommendation.explanation}
+                </p>
+                <p className="border-t border-white/10 pt-2 text-[11px] text-[#5CE6DA] tabular-nums">
+                  {simulation.recoveryRecommendation.lastSafeDecisionNote}
                 </p>
               </div>
             </div>
 
-            {/* Alternative Journey Options (Clearly Labeled Demo Data) */}
-            <div className="rounded-2xl border border-slate-200 bg-brand-ice/70 p-5 sm:p-6 space-y-4">
+            {/* Evaluated Recovery Alternatives (Feasible vs Excluded) */}
+            <div className="rounded-2xl border border-slate-200 bg-brand-ice/70 p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-base font-semibold text-brand-midnight">
-                    Standby Continuation & Intercept Alternatives
+                    Validated Continuation &amp; Intercept Alternatives
                   </h4>
                   <p className="text-xs text-brand-slate">
-                    Ranked by schedule preservation and additional expenditure
+                    Checked against station reachability, transfer + reporting
+                    lead, booking cutoffs, budget, and inventory
                   </p>
                 </div>
                 <Badge variant="demo">Illustrative Demo Alternatives</Badge>
               </div>
 
-              <div className="space-y-3">
-                {FOG_MODE_RECOVERY_ALTERNATIVES.map((alt) => {
-                  const isHighlighted = alt.applicableWhenStatuses.includes(
-                    simulation.riskStatus
-                  );
-
-                  return (
-                    <div
-                      key={alt.id}
-                      className={cn(
-                        "rounded-xl border bg-white p-4 transition-all",
-                        isHighlighted
-                          ? "border-brand-royal/35 shadow-subtle"
-                          : "border-slate-200/80 opacity-85"
-                      )}
-                    >
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <div className="inline-flex items-center gap-1 text-brand-royal">
-                              {alt.modes.map((m, i) => (
-                                <React.Fragment key={`${alt.id}-${m}-${i}`}>
-                                  <TransportModeIcon mode={m} />
-                                  {i < alt.modes.length - 1 && (
-                                    <ArrowRight className="h-3 w-3 text-slate-400" />
-                                  )}
-                                </React.Fragment>
-                              ))}
+              {/* Feasible Alternatives */}
+              {feasibleOptions.length > 0 ? (
+                <div className="space-y-3">
+                  {feasibleOptions.map((evalAlt) => {
+                    const alt = evalAlt.alternative;
+                    return (
+                      <div
+                        key={alt.id}
+                        className={cn(
+                          "rounded-xl border bg-white p-4 transition-all",
+                          evalAlt.isRecommendedPrimary
+                            ? "border-brand-royal/45 shadow-subtle"
+                            : "border-slate-200/90"
+                        )}
+                      >
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {evalAlt.isRecommendedPrimary && (
+                                <Badge variant="default">
+                                  Recommended Primary
+                                </Badge>
+                              )}
+                              <Badge variant="safe">
+                                Decide by {evalAlt.decisionDeadlineFormatted}
+                              </Badge>
+                              <Badge variant="outline">
+                                {alt.availableSeatsCount} seats (
+                                {alt.seatAvailabilityStatus})
+                              </Badge>
                             </div>
-                            <h5 className="text-sm font-semibold text-brand-midnight">
-                              {alt.title}
-                            </h5>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                              <div className="inline-flex items-center gap-1 text-brand-royal">
+                                {alt.modes.map((m, i) => (
+                                  <React.Fragment key={`${alt.id}-${m}-${i}`}>
+                                    <TransportModeIcon mode={m} />
+                                    {i < alt.modes.length - 1 && (
+                                      <ArrowRight className="h-3 w-3 text-slate-400" />
+                                    )}
+                                  </React.Fragment>
+                                ))}
+                              </div>
+                              <h5 className="text-sm font-semibold text-brand-midnight">
+                                {alt.title}
+                              </h5>
+                            </div>
+
+                            <p className="text-xs leading-relaxed text-brand-slate">
+                              {alt.summary}
+                            </p>
+
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-brand-ink tabular-nums pt-0.5">
+                              <span>
+                                Switch {alt.switchingStationCode} (arr.{" "}
+                                {evalAlt.arrivalAtSwitchFormatted})
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Departs{" "}
+                                {evalAlt.effectiveAlternativeDepartureFormatted}
+                              </span>
+                              <span>•</span>
+                              <span>
+                                Transfer slack: +{evalAlt.transferSlackMinutes}m
+                              </span>
+                            </div>
                           </div>
 
-                          <p className="text-xs leading-relaxed text-brand-slate">
-                            {alt.summary}
-                          </p>
-
-                          <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-brand-ink tabular-nums pt-0.5">
-                            <span>Switch: {alt.switchingPoint}</span>
-                            <span>•</span>
-                            <span>{alt.departureTimeLabel}</span>
-                            <span>•</span>
-                            <span>{alt.arrivalTimeLabel}</span>
+                          <div className="shrink-0 sm:text-right border-t border-slate-100 pt-2.5 sm:border-t-0 sm:pt-0">
+                            <span className="block text-[11px] font-medium text-brand-slate">
+                              Est. Extra Cost
+                            </span>
+                            <span className="text-base font-bold text-brand-midnight tabular-nums">
+                              +{formatINR(evalAlt.totalAdditionalCostINR)}
+                            </span>
+                            <span className="block text-[11px] font-medium text-brand-tealAccessible">
+                              Arr.{" "}
+                              {evalAlt.effectiveDestinationArrivalFormatted}
+                            </span>
                           </div>
-                        </div>
-
-                        <div className="shrink-0 sm:text-right border-t border-slate-100 pt-2.5 sm:border-t-0 sm:pt-0">
-                          <span className="block text-[11px] font-medium text-brand-slate">
-                            Est. Extra Cost
-                          </span>
-                          <span className="text-base font-bold text-brand-midnight tabular-nums">
-                            +{formatINR(alt.additionalCostINR)}
-                          </span>
-                          <span className="block text-[11px] font-medium text-brand-tealAccessible">
-                            {alt.timeDeltaLabel}
-                          </span>
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-900">
+                  <strong>No preloaded recovery route is currently viable</strong>{" "}
+                  under the selected train position, delay magnitude, or budget
+                  ceiling. Inspect constraint exclusions below.
+                </div>
+              )}
+
+              {/* Excluded / Expired / Sold-Out Alternatives */}
+              {infeasibleOptions.length > 0 && (
+                <div className="space-y-2.5 border-t border-slate-200/80 pt-4">
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-brand-slate">
+                    Excluded / Expired / Sold-Out Alternatives (
+                    {infeasibleOptions.length})
+                  </span>
+                  {infeasibleOptions.map((evalAlt) => (
+                    <div
+                      key={evalAlt.alternative.id}
+                      className="rounded-xl border border-slate-200/80 bg-white/70 p-3.5 text-xs space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-700">
+                          {evalAlt.alternative.title}
+                        </span>
+                        <Badge variant="missed">Unavailable / Infeasible</Badge>
+                      </div>
+                      <ul className="space-y-0.5 text-[11px] text-rose-700">
+                        {evalAlt.infeasibilityNotes.map((note) => (
+                          <li key={note}>• {note}</li>
+                        ))}
+                      </ul>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
