@@ -2,133 +2,127 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Last Updated:** 2026-12-20 (IST — Phase 3A In Progress: Recovery & Budget Corrections Verified)
+**Last Updated:** 2026-12-20 (IST — Phase 3A Complete: Recovery & Budget Corrections, Live Open-Meteo Weather, Interactive Leaflet Maps & 10-Domain Provider Architecture)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
 
-> **Transparency Principle:** Simulated demonstration datasets and scripted previews are never claimed as production-ready live integrations. Amazon Cognito authentication (`@aws-sdk/client-cognito-identity-provider` + `jose` JWKS + PKCE OAuth) and Amazon DynamoDB persistence (`@aws-sdk/lib-dynamodb`) have complete, production-oriented SDK code implemented and locally unit-tested for cryptographic session security, CSRF/redirect safety, and Cognito `sub` ownership isolation, while live cloud execution is honestly classified as `Requires external API` until owner AWS credentials/IDs are configured.
+> **Transparency Principle:** Simulated demonstration timetables and scripted previews are never claimed as production-ready live feeds. Open-Meteo Forecast (`https://api.open-meteo.com/v1/forecast`), Open-Meteo Geocoding (`https://geocoding-api.open-meteo.com/v1/search`), and OpenStreetMap Leaflet tiles are **live-connected and verified**. Amazon Cognito, Amazon DynamoDB, and commercial rail/flight/bus transit APIs remain classified as `Requires external API` until owner credentials/agreements are configured.
 
 ---
 
 ## 1. Current Development Phase
 
-- **Phase 3A — Live Weather, Interactive Geographical Maps, Recovery Corrections & Journey Intelligence (`In progress`)**
-  - **Milestone 1 (`Completed`, `Tested`):** Fixed both Nexa review findings on `f519b42` (Issue A: immutable scheduled departures, station exit + terminal transfer + walking + boarding buffer + booking cutoff reachability, on-demand vs. fixed-schedule separation; Issue B: pre-selection budget validation, over-budget auto-apply block, explicit approval gate) + Shared Failure Detection (`Module 24`) + Stay Aboard vs. Switch Early (`Module 26`). (`cfc4db2`).
-  - **Milestone 2 (`Completed`, `Tested`):** Server-side Open-Meteo live weather provider (`src/lib/providers/open-meteo-weather.ts` + `/api/weather`) + Winter Weather Intelligence Engine & Route-Level Weather Analysis (`60939a8`).
-  - **Milestone 3 (`Completed`, `Tested`):** Verified WGS84 geographical coordinates across all required Mumbai, Pune, Delhi, Ahmedabad, Vadodara, Surat, Nashik, Bengaluru, Goa, and Lonavala hubs + clearly labelled approximate non-residential Pune home centroid + Open-Meteo city geocoding (`/api/geocode`) + custom map pin creation (`b29ab07`).
-  - **Milestone 4 (`Completed`, `Tested`):** Installed `leaflet`, `react-leaflet`, and `@types/leaflet`; built lazy-loaded SSR-safe `JourneyGeoMap` (`bc0ba30`).
-  - **Milestones 5–7 (`Completed`, `Tested`):** Built `/weather` Weather Intelligence Dashboard (`weather-intelligence-view.tsx`), synchronized `/live-journey` workspace (`live-journey-view.tsx`), 8-filter `/recovery` Recovery Center (`recovery-center-view.tsx`), map-enabled `/plan` & `/routes`, and the dynamic-redraw Founder IITB→Hackathon scenario (`guest-scenarios-panel.tsx`).
-  - **Milestones 8–9 (`In progress`):** 10-domain Transportation Provider Architecture (`src/lib/providers/*`), `docs/API_INTEGRATIONS.md`, live Open-Meteo smoke test, production build, and final progress ledger.
+- **Phase 3A — Live Weather, Interactive Geographical Maps, Recovery Corrections & Journey Intelligence (`Completed` / `Verified`)**
+- Preserved all Phase 1, Phase 2A, and Phase 2B capabilities and all 42 prior tests while resolving both Nexa review findings on `f519b42`, integrating live server-side Open-Meteo forecasts & city geocoding, building lazy-loaded SSR-safe Leaflet geographical maps across all core workspaces, upgrading `/weather`, `/live-journey`, `/recovery`, and the Founder IITB→Hackathon scenario, and establishing explicit 10-domain transportation provider contracts (`59/59` tests passing).
 
 ---
 
 ## 2. Completed Features
 
-- **Structured 7-Category Station & Location Matching (`Completed`, `Tested`):**
-  - Distinguishes `city`, `railway_station`, `bus_terminal`, `airport`, `metro_station`, `locality`, and `interchange` (`src/data/demo/stations.ts`, `src/features/routing/route-engine.ts`).
-  - Resolves all Nexa findings: `Puneville` returns explicit `unknown_location` (never silently converted to `Pune`); `Pune Airport` never returns `Pune Junction` rail departures as direct matches; `Pune Junction` returns only `Pune Junction` rail departures (excluding `Swargate` bus departures), while separating nearby city terminals into `nearbyAlternatives` with connecting transport mode, duration, and INR fare.
-- **Production-Oriented Amazon Cognito & Google OAuth PKCE Architecture (`Completed`, `Tested` locally, `Requires external API` for live pool):**
-  - AWS SDK v3 Cognito integration (`src/lib/auth/cognito.ts`) for `SignUp`, `ConfirmSignUp`, `ResendConfirmationCode`, `InitiateAuth` (`USER_PASSWORD_AUTH` & `REFRESH_TOKEN_AUTH`), `ForgotPassword`, `ConfirmForgotPassword`, `GlobalSignOut`, and OAuth 2.0 `/oauth2/token` PKCE code exchange.
-  - Confirmed callback Route Handler at `/api/auth/callback/cognito` (`http://localhost:3001/api/auth/callback/cognito` locally and `https://tripreflow.velourastores.in/api/auth/callback/cognito` in production).
-  - WebCrypto `AES-256-GCM` HTTP-only session cookies (`tripreflow_session`, `12h` standard / `30d` Remember-Me), Cognito JWKS ID-token verification (`jose`), double-submit CSRF cookie + `Origin` host validation, and open-redirect sanitization (`validateSafeRedirectPath`).
-  - Edge Middleware (`src/middleware.ts`) protecting all 18 private routes (`/dashboard`, `/onboarding`, `/plan`, etc.) while keeping `/`, `/demo`, `/login`, `/signup`, `/forgot-password`, `/privacy`, and `/terms` public.
-- **Upgraded Split-Screen Authentication UX (`Completed`, `Tested`):**
-  - Registration (`Full name`, `Email`, `Password` with live strength meter & visibility toggle, `Confirm password`, `Terms & Privacy` checkbox, 6-digit verification code step, 45s resend cooldown, clear verified state).
-  - Login (`Email`, `Password` toggle, `Remember me`, `Forgot password`, `Continue with Google`, `Guest Demo`, automatic switch to verification panel on `EMAIL_NOT_VERIFIED`).
-  - Forgot Password (`Email` request step → `6-digit code` + `New password` with strength meter + `Confirm password` reset step).
-  - Keeps submit actions honestly disabled with concise message when Cognito env vars are missing; never stores passwords locally or logs credentials.
-- **Personalized 4-Step Onboarding (`/onboarding`) & Settings (`/settings`) (`Completed`, `Tested`):**
-  - Step 1 (Preferred name, Home city, Language `en-IN`/`hi-IN`/`mr-IN`, Time zone), Step 2 (9 transport modes), Step 3 (7 journey priorities), Step 4 (transfer buffer slider, walking pace, luggage, optional accessibility, smart notifications), with optional step skipping.
-  - Full `/settings` workspace with persistent `Light`, `Dark`, and `System` theme switching (`src/components/shared/theme-provider.tsx`).
-- **Complete Responsive SaaS Dashboard & 17 Sidebar Workspace Routes (`Completed`, `Tested`):**
-  - Desktop collapsible left sidebar (`w-64` / `w-[4.5rem]` icon mode with hover/focus tooltips and `localStorage` persistence), top bar, mobile header + slide-over drawer + 5-item bottom navigation, zero horizontal overflow.
-  - `/dashboard` Home Page: dynamic local-time greeting, 5 Quick Actions, dynamically calculated Summary Cards, interactive Active Journey Digital Twin, Upcoming Journeys, Intelligent Alerts, `Recharts` Travel Analytics (Mode Distribution BarChart + Expense Breakdown PieChart), Recent Activity, and honest empty states for authenticated users with `0` journeys.
-  - All sidebar links active (`/dashboard`, `/plan`, `/mission-planner`, `/routes`, `/live-journey`, `/weather`, `/recovery`, `/simulator`, `/assistant`, `/journeys`, `/documents`, `/expenses`, `/groups`, `/community`, `/notifications`, `/settings`, `/help`).
-- **Guest Demo Judge Workspace (`/demo`) (`Completed`, `Simulated` sample schedules, `Tested`):**
-  - Zero-registration exploration isolated strictly to `GUEST_DEMO_ISOLATED`, with `Reset` button and switchable **Scenario A (Official Fog Mode: Pune → Mumbai → Delhi)** and **Scenario B (IIT Bombay 10 PM → Home → Google Hackathon Pune 8:45 AM reporting)** simulating late EDM exit, train fog delay, missed Thane connection, reduced home sleep, missed alarm, Pune Metro disruption, and budget cap changes (`src/features/simulation/hackathon-mission-sim.ts`).
-- **Amazon DynamoDB Single-Table Repository & Cloud Setup Docs (`Completed`, `Tested` locally, `Requires external API` for live table):**
-  - Typed AWS SDK v3 repository (`src/lib/db/dynamodb-repository.ts`) across all 8 required entities with strict `assertAccountOwnership(callerSub)` + `ConditionExpression` checks and `infra/dynamodb-table.cloudformation.yaml`.
-  - Created `docs/AWS_SETUP.md`, `docs/AUTH_SETUP.md`, `docs/DATABASE_SETUP.md`, and updated `.env.example`.
+- **Nexa Review Issue A — Impossible Transport Recovery & Immutable Scheduled Departures (`Completed`, `Tested`):**
+  - Fixed `src/features/simulation/hackathon-mission-sim.ts`: scheduled trains and buses maintain strictly **immutable** departure timestamps (`12:10 AM`, `01:05 AM`, `02:00 AM`) anchored to `2026-12-18` IST (`+05:30`) epoch math.
+  - When EDM extends by `90m` (reaching Thane at `12:23 AM`), the `12:10 AM` coach is strictly rejected (`already_departed`), its departure never shifts to `12:41 AM`, and the engine evaluates later reachable services using explicit `stationExitMinutes + terminalTransferMinutes + walkingMinutes + requiredBoardingBufferMinutes` and `bookingCutoffMinutes`.
+  - On-demand vehicles (`taxi`, `auto_rickshaw`) are explicitly separated from `fixed_schedule` public transit.
+- **Nexa Review Issue B — Pre-Selection Budget Validation & Explicit Over-Budget Approval (`Completed`, `Tested`):**
+  - Implemented pre-selection budget & trade-off calculation displaying current journey cost, alternative journey cost, additional expense, remaining budget, budget shortfall, arrival improvement, additional sleep opportunity, and time saved.
+  - Over-budget plans (such as `₹1,260` vs. a `₹1,200` budget ceiling) are **never** applied automatically (`canRecover: false`, `canRecoverWithBudgetApproval: true`, `recoveryBlockedByBudget: true`) unless the user explicitly approves extra spending (`approveOverBudget: true`) or selects an affordable within-budget option.
+- **Live Open-Meteo Weather Integration & Winter Weather Intelligence Engine (`Completed`, `Tested`, Live Verified):**
+  - Server-side provider (`src/lib/providers/open-meteo-weather.ts` + `GET/POST /api/weather`) querying `https://api.open-meteo.com/v1/forecast` (`Asia/Kolkata`) for current, 168-hour hourly, and 7-day daily forecasts with coordinate validation, 10-minute TTL caching, in-flight deduplication, `AbortController` timeouts, retry handling, and live/cached/unavailable status tracking.
+  - Winter Weather Intelligence Engine (`src/features/weather/index.ts`) generating `Low`, `Moderate`, `High`, `Severe`, and `Unknown` advisories from visibility, fog codes, precipitation, snowfall, wind, thunderstorm codes, forecast lead-time uncertainty, and freshness—keeping weather exposure separate from confirmed transport delays and guarding past demo dates (`2026-12-18`) against false live-weather substitution.
+- **Verified Geographical Locations, Geocoding & Custom Map Pins (`Completed`, `Tested`, Live Verified):**
+  - Verified WGS84 coordinates across all required Mumbai (`IIT Bombay`, `Kanjurmarg`, `Thane`, `Kalyan`, `Vasai Road`, `Mumbai Central`, `CSMT`, `Mumbai Airport`, `Dadar`), Pune (`Pune Jn`, `Hadapsar`, `Shivajinagar`, `Swargate`, `Kalyani Nagar`, `Civil Court Metro`, `Ramwadi Metro`, `Pune Airport`, `Coditas Wadgaon Sheri`, plus clearly labelled non-residential `Approximate Demo Home`), and national hubs (`New Delhi`, `Delhi Airport`, `Ahmedabad Jn`, `Vadodara Jn`, `Surat`, `Nashik`, `Bengaluru`, `Goa`, `Lonavala`).
+  - Provider-independent geocoder (`src/lib/providers/geocoding.ts` + `/api/geocode`) combining indexed stations with Open-Meteo's official Geocoding API (zero Nominatim autocomplete calls) + manual origin/destination map pin placement (`createCustomPinLocation`).
+- **Interactive Leaflet + React Leaflet Geographical Maps (`Completed`, `Tested`):**
+  - Lazy-loaded SSR-safe `<JourneyGeoMap />` (`src/components/maps/*`) with OpenStreetMap attribution, 7 distinct schematic polyline styles, custom SVG mode/hub markers, permission-gated device GPS (`My Location`), Fit Route, Recenter, Fullscreen modal, Legend, and accessible station list.
+- **Upgraded Workspaces (`/weather`, `/live-journey`, `/recovery`, `/plan`, `/routes`, `/demo`) (`Completed`, `Tested`):**
+  - `/weather`: Location search, live metrics, Recharts 24h temperature & visibility chart, 7-day outlook, hub-to-hub comparison, and multi-waypoint route-level weather alignment + map.
+  - `/live-journey`: Synchronized map & timeline, explicit telemetry source distinction (Scheduled vs. Estimated vs. Simulated vs. Device GPS vs. Pending Live Provider GPS), and journey change log.
+  - `/recovery`: 8 filter/sort criteria, Shared Failure Detection (`Module 24`), Stay Aboard vs. Switch Early comparison (`Module 26`), and explicit before-and-after confirmation gate.
+  - Founder Demonstration (`/demo` Scenario B & `/mission-planner`): Dynamic geographical map redraw, 9 one-click stress-test presets, wake-up & sleep planner, original vs. reconstructed itinerary view, and per-segment change explanations.
+- **10-Domain Transportation API Architecture (`Completed`, `Tested`):**
+  - Independent capability-reporting contracts (`src/lib/providers/types.ts` & `src/lib/providers/registry.ts`) for Indian Railways, Suburban Trains, Metro, State Buses, Private Buses, Flights, Cabs/Autos, Walking/Road Routing, Weather (live), and Geocoding (live), documented in `docs/API_INTEGRATIONS.md`.
 
 ---
 
 ## 3. Features In Progress
 
-- **Phase 3 External API & Live AI Integrations (`Planned` / `Next Phase`):** Provisioning live AWS Cognito + DynamoDB credentials, Open-Meteo corridor polling, Leaflet/OpenStreetMap maps, authorized transit feeds, Amazon Bedrock natural-language mission generation, and S3 ticket extraction.
+- **Phase 3B Live AI & Cloud Persistence Activation (`Planned` / `Next Phase`):** Connecting Amazon Bedrock (NL Mission Planner & Multilingual Copilot), S3 Ticket OCR, live Cognito/DynamoDB credentials, and commercial rail/flight/bus APIs.
 
 ---
 
-## 4. Modified & Created Files (Phase 2B Complete)
+## 4. Modified & Created Files (Phase 3A)
 
-- **Station Matching & Tests:** `src/types/journey.ts`, `src/data/demo/stations.ts`, `src/data/demo/search-routes.ts`, `src/features/routing/route-engine.ts`, `src/components/landing/journey-search-section.tsx`, `tests/station-matching.test.ts`
-- **Cognito Auth, Edge Session & Security:** `src/lib/aws/config.ts`, `src/lib/auth/{cognito,edge-session,redirect,security,session,workspace-context}.ts`, `src/middleware.ts`, `src/app/api/auth/{csrf,register,verify-email,login,forgot-password,oauth/google,callback/cognito,session,logout}/route.ts`, `src/lib/validation/schemas.ts`, `src/components/shared/{auth-forms,auth-shell}.tsx`, `src/app/(auth)/forgot-password/page.tsx`, `tests/auth-and-db-security.test.ts`
-- **DynamoDB Single-Table Layer & Infra:** `src/types/account.ts`, `src/lib/db/{dynamodb-repository,demo-provider,errors}.ts`, `src/app/api/account/{profile,preferences}/route.ts`, `infra/dynamodb-table.cloudformation.yaml`
-- **Theme, Onboarding, Dashboard, Guest Judge Scenarios & Routes:** `src/components/shared/theme-provider.tsx`, `src/app/layout.tsx`, `src/config/{dashboard-nav,preferences-options}.ts`, `src/features/simulation/hackathon-mission-sim.ts`, `tests/hackathon-scenario-sim.test.ts`, `src/components/dashboard/{authenticated-section-page,dashboard-home,dashboard-shell,guest-demo-hub,guest-scenarios-panel,onboarding-wizard,settings-view,workspace-sections}.tsx`, `src/app/{onboarding,dashboard,plan,mission-planner,routes,live-journey,weather,recovery,simulator,assistant,journeys,documents,expenses,groups,community,notifications,settings,help,demo}/page.tsx`
-- **Configuration & Setup Documentation:** `.env.example`, `docs/AWS_SETUP.md`, `docs/AUTH_SETUP.md`, `docs/DATABASE_SETUP.md`, `docs/DEVELOPMENT_PROGRESS.md`
+- **Recovery, Budget & Simulation Fixes:** `src/types/journey.ts`, `src/data/demo/fog-simulator.ts`, `src/features/recovery/index.ts`, `src/features/simulation/hackathon-mission-sim.ts`, `tests/phase3a-recovery-and-budget.test.ts`
+- **Live Weather & Risk Engine:** `src/lib/providers/open-meteo-weather.ts`, `src/features/weather/index.ts`, `src/app/api/weather/route.ts`, `tests/weather-intelligence.test.ts`
+- **Verified Coordinates & Geocoding:** `src/data/demo/stations.ts`, `src/lib/providers/geocoding.ts`, `src/app/api/geocode/route.ts`, `tests/geocoding-and-coordinates.test.ts`
+- **Leaflet Interactive Maps:** `package.json`, `package-lock.json`, `src/components/maps/{map-types,journey-geo-map-canvas,journey-geo-map,corridor-presets}.ts(x)`
+- **Upgraded Workspaces:** `src/components/dashboard/{weather-intelligence-view,live-journey-view,recovery-center-view,guest-scenarios-panel,workspace-sections}.tsx`
+- **Provider Architecture & Docs:** `src/lib/providers/{types,registry}.ts`, `tests/provider-architecture.test.ts`, `.env.example`, `docs/API_INTEGRATIONS.md`, `docs/DEVELOPMENT_PROGRESS.md`
 
 ---
 
-## 5. Pending Requirements (Phase 3)
+## 5. Pending Requirements (Phase 3B+)
 
-- Owner-supplied AWS Cognito User Pool, Google OAuth credentials, and DynamoDB table name to activate live cloud authentication and persistence (`Requires external API`).
-- Live Open-Meteo weather/fog visibility API polling (`Requires external API`).
-- Interactive Leaflet + OpenStreetMap corridor route maps (`Planned`).
-- Authorized Indian Railways, Flight, Metro, and Bus schedule/running-status APIs (`Requires external API`).
-- Amazon Bedrock live natural-language AI Mission Planner & Multilingual Copilot (`Requires external API`).
-- Amazon S3 + OCR/extraction for Ticket & Travel Document Vault (`Requires external API`).
+- Owner-supplied AWS Cognito User Pool, Google OAuth, and DynamoDB table environment variables (`Requires external API`).
+- Commercial / agency API credentials for live Indian Railways, Suburban/Metro GTFS-RT, State/Private Buses, Flights, ONDC Mobility Cabs/Autos, and turn-by-turn street routing (`Requires external API`).
+- Amazon Bedrock live LLM integration for AI Mission Planner & Multilingual Copilot (`Requires external API`).
+- Amazon S3 + document extraction for Travel Documents Vault (`Requires external API`).
 
 ---
 
 ## 6. Working Frontend & API Routes
 
-| Route | Status | Protection / Mode | Description |
+| Route | Status | Mode / Protection | Description |
 |---|---|---|---|
-| `/` | `200 OK` | Public | 13-section public landing page with structured station search |
-| `/demo` | `200 OK` | Public Guest | Scenario A (Fog Mode) + Scenario B (IITB → Hackathon) + Full SaaS Dashboard |
-| `/login`, `/signup`, `/forgot-password` | `200 OK` | Public | Split-screen Cognito auth UI (honestly disabled when env vars absent) |
-| `/privacy`, `/terms` | `200 OK` | Public | Privacy Policy & Terms of Service |
-| `/onboarding` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | 4-step personalized travel setup wizard |
-| `/dashboard` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | SaaS Dashboard Home with Digital Twin, alerts, Recharts & empty states |
-| `/plan`, `/mission-planner`, `/routes` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | Planning & multimodal route comparison workspaces |
-| `/live-journey`, `/weather`, `/recovery` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | Digital Twin, fog visibility classifier & 6-constraint recovery center |
-| `/simulator`, `/assistant` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | Dual What-If Simulator & EN/HI/MR Copilot preview |
-| `/journeys`, `/documents`, `/expenses` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | Personal journeys, S3 vault preview & fare/TDR ledger |
-| `/groups`, `/community` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | Group vehicle/seat calculator & crowd report preview |
-| `/notifications`, `/settings`, `/help` | `307 -> /login` (unauth) / `200 OK` (auth) | Protected | Alert feed, Profile/Appearance/Privacy settings & support |
-| `/api/auth/*` (9 endpoints) | Active | Server Route Handlers | `csrf`, `register`, `verify-email`, `login`, `forgot-password`, `oauth/google`, `callback/cognito`, `session`, `logout` |
-| `/api/account/*` (2 endpoints) | Active | Session + Ownership | `profile`, `preferences` |
+| `/` | `200 OK` | Public | 13-section landing page with structured station search & simulators |
+| `/demo` | `200 OK` | Public Guest | Scenario A & Scenario B (with dynamic Leaflet maps) + Full SaaS Dashboard |
+| `/login`, `/signup`, `/forgot-password` | `200 OK` | Public | Split-screen Cognito auth UI (honestly disabled until env vars supplied) |
+| `/privacy`, `/terms` | `200 OK` | Public | Legal & privacy informational pages |
+| `/onboarding`, `/dashboard`, `/settings` | Protected (`307 -> /login`) | Authenticated | Onboarding wizard, SaaS Dashboard Home & Profile/Theme settings |
+| `/weather` | Protected (or via `/demo`) | Authenticated & Guest | Live Open-Meteo dashboard, Recharts, map & route-level weather analyzer |
+| `/live-journey` | Protected (or via `/demo`) | Authenticated & Guest | Synchronized corridor map, timeline & telemetry source selector |
+| `/recovery` | Protected (or via `/demo`) | Authenticated & Guest | 8-filter Recovery Center, shared-failure alerts & confirmation preview |
+| `/plan`, `/mission-planner`, `/routes`, `/simulator` | Protected (or via `/demo`) | Authenticated & Guest | Map-enabled Journey Planner (with custom pins), Mission Planner & Explorer |
+| `/assistant`, `/journeys`, `/documents`, `/expenses`, `/groups`, `/community`, `/notifications`, `/help` | Protected (or via `/demo`) | Authenticated & Guest | Complete sidebar workspaces with transparent Phase 3B status badges |
+| `/api/weather` (`GET`, `POST`) | `200 OK` (Live) | Server Route Handler | Live Open-Meteo current/hourly/7-day + multi-waypoint route weather |
+| `/api/geocode` (`GET`) | `200 OK` (Live) | Server Route Handler | Verified station index + live Open-Meteo city geocoding |
+| `/api/auth/*` (9) & `/api/account/*` (2) | Active | Server Route Handlers | Cognito PKCE/session handlers & DynamoDB profile/preferences |
 
 ---
 
 ## 7. Backend Implementation Status
 
-- **Next.js 15 Node Server (`Completed`):** Bound strictly to port `3001` (`-p 3001`), server-capable EC2 build (`output: 'export'` never used).
-- **Cognito Auth & WebCrypto Session Layer (`Completed`, `Tested`):** Zero client token exposure, `AES-256-GCM` HTTP-only cookies, PKCE, CSRF, and Edge route protection.
-- **DynamoDB Single-Table Access Layer (`Completed`, `Tested`):** Strict Cognito `sub` ownership enforcement + CloudFormation template (`infra/dynamodb-table.cloudformation.yaml`). Zero paid AWS infrastructure deployed.
+- **Next.js 15 App Router Server (`Completed`):** Port `3001` (`-p 3001`), server-capable EC2 build.
+- **Live Weather & Geocoding Server Proxy (`Completed`, `Tested`):** In-memory TTL caching, concurrent request deduplication, `AbortController` timeouts, and coordinate validation.
+- **Cognito Auth & DynamoDB Single-Table Repositories (`Completed`, `Tested` locally, `Requires external API` for live AWS).**
 
 ---
 
 ## 8. API Integration Status
 
-| Service / Provider | Status | Current Behavior |
+| External API / Service | Status | Notes |
 |---|---|---|
-| **Amazon Cognito & Google OAuth** | `Completed` (SDK/Routes) • `Requires external API` (Live Credentials) | Full server handlers ready; UI buttons remain honestly disabled until env vars are supplied |
-| **Amazon DynamoDB** | `Completed` (SDK/Schema) • `Requires external API` (Live Table) | Enforces `sub` ownership; returns `503 DATABASE_NOT_CONFIGURED` rather than writing real users to demo storage |
-| **Authorized Transit APIs** | `Requires external API` | Structured 7-category demo catalog; unknown inputs return `unknown_location` |
-| **Open-Meteo / Amazon Bedrock / Amazon S3** | `Requires external API` | Clearly labeled previews and deterministic local classifiers |
+| **Open-Meteo Forecast API** (`api.open-meteo.com/v1/forecast`) | **LIVE CONNECTED & VERIFIED** | Smoke-tested live (`Asia/Kolkata`, 168 hourly + 7 daily slots) |
+| **Open-Meteo Geocoding API** (`geocoding-api.open-meteo.com/v1/search`) | **LIVE CONNECTED & VERIFIED** | Live city lookup merged with local station index |
+| **OpenStreetMap Raster Tiles** (`tile.openstreetmap.org`) | **LIVE CONNECTED** | Client-side Leaflet rendering with mandatory OSM attribution |
+| **Amazon Cognito & Amazon DynamoDB** | Code `Completed` • `Requires external API` | Awaiting owner AWS pool/table env vars |
+| **Rail / Bus / Metro / Flight / Mobility / Road Routing APIs** | Interfaces `Completed` • `Requires external API` | Explicit `{ status: "unavailable" }` until commercial/GTFS keys supplied |
+| **Amazon Bedrock & Amazon S3** | `Requires external API` | Scheduled for Phase 3B |
 
 ---
 
 ## 9. Real versus Simulated Functionality
 
-### Real Deterministic & Security Functionality (`Completed`, `Tested`)
-- 7-category structured station matching, terminal-specific route filtering, nearby terminal connector separation, date/midnight arrival-deadline math, dynamic Last Safe Decision Window, 6-constraint recovery engine, and Scenario B IITB→Coditas sleep/connection/alarm/metro/budget simulator.
-- WebCrypto `AES-256-GCM` session encryption/decryption, `S256` PKCE generation, CSRF + Origin validation, open-redirect blocking, Edge route protection, Light/Dark/System theme persistence, and strict Cognito `sub` vs. `GUEST_DEMO_ISOLATED` isolation.
+### Real Functionality (`Completed`, `Tested`)
+- Live Open-Meteo current, hourly, and 7-day weather forecasts + Open-Meteo city geocoding + Leaflet/OpenStreetMap geographical rendering with verified WGS84 station coordinates.
+- Immutable scheduled departure enforcement, boarding/transfer/cutoff feasibility arithmetic, pre-selection budget validation & over-budget block, shared-failure detection, Stay Aboard vs. Switch Early math, and hour-aligned multi-waypoint weather analysis.
+- WebCrypto `AES-256-GCM` session security, PKCE, CSRF, and Cognito `sub` ownership checks.
 
-### Simulated / Preview Functionality (Clearly Disclosed)
-- Sample schedules, fares, and guest journeys in `src/data/demo/*` and `src/lib/db/demo-provider.ts`.
-- Natural-language prompt parsing in AI Mission Planner, EN/HI/MR Copilot replies, S3 ticket extraction, and live crowd reports are explicitly marked as previews awaiting Phase 3 cloud APIs.
+### Simulated Functionality (Explicitly Labelled)
+- Train, bus, metro, flight, and cab timetables, seat counts, and fares in `src/data/demo/*` and `hackathon-mission-sim.ts`.
+- Schematic station-to-station Bezier arcs on maps (explicitly labelled as schematic rather than survey track/road geometry).
+- Simulated/estimated vehicle markers on `/live-journey` (explicitly distinguished from actual browser GPS and unconfigured live provider GPS).
 
 ---
 
@@ -146,44 +140,50 @@ This living engineering report is updated on every meaningful push and audited a
 
 ---
 
-## 12. Unit Test Results
+## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `6` test files passed, `42/42` tests passed (`0` failures).**
+- **Result:** **PASS — `10` test files passed, `59/59` deterministic unit/regression tests passed (`0` failures).**
   - `tests/transfer-engine.test.ts` (`10` passed)
   - `tests/nexa-audit-regressions.test.ts` (`10` passed)
+  - `tests/phase3a-recovery-and-budget.test.ts` (`8` passed — Nexa Issue A, Issue B, shared-failure & multi-disruption)
   - `tests/navigation-and-datasets.test.ts` (`6` passed)
   - `tests/station-matching.test.ts` (`6` passed)
   - `tests/auth-and-db-security.test.ts` (`6` passed)
   - `tests/hackathon-scenario-sim.test.ts` (`4` passed)
+  - `tests/weather-intelligence.test.ts` (`4` passed)
+  - `tests/geocoding-and-coordinates.test.ts` (`3` passed)
+  - `tests/provider-architecture.test.ts` (`2` passed)
+- **Live Open-Meteo Smoke Test:** Verified live HTTP `200 OK` from `/api/weather?lat=18.5289&lon=73.8744` (`168` hourly points, `7` daily points, `Asia/Kolkata`) and `/api/geocode`.
 
 ---
 
 ## 13. Production Build Results
 
 - **Command:** `npm run build` (`next build`)
-- **Result:** **PASS — `40/40` static/dynamic pages & Route Handlers + Edge Middleware (`35.1 kB`) compiled with `0` errors and `0` warnings.**
+- **Result:** **PASS — All App Router pages, dynamic Leaflet chunks, API Route Handlers (`/api/weather`, `/api/geocode`, `/api/auth/*`, `/api/account/*`), and Edge Middleware compiled cleanly.**
 
 ---
 
 ## 14. Known Bugs
 
-- **None identified** across TypeScript, ESLint, Vitest (`42/42`), or production build checks.
+- **None identified.** Both Nexa review findings on `f519b42` (impossible `12:10 AM` recovery / silent `12:41 AM` mutation and unwarned `₹1,260` over-budget selection on a `₹1,200` cap) are resolved and locked by regression tests.
 
 ---
 
 ## 15. Technical Limitations
 
-1. **External Cloud Credentials Not Yet Supplied:** Live Amazon Cognito sign-in/registration, Google OAuth federation, and Amazon DynamoDB table persistence require owner-supplied environment variables (documented in `docs/AWS_SETUP.md`, `docs/AUTH_SETUP.md`, and `docs/DATABASE_SETUP.md`). External authentication has **not** been falsely marked as live-tested without real credentials.
-2. **Sample Transit Schedules:** Route discovery and simulators operate over labeled sample corridors (`Pune`, `Mumbai`, `Delhi`, `Nashik`, `Bengaluru`, `Goa`) until live transit APIs are connected in Phase 3.
+1. **Simulated Transit Timetables & Schematic Arcs:** Live rail/bus/flight schedules, running GPS, and street-level track/road polylines require commercial/agency API keys (`RAIL_PROVIDER_API_KEY`, `FLIGHT_PROVIDER_API_KEY`, `ROAD_ROUTING_API_KEY`, etc.).
+2. **AWS Cloud Credentials Pending:** Live Cognito authentication and DynamoDB persistence activate once owner environment variables are configured.
+3. **Public Open-Meteo & OSM Fair-Use Limits:** Suitable for development and hackathon evaluation; commercial scale requires a commercial Open-Meteo plan and commercial map tile CDN.
 
 ---
 
-## 16. Next Development Steps (Phase 3)
+## 16. Next Development Steps (Phase 3B)
 
-1. Provision the Amazon Cognito User Pool + Google OAuth provider and deploy `infra/dynamodb-table.cloudformation.yaml` in `ap-south-1` to activate live cloud accounts.
-2. Integrate **Open-Meteo** live corridor visibility APIs and **Leaflet + OpenStreetMap** interactive route maps.
-3. Connect **Amazon Bedrock** for live natural-language AI Mission Planning & Multilingual Copilot responses, plus **Amazon S3** ticket extraction.
+1. Connect **Amazon Bedrock** for live natural-language AI Mission Planning and English/Hindi/Marathi Travel Copilot conversations.
+2. Integrate **Amazon S3** presigned ticket uploads and structured PNR/PDF extraction on `/documents`.
+3. Provision live AWS Cognito + DynamoDB resources (`infra/dynamodb-table.cloudformation.yaml`) and connect first commercial rail/road routing APIs.
 
 ---
 
@@ -191,30 +191,30 @@ This living engineering report is updated on every meaningful push and audited a
 
 | # | Module | Classification | Notes |
 |---|---|---|---|
-| 01 | Intelligent Multimodal Journey Planner | `Simulated` (Sample catalog), `Requires external API`, `Tested` | 7-category terminal matching + `/plan` workspace |
-| 02 | Natural-Language AI Mission Planner | `Simulated` (Interactive Scenario B math `Completed`, `Tested`; NL parsing `Requires external API`) | Live Bedrock in Phase 3 |
-| 03 | Journey Digital Twin | `Completed` (UI + DynamoDB schema), `Simulated` (Sample corridor), `Requires external API` (Live feed) | `/dashboard` & `/live-journey` |
-| 04 | Predictive Connection Risk Engine | `Completed` (Deterministic core math), `Tested` | Live train feed in Phase 3 |
-| 05 | Intelligent Journey Recovery Engine | `Completed` (6-constraint validator + `/recovery`), `Simulated` (Sample options), `Tested` | Validates stop, departure, transfer, deadline, budget & seats |
-| 06 | Last Safe Decision Window | `Completed` (Dynamic per-option cutoff), `Tested` | Driven by departure, transfer, booking, reporting & uncertainty |
-| 07 | Sleep & Personal Schedule Optimization | `Completed` (Scenario B sleep/alarm/deadline simulator), `Tested` | Verified by `tests/hackathon-scenario-sim.test.ts` |
-| 08 | Reverse Journey Planning | `Completed` (Date-aware `arriveBy` filter & difference), `Tested` | Full graph solver in Phase 3 |
-| 09 | Interactive What-If Simulator | `Completed` (Scenario A & Scenario B workspaces), `Tested` | `/simulator` & `/demo` |
-| 10 | Winter Weather & Fog Intelligence | `Completed` (Classifier + `/weather` workspace), `Requires external API` (Open-Meteo), `Tested` | Live polling in Phase 3 |
-| 11 | Data Confidence & Reliability Engine | `Completed`, `Tested` | Human-friendly live/recent/older/offline states |
-| 12 | Journey Resilience Score | `Completed` (Deterministic composite index), `Tested` | Displayed across dashboard & journeys |
-| 13 | Multilingual AI Travel Copilot | `Simulated` (EN/HI/MR `/assistant` preview), `Requires external API` | Amazon Bedrock in Phase 3 |
-| 14 | Ticket & Travel Document Intelligence | `Planned`, `Requires external API` (S3 + OCR) | Honest status view on `/documents` |
-| 15 | Family & Group Journey Management | `In progress` (Group vehicle/seat calculator on `/groups` `Completed`, `Tested`; shared links `Planned`) | Phase 2B + Phase 3 |
-| 16 | Community Disruption Intelligence | `Simulated` (Preview on `/community`), `Planned` | Crowd moderation in Phase 3 |
-| 17 | Travel Financial Intelligence | `Completed` (DynamoDB Expense schema + Recharts pie + `/expenses`), `Tested` | Automated TDR filing in Phase 3 |
-| 18 | Smart Notifications & Offline Access | `In progress` (`/notifications` center + DynamoDB schema `Completed`; SNS `Requires external API`) | Phase 2B + Phase 3 |
-| 19 | Multi-Hop Interconnected Route Discovery | `Simulated` (Sample hub routes + stopover filter), `Requires external API`, `Tested` | Exact terminal matching verified |
-| 20 | Multimodal Transportation Comparison | `Completed` (`/routes` explorer + landing section), `Simulated` (Sample fares), `Tested` | 6 mode combinations |
-| 21 | Nearby Transportation Hub Discovery | `Completed` (Separated `nearbyAlternatives` with transfer time/cost), `Tested` | Verified by `tests/station-matching.test.ts` |
-| 22 | Door-to-Door Cost & Time Optimization | `Completed` (7 priorities in onboarding/settings + route ranking), `Tested` | Phase 1 + Phase 2B |
-| 23 | Live Transportation Data Aggregation | `Planned`, `Requires external API` | Phase 3 |
-| 24 | Shared Failure Detection for Backup Routes | `In progress` (`tracksSecondTrainDelay` modeled; corridor block correlation `Planned`) | Phase 3 |
-| 25 | Minimum Constraint Relaxation | `In progress` (Closest-option arrival/budget difference reporting `Completed`, `Tested`) | Phase 3 |
-| 26 | Stay Aboard vs. Intermediate Station Switching | `Completed` (Checkpoint reachability & early switch selection), `Simulated` (Sample route), `Tested` | Phase 1/2B |
-| 27 | Journey Change History & Explanation | `Completed` (DynamoDB History schema + Dashboard Recent Activity), `Tested` | Live selection updates in `/demo` |
+| 01 | Intelligent Multimodal Journey Planner | `Completed` (Engine + Map UI + Custom Pins), `Simulated` (Sample schedules), `Requires external API` (Live transit), `Tested` | `/plan` + 7-category terminal matching |
+| 02 | Natural-Language AI Mission Planner | `Completed` (Interactive Scenario B + Map), `Simulated` (Prompt preview), `Requires external API` (Bedrock), `Tested` | `/mission-planner` & `/demo` |
+| 03 | Journey Digital Twin | `Completed` (Synchronized Map + Timeline + DynamoDB schema), `Simulated` (Sample corridor), `Tested` | `/live-journey` & `/dashboard` |
+| 04 | Predictive Connection Risk Engine | `Completed`, `Tested` | Transfer + weather + freshness cushion |
+| 05 | Intelligent Journey Recovery Engine | `Completed` (Immutable schedules + boarding/cutoff + budget gate), `Simulated` (Sample options), `Tested` | `/recovery` & Scenario B |
+| 06 | Last Safe Decision Window | `Completed` (Dynamic per-option cutoff), `Tested` | Station, transfer, reporting & booking clocks |
+| 07 | Sleep & Personal Schedule Optimization | `Completed` (Home arrival, sleep block & wake-up planner), `Tested` | Scenario B |
+| 08 | Reverse Journey Planning | `Completed` (Date-aware `arriveBy` filter & shortfall), `Tested` | Full live graph in Phase 3B |
+| 09 | Interactive What-If Simulator | `Completed` (Scenario A & B + 9 stress presets + maps), `Tested` | `/simulator` & `/demo` |
+| 10 | Winter Weather & Fog Intelligence | `Completed` (**Live Open-Meteo API** + Risk Engine + `/weather`), `Tested` | Live current/hourly/7-day + route alignment |
+| 11 | Data Confidence & Reliability Engine | `Completed`, `Tested` | Live, cached, stale & unavailable states |
+| 12 | Journey Resilience Score | `Completed`, `Tested` | Composite corridor resilience index |
+| 13 | Multilingual AI Travel Copilot | `Simulated` (EN/HI/MR preview), `Requires external API` (Bedrock) | Phase 3B |
+| 14 | Ticket & Travel Document Intelligence | `Planned`, `Requires external API` (S3 + OCR) | Honest status on `/documents` |
+| 15 | Family & Group Journey Management | `In progress` (Per-seat vs shared-cab calculator `Completed`, `Tested`; live share links `Planned`) | `/groups` |
+| 16 | Community Disruption Intelligence | `Simulated` (Preview), `Planned` | `/community` |
+| 17 | Travel Financial Intelligence | `Completed` (Pre-selection budget guard, shortfall approval & Recharts ledger), `Tested` | Issue B verified |
+| 18 | Smart Notifications & Offline Access | `In progress` (`/notifications` + DynamoDB schema `Completed`; SNS `Requires external API`) | Phase 3B |
+| 19 | Multi-Hop Interconnected Route Discovery | `Completed` (Hub search), `Simulated` (Sample catalog), `Requires external API`, `Tested` | `/plan` |
+| 20 | Multimodal Transportation Comparison | `Completed` (`/routes` + Leaflet map), `Simulated` (Sample fares), `Tested` | 6 mode combinations |
+| 21 | Nearby Transportation Hub Discovery | `Completed` (Separated `nearbyAlternatives` + connectors), `Tested` | Verified WGS84 hubs |
+| 22 | Door-to-Door Cost & Time Optimization | `Completed` (8 filters in `/recovery` + 7 priorities), `Tested` | Phase 1–3A |
+| 23 | Live Transportation Data Aggregation | `Completed` (10-domain provider contracts; Weather & Geocoding **Live**; Transit `Requires external API`), `Tested` | `src/lib/providers/registry.ts` |
+| 24 | Shared Failure Detection for Backup Routes | `Completed` (`corridorDependencyGroup` & `isDependentAlternative` detection + `Independent only` filter), `Tested` | Verified in `phase3a-recovery-and-budget.test.ts` |
+| 25 | Minimum Constraint Relaxation | `Completed` (Exact budget shortfall approval + closest deadline difference), `Tested` | Issue B over-budget approval flow |
+| 26 | Stay Aboard vs. Intermediate Station Switching | `Completed` (`stayAboardComparison` in `/recovery` + map bypass), `Tested` | Verified in `phase3a-recovery-and-budget.test.ts` |
+| 27 | Journey Change History & Explanation | `Completed` (`segmentChangeReasons` + `/live-journey` change history), `Tested` | Explains every reconstructed segment |
