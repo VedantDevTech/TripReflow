@@ -2,7 +2,7 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Last Updated:** 2026-12-20 (IST — Phase 2B Complete: Station Matching, Cognito Auth, DynamoDB, Onboarding, SaaS Dashboard & Guest Judge Scenarios)
+**Last Updated:** 2026-12-20 (IST — Phase 3A In Progress: Recovery & Budget Corrections Verified)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -13,8 +13,9 @@ This living engineering report is updated on every meaningful push and audited a
 
 ## 1. Current Development Phase
 
-- **Phase 2B — Authentication, Onboarding, SaaS Dashboard, Guest Scenarios & Routing Corrections (`Completed` / `Verified` locally; live Cognito & DynamoDB traffic `Requires external API`)**
-- Preserved all Phase 1 + Nexa Audit + Phase 2A landing page sections, branding, design system, and regression tests while adding structured 7-category station matching, real Cognito + Google OAuth PKCE authentication architecture, 4-step personalized onboarding, a responsive collapsible SaaS dashboard across 17 workspace routes, persistent Light/Dark/System themes, Scenario A & B Guest Judge Workspace on `/demo`, typed DynamoDB single-table persistence, and setup documentation.
+- **Phase 3A — Live Weather, Interactive Geographical Maps, Recovery Corrections & Journey Intelligence (`In progress`)**
+  - **Milestone 1 (`Completed`, `Tested`):** Fixed both Nexa review findings on `f519b42` (Issue A: immutable scheduled departures, station exit + terminal transfer + walking + boarding buffer + booking cutoff reachability, on-demand vs. fixed-schedule separation; Issue B: pre-selection budget validation, over-budget auto-apply block, explicit approval gate) + Shared Failure Detection (`Module 24`) + Stay Aboard vs. Switch Early (`Module 26`). (`50/50` Vitest tests passing).
+  - **Milestones 2–9 (`In progress`):** Live Open-Meteo weather integration, Winter Weather Intelligence Engine, Leaflet + OpenStreetMap interactive maps, verified geographic coordinates + geocoding, `/weather`, `/live-journey`, `/recovery`, enhanced Founder Demo map, and 10-domain transportation provider interfaces.
 
 ---
 

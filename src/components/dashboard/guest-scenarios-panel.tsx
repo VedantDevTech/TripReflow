@@ -570,6 +570,8 @@ export function GuestScenariosPanel({
                     ...prev,
                     edmLateMinutes: Number(e.target.value),
                     applyRecommendedRecovery: false,
+                    approveOverBudget: false,
+                    selectedRecoveryOptionId: undefined,
                   }))
                 }
                 className="w-full accent-brand-royal"
@@ -598,6 +600,8 @@ export function GuestScenariosPanel({
                     ...prev,
                     fogTrainDelayMinutes: Number(e.target.value),
                     applyRecommendedRecovery: false,
+                    approveOverBudget: false,
+                    selectedRecoveryOptionId: undefined,
                   }))
                 }
                 className="w-full accent-brand-royal"
@@ -625,6 +629,7 @@ export function GuestScenariosPanel({
                   setHackathonInput((prev) => ({
                     ...prev,
                     budgetLimitINR: Number(e.target.value),
+                    approveOverBudget: false,
                   }))
                 }
                 className="w-full accent-brand-royal"
@@ -646,6 +651,8 @@ export function GuestScenariosPanel({
                       ...prev,
                       missedAlarm: e.target.checked,
                       applyRecommendedRecovery: false,
+                      approveOverBudget: false,
+                      selectedRecoveryOptionId: undefined,
                     }))
                   }
                   className="h-4 w-4 rounded border-input text-primary"
@@ -665,6 +672,8 @@ export function GuestScenariosPanel({
                       ...prev,
                       metroDisruption: e.target.checked,
                       applyRecommendedRecovery: false,
+                      approveOverBudget: false,
+                      selectedRecoveryOptionId: undefined,
                     }))
                   }
                   className="h-4 w-4 rounded border-input text-primary"
@@ -672,27 +681,151 @@ export function GuestScenariosPanel({
               </label>
             </div>
 
-            {(hackathonResult.canRecover ||
-              hackathonInput.applyRecommendedRecovery) && (
+            {/* Pre-Selection Budget & Trade-off Validation Card */}
+            {(hackathonResult.recommendedOption ||
+              hackathonResult.overBudgetApprovalOption) &&
+              !hackathonResult.appliedRecoveryOptionId && (
+                <div
+                  className={cn(
+                    "rounded-xl border p-3.5 text-xs space-y-2.5",
+                    hackathonResult.overBudgetApprovalOption
+                      ? "border-amber-500/45 bg-amber-500/10"
+                      : "border-primary/25 bg-primary/5"
+                  )}
+                >
+                  {(() => {
+                    const candidate =
+                      hackathonResult.recommendedOption ??
+                      hackathonResult.overBudgetApprovalOption!;
+                    return (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold">
+                            {candidate.exceedsBudget
+                              ? "Over-Budget Recovery Requires Explicit Approval"
+                              : "Pre-Selection Recovery Validation"}
+                          </span>
+                          <span className="rounded bg-card px-2 py-0.5 text-[10px] font-medium">
+                            {candidate.category === "fixed_schedule"
+                              ? "Fixed-Schedule"
+                              : "On-Demand Vehicle"}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-card/85 p-2.5">
+                          <div>
+                            <span className="block text-[10px] text-muted-foreground">
+                              Current / Alternative
+                            </span>
+                            <strong className="font-mono tabular-nums">
+                              {formatINR(candidate.currentJourneyCostINR)} →{" "}
+                              {formatINR(candidate.alternativeJourneyCostINR)}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-muted-foreground">
+                              Extra spend
+                            </span>
+                            <strong className="font-mono tabular-nums">
+                              {candidate.additionalExpenseINR >= 0
+                                ? `+${formatINR(candidate.additionalExpenseINR)}`
+                                : `-${formatINR(Math.abs(candidate.additionalExpenseINR))}`}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-muted-foreground">
+                              {candidate.exceedsBudget
+                                ? "Budget shortfall"
+                                : "Remaining budget"}
+                            </span>
+                            <strong
+                              className={cn(
+                                "font-mono tabular-nums",
+                                candidate.exceedsBudget
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              )}
+                            >
+                              {candidate.exceedsBudget
+                                ? `${formatINR(candidate.budgetShortfallINR)} over cap`
+                                : `${formatINR(candidate.remainingBudgetINR)} left`}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-muted-foreground">
+                              Time saved / Sleep delta
+                            </span>
+                            <strong className="font-mono tabular-nums">
+                              {candidate.timeSavedMinutes}m faster •{" "}
+                              {candidate.additionalSleepMinutes >= 0
+                                ? `+${candidate.additionalSleepMinutes}m`
+                                : `${candidate.additionalSleepMinutes}m`}{" "}
+                              sleep
+                            </strong>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+
+            {hackathonResult.appliedRecoveryOptionId ? (
               <Button
                 type="button"
-                variant={
-                  hackathonInput.applyRecommendedRecovery ? "midnight" : "default"
-                }
+                variant="midnight"
                 className="w-full"
                 onClick={() =>
                   setHackathonInput((prev) => ({
                     ...prev,
-                    applyRecommendedRecovery: !prev.applyRecommendedRecovery,
+                    applyRecommendedRecovery: false,
+                    approveOverBudget: false,
+                    selectedRecoveryOptionId: undefined,
                   }))
                 }
               >
                 <Sparkles className="h-4 w-4" />
-                {hackathonInput.applyRecommendedRecovery
-                  ? "Recovery Applied (Click to Revert)"
-                  : hackathonResult.recoveryLabel}
+                Recovery Applied (Click to Revert)
               </Button>
-            )}
+            ) : hackathonResult.canRecover ? (
+              <Button
+                type="button"
+                variant="default"
+                className="w-full"
+                onClick={() =>
+                  setHackathonInput((prev) => ({
+                    ...prev,
+                    applyRecommendedRecovery: true,
+                    approveOverBudget: false,
+                  }))
+                }
+              >
+                <Sparkles className="h-4 w-4" />
+                {hackathonResult.recoveryLabel}
+              </Button>
+            ) : hackathonResult.canRecoverWithBudgetApproval &&
+              hackathonResult.overBudgetApprovalOption ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border-amber-500/60 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+                onClick={() =>
+                  setHackathonInput((prev) => ({
+                    ...prev,
+                    applyRecommendedRecovery: true,
+                    approveOverBudget: true,
+                    selectedRecoveryOptionId:
+                      hackathonResult.overBudgetApprovalOption?.id,
+                  }))
+                }
+              >
+                <AlertTriangle className="h-4 w-4" />
+                Approve +{formatINR(
+                  hackathonResult.overBudgetApprovalOption.budgetShortfallINR
+                )}{" "}
+                Extra Spend &amp; Apply
+              </Button>
+            ) : null}
           </div>
 
           {/* Scenario B Output Timeline */}

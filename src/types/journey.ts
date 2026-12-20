@@ -47,7 +47,18 @@ export type LocationCategory =
   | "airport"
   | "metro_station"
   | "locality"
-  | "interchange";
+  | "interchange"
+  | "landmark"
+  | "educational_institution"
+  | "office"
+  | "hotel"
+  | "custom_pin";
+
+export type LocationDataSource =
+  | "verified_station_index"
+  | "approximate_demo_home"
+  | "open_meteo_geocoding"
+  | "user_custom_pin";
 
 export interface NearbyTerminalConnector {
   targetLocationId: string;
@@ -71,6 +82,11 @@ export interface StationHub {
   city: string;
   parentCityId: string;
   state: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  dataSource?: LocationDataSource;
+  isApproximateDemoLocation?: boolean;
   aliases: string[];
   supportedModes: TransportMode[];
   nearbyHubCodes?: string[];
@@ -284,6 +300,17 @@ export interface RecoveryAlternative {
   modes: TransportMode[];
   summary: string;
   applicableWhenStatuses: ConnectionRiskStatus[];
+  /** Shared failure correlation group (e.g., same feeder train or same ghat rail corridor) */
+  corridorDependencyGroup?: string;
+  /** True if this option still rides a disrupted primary feeder segment past an earlier switch */
+  usesDisruptedFeeder?: boolean;
+  /** Distinguish fixed-schedule departures from on-demand cab/auto legs */
+  scheduleType?: "fixed_schedule" | "on_demand_bridge";
+  additionalDistanceKm?: number;
+  transfersCount?: number;
+  restOpportunityMinutes?: number;
+  reliability?: ReliabilityTier;
+  bookingStatusLabel?: string;
   isIllustrativeDemo: true;
 }
 
@@ -322,6 +349,8 @@ export interface EvaluatedRecoveryAlternative {
   isFeasible: boolean;
   isRecommendedPrimary: boolean;
   passengers: number;
+  baseJourneyGroupCostINR: number;
+  alternativeTotalGroupCostINR: number;
   totalAdditionalCostINR: number;
   arrivalAtSwitchMinutes: number;
   arrivalAtSwitchFormatted: string;
@@ -330,6 +359,15 @@ export interface EvaluatedRecoveryAlternative {
   effectiveDestinationArrivalMinutes: number;
   effectiveDestinationArrivalFormatted: string;
   transferSlackMinutes: number;
+  timeSavedVsNextBestMinutes: number;
+  additionalDistanceKm: number;
+  transfersCount: number;
+  restOpportunityMinutes: number;
+  reliability: ReliabilityTier;
+  isDependentAlternative: boolean;
+  sharedFailureGroup: string | null;
+  sharedFailureWarning: string | null;
+  requiresExplicitBudgetApproval: boolean;
   decisionDeadlineMinutes: number;
   decisionDeadlineFormatted: string;
   minutesRemainingToDecide: number;
@@ -338,6 +376,20 @@ export interface EvaluatedRecoveryAlternative {
   infeasibilityNotes: string[];
   deadlineShortfallMinutes: number | null;
   budgetOverrunINR: number | null;
+}
+
+export interface StayAboardComparison {
+  stayAboardStationName: string;
+  stayAboardArrivalFormatted: string;
+  stayAboardTransferMarginMinutes: number;
+  stayAboardFeasibleForOriginalConnection: boolean;
+  stayAboardSummary: string;
+  switchEarlyAlternativeId: string | null;
+  switchEarlyStationName: string | null;
+  switchEarlyArrivalAtDestinationFormatted: string | null;
+  switchEarlyExtraCostINR: number | null;
+  recommendedStrategy: "stay_aboard" | "switch_early" | "rebook_from_terminal";
+  rationale: string;
 }
 
 export interface TransferSimulationInput {

@@ -13,6 +13,8 @@ import type {
   JourneyCheckpoint,
   RecoveryAlternative,
   RecoveryInfeasibilityReasonCode,
+  ReliabilityTier,
+  StayAboardComparison,
   WeatherCondition,
 } from "@/types/journey";
 
@@ -30,9 +32,17 @@ const FRESHNESS_UNCERTAINTY_MINUTES: Record<DataFreshness, number> = {
   insufficient: 18,
 };
 
-/**
- * Computes combined corridor & telemetry uncertainty buffer in minutes.
- */
+const BASE_JOURNEY_COST_PER_PASSENGER_INR = 2890;
+
+export type RecoveryCenterSortFilter =
+  | "recommended"
+  | "cheapest"
+  | "fastest"
+  | "most_reliable"
+  | "minimum_transfers"
+  | "shortest_distance"
+  | "maximum_rest";
+
 export function computeUncertaintyBufferMinutes(
   weather: WeatherCondition,
   freshness: DataFreshness
@@ -48,12 +58,16 @@ export interface RecoveryEvaluationParams {
   riskStatus: ConnectionRiskStatus;
   firstTrainDelayMinutes: number;
   secondTrainDelayMinutes?: number;
+  requiredTransferMinutes?: number;
+  scheduledPrimaryArrival24?: string;
+  scheduledPrimaryDeparture24?: string;
   weatherCondition: WeatherCondition;
   dataFreshness: DataFreshness;
   checkpoints?: JourneyCheckpoint[];
   currentPositionCode?: string;
   currentClockMinutes?: number;
   passengers?: number;
+  baseJourneyCostPerPassengerINR?: number;
   maxExtraBudgetINR?: number;
   destinationArrivalDeadlineMinutes?: number;
 }
@@ -63,24 +77,18 @@ export interface RecoveryEvaluationSummary {
   currentClockMinutes: number;
   uncertaintyBufferMinutes: number;
   feasibleAlternatives: EvaluatedRecoveryAlternative[];
+  overBudgetAlternatives: EvaluatedRecoveryAlternative[];
   infeasibleAlternatives: EvaluatedRecoveryAlternative[];
   allEvaluated: EvaluatedRecoveryAlternative[];
   primaryDecisionWindow: DecisionWindowEvaluation;
+  stayAboardComparison: StayAboardComparison;
 }
 
 /**
- * Module 05, Module 06 & Module 26:
- * Validates candidate recovery alternatives across all 6 operational constraints:
- * 1. Reachable intermediate stations (based on current journey checkpoint sequence)
- * 2. Departure feasibility (not already departed relative to current journey clock)
- * 3. Transfer + mandatory station/airport reporting lead constraints
- * 4. Destination arrival deadlines (including multi-day midnight rollovers)
- * 5. Passenger count & incremental budget ceiling (per-vehicle vs per-seat)
- * 6. Seat/berth inventory availability
- *
- * Simultaneously computes each alternative's dynamic Last Safe Decision Window
- * from: alternative departure, transfer duration, booking cutoff, reporting lead,
- * weather/telemetry uncertainty buffer, and current journey position.
+ * Module 05, Module 06, Module 24 & Module 26:
+ * Validates candidate recovery alternatives across operational constraints,
+ * detects shared failure / correlated feeder dependencies across backup routes,
+ * enforces strict pre-selection budget validation, and computes Stay Aboard vs Switch Early.
  */
 export function evaluateRecoveryOptions(
   params: RecoveryEvaluationParams
@@ -89,12 +97,16 @@ export function evaluateRecoveryOptions(
     alternatives,
     firstTrainDelayMinutes,
     secondTrainDelayMinutes = 0,
+    requiredTransferMinutes = 20,
+    scheduledPrimaryArrival24 = "09:30",
+    scheduledPrimaryDeparture24 = "10:30",
     weatherCondition,
     dataFreshness,
     checkpoints = [],
     currentPositionCode,
     currentClockMinutes: explicitClockMinutes,
     passengers: rawPassengers = 1,
+    baseJourneyCostPerPassengerINR = BASE_JOURNEY_COST_PER_PASSENGER_INR,
     maxExtraBudgetINR,
     destinationArrivalDeadlineMinutes,
   } = params;
@@ -106,6 +118,7 @@ export function evaluateRecoveryOptions(
     weatherCondition,
     dataFreshness
   );
+  const baseJourneyGroupCostINR = baseJourneyCostPerPassengerINR * passengers;
 
   const currentCheckpoint = resolveCurrentCheckpoint(
     checkpoints,
@@ -121,13 +134,23 @@ export function evaluateRecoveryOptions(
     typeof explicitClockMinutes === "number"
       ? Math.round(explicitClockMinutes)
       : currentCheckpoint
-      ? parseClockToMinutes(
-          currentCheckpoint.scheduledTime24,
-          currentCheckpoint.scheduledDayOffset ?? 0
-        ) + firstDelay
-      : parseClockToMinutes("07:25", 0) + firstDelay;
+        ? parseClockToMinutes(
+            currentCheckpoint.scheduledTime24,
+            currentCheckpoint.scheduledDayOffset ?? 0
+          ) + firstDelay
+        : parseClockToMinutes("07:25", 0) + firstDelay;
 
-  const evaluatedList: EvaluatedRecoveryAlternative[] = alternatives.map(
+  // Count how many candidate alternatives share each corridorDependencyGroup
+  const groupCounts = new Map<string, RecoveryAlternative[]>();
+  for (const alt of alternatives) {
+    if (alt.corridorDependencyGroup) {
+      const existing = groupCounts.get(alt.corridorDependencyGroup) ?? [];
+      existing.push(alt);
+      groupCounts.set(alt.corridorDependencyGroup, existing);
+    }
+  }
+
+  const rawEvaluated: EvaluatedRecoveryAlternative[] = alternatives.map(
     (alt) => {
       const arrivalAtSwitchMinutes =
         parseClockToMinutes(
@@ -137,6 +160,7 @@ export function evaluateRecoveryOptions(
 
       const downstreamDelay = alt.tracksSecondTrainDelay ? secondDelay : 0;
 
+      // Immutable scheduled departure unless shifted by downstream Train 2 delay when intercepting Train 2
       const effectiveAlternativeDepartureMinutes =
         parseClockToMinutes(
           alt.alternativeDeparture24,
@@ -155,8 +179,9 @@ export function evaluateRecoveryOptions(
       }
 
       const totalAdditionalCostINR = computeAlternativeGroupCost(alt, passengers);
+      const alternativeTotalGroupCostINR =
+        baseJourneyGroupCostINR + totalAdditionalCostINR;
 
-      // Required physical arrival at boarding gate/platform:
       const requiredSwitchDepartureMinutes =
         effectiveAlternativeDepartureMinutes -
         alt.transferDurationMinutes -
@@ -165,18 +190,14 @@ export function evaluateRecoveryOptions(
       const transferSlackMinutes =
         requiredSwitchDepartureMinutes - arrivalAtSwitchMinutes;
 
-      // Dynamic Last Safe Decision Window Clocks:
-      // 1. Booking cutoff minus uncertainty
       const bookingClock =
         effectiveAlternativeDepartureMinutes -
         alt.bookingCutoffMinutes -
         uncertaintyBufferMinutes;
-      // 2. Physical transfer + reporting initiation minus uncertainty
       const transferClock =
         requiredSwitchDepartureMinutes - uncertaintyBufferMinutes;
-      // 3. Intermediate station alighting commitment (must decide before reaching non-terminal switch point,
-      //    accounting for 5m coach-exit prep and half of corridor position uncertainty).
-      const isIntermediateStation = alt.switchingStationSequence < terminalSequence;
+      const isIntermediateStation =
+        alt.switchingStationSequence < terminalSequence;
       const stationAlightClock = isIntermediateStation
         ? arrivalAtSwitchMinutes - 5 - Math.ceil(uncertaintyBufferMinutes * 0.5)
         : Number.POSITIVE_INFINITY;
@@ -201,7 +222,6 @@ export function evaluateRecoveryOptions(
       let deadlineShortfallMinutes: number | null = null;
       let budgetOverrunINR: number | null = null;
 
-      // Check 1: Reachable intermediate station
       if (alt.switchingStationSequence < currentSequence) {
         infeasibilityCodes.push("unreachable_station");
         infeasibilityNotes.push(
@@ -211,7 +231,6 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      // Check 2: Alternative already departed
       if (effectiveAlternativeDepartureMinutes <= currentClockMinutes) {
         infeasibilityCodes.push("already_departed");
         infeasibilityNotes.push(
@@ -224,7 +243,6 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      // Check 3: Transfer & reporting constraint
       if (transferSlackMinutes < 0) {
         infeasibilityCodes.push("insufficient_transfer_or_reporting_time");
         infeasibilityNotes.push(
@@ -238,7 +256,6 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      // Check 4: Safe decision / booking cutoff passed (when physically not yet departed)
       if (
         minutesRemainingToDecide < 0 &&
         !infeasibilityCodes.includes("already_departed") &&
@@ -255,7 +272,6 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      // Check 5: Destination arrival deadline
       if (
         typeof destinationArrivalDeadlineMinutes === "number" &&
         effectiveDestinationArrivalMinutes > destinationArrivalDeadlineMinutes
@@ -273,7 +289,6 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      // Check 6: Budget constraint
       if (
         typeof maxExtraBudgetINR === "number" &&
         totalAdditionalCostINR > maxExtraBudgetINR
@@ -287,7 +302,6 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      // Check 7: Seat / inventory availability
       if (
         alt.seatAvailabilityStatus === "sold_out" ||
         alt.availableSeatsCount < passengers
@@ -311,13 +325,49 @@ export function evaluateRecoveryOptions(
         bindingConstraint = "expired";
       }
 
+      // Shared Failure Detection (Module 24):
+      // Flag if another alternative shares the exact same corridorDependencyGroup AND switches earlier,
+      // OR if this alternative stays on the disrupted feeder longer while sharing a target corridor.
+      const siblings = alt.corridorDependencyGroup
+        ? (groupCounts.get(alt.corridorDependencyGroup) ?? [])
+        : [];
+      const hasEarlierSiblingOnSameCorridor = siblings.some(
+        (other) =>
+          other.id !== alt.id &&
+          other.switchingStationSequence < alt.switchingStationSequence
+      );
+      const isSharedCorridorDuplicate = siblings.length > 1;
+      const isDependentAlternative =
+        hasEarlierSiblingOnSameCorridor ||
+        (Boolean(alt.usesDisruptedFeeder) && isSharedCorridorDuplicate);
+
+      let sharedFailureWarning: string | null = null;
+      if (hasEarlierSiblingOnSameCorridor) {
+        const earlier = siblings.find(
+          (o) => o.switchingStationSequence < alt.switchingStationSequence
+        );
+        sharedFailureWarning = `Correlated failure risk: shares ${
+          alt.corridorDependencyGroup
+        } with "${
+          earlier?.title ?? "an earlier switch"
+        }" while staying longer on the delayed feeder train.`;
+      } else if (alt.usesDisruptedFeeder && firstDelay >= 45) {
+        sharedFailureWarning =
+          "Rides the delayed feeder train all the way to the terminal—vulnerable if ghat/suburban congestion worsens.";
+      }
+
       const isFeasible = infeasibilityCodes.length === 0;
+      const onlyOverBudget =
+        infeasibilityCodes.length === 1 &&
+        infeasibilityCodes[0] === "exceeds_budget";
 
       return {
         alternative: alt,
         isFeasible,
         isRecommendedPrimary: false,
         passengers,
+        baseJourneyGroupCostINR,
+        alternativeTotalGroupCostINR,
         totalAdditionalCostINR,
         arrivalAtSwitchMinutes,
         arrivalAtSwitchFormatted: formatMinutesFromMidnight(
@@ -332,6 +382,15 @@ export function evaluateRecoveryOptions(
           effectiveDestinationArrivalMinutes
         ).fullLabel,
         transferSlackMinutes,
+        timeSavedVsNextBestMinutes: 0,
+        additionalDistanceKm: alt.additionalDistanceKm ?? 0,
+        transfersCount: alt.transfersCount ?? Math.max(1, alt.modes.length - 1),
+        restOpportunityMinutes: alt.restOpportunityMinutes ?? 360,
+        reliability: alt.reliability ?? "moderate",
+        isDependentAlternative,
+        sharedFailureGroup: alt.corridorDependencyGroup ?? null,
+        sharedFailureWarning,
+        requiresExplicitBudgetApproval: onlyOverBudget,
         decisionDeadlineMinutes,
         decisionDeadlineFormatted: formatMinutesFromMidnight(
           decisionDeadlineMinutes
@@ -346,22 +405,38 @@ export function evaluateRecoveryOptions(
     }
   );
 
-  // Rank feasible options by: earliest destination arrival tie-broken by lowest additional cost
-  const feasibleAlternatives = evaluatedList
-    .filter((item) => item.isFeasible)
-    .sort(
-      (a, b) =>
-        a.totalAdditionalCostINR - b.totalAdditionalCostINR ||
-        a.effectiveDestinationArrivalMinutes -
-          b.effectiveDestinationArrivalMinutes
-    );
+  // Compute timeSavedVsNextBestMinutes relative to the slowest feasible arrival
+  const feasibleRaw = rawEvaluated.filter((item) => item.isFeasible);
+  const latestFeasibleArrival =
+    feasibleRaw.length > 0
+      ? Math.max(...feasibleRaw.map((f) => f.effectiveDestinationArrivalMinutes))
+      : 0;
+  for (const item of rawEvaluated) {
+    if (item.isFeasible && latestFeasibleArrival > 0) {
+      item.timeSavedVsNextBestMinutes = Math.max(
+        0,
+        latestFeasibleArrival - item.effectiveDestinationArrivalMinutes
+      );
+    }
+  }
+
+  // Prioritize genuinely independent options ahead of correlated dependent duplicates,
+  // then lowest additional cost, then earliest destination arrival.
+  const feasibleAlternatives = feasibleRaw.sort(
+    (a, b) =>
+      Number(a.isDependentAlternative) - Number(b.isDependentAlternative) ||
+      a.totalAdditionalCostINR - b.totalAdditionalCostINR ||
+      a.effectiveDestinationArrivalMinutes -
+        b.effectiveDestinationArrivalMinutes
+  );
 
   if (feasibleAlternatives[0]) {
     feasibleAlternatives[0].isRecommendedPrimary = true;
   }
 
-  const infeasibleAlternatives = evaluatedList.filter(
-    (item) => !item.isFeasible
+  const infeasibleAlternatives = rawEvaluated.filter((item) => !item.isFeasible);
+  const overBudgetAlternatives = infeasibleAlternatives.filter(
+    (item) => item.requiresExplicitBudgetApproval
   );
 
   const primaryDecisionWindow = buildPrimaryDecisionWindow({
@@ -371,15 +446,182 @@ export function evaluateRecoveryOptions(
     uncertaintyBufferMinutes,
   });
 
+  // Stay Aboard vs Switch Early comparison (Module 26)
+  const primaryArrivalMin =
+    parseClockToMinutes(scheduledPrimaryArrival24, 0) + firstDelay;
+  const primaryDepartureMin =
+    parseClockToMinutes(scheduledPrimaryDeparture24, 0) + secondDelay;
+  const stayAboardMargin =
+    primaryDepartureMin - primaryArrivalMin - requiredTransferMinutes;
+  const stayAboardFeasible = stayAboardMargin >= 0;
+
+  const earlySwitchCandidate =
+    feasibleAlternatives.find(
+      (f) => f.alternative.switchingStationSequence < terminalSequence
+    ) ?? null;
+
+  let recommendedStrategy: StayAboardComparison["recommendedStrategy"] =
+    "stay_aboard";
+  let rationale = `Staying aboard reaches Mumbai Terminal with ${stayAboardMargin}m beyond platform transfer time—no paid switch needed.`;
+
+  if (!stayAboardFeasible) {
+    if (earlySwitchCandidate) {
+      recommendedStrategy = "switch_early";
+      rationale = `Staying aboard reaches Mumbai Terminal at ${
+        formatMinutesFromMidnight(primaryArrivalMin).time12h
+      } and misses Train 2 by ${Math.abs(
+        stayAboardMargin
+      )}m. Switching early at ${
+        earlySwitchCandidate.alternative.switchingPoint
+      } (+${formatINR(
+        earlySwitchCandidate.totalAdditionalCostINR
+      )}) reaches New Delhi at ${
+        earlySwitchCandidate.effectiveDestinationArrivalFormatted
+      }.`;
+    } else {
+      recommendedStrategy = "rebook_from_terminal";
+      rationale = `Original connection is missed by ${Math.abs(
+        stayAboardMargin
+      )}m and intermediate switches have passed—rebook the next independent departure from Mumbai Terminal.`;
+    }
+  } else if (stayAboardMargin < 12 && earlySwitchCandidate) {
+    recommendedStrategy = "switch_early";
+    rationale = `Staying aboard leaves only ${stayAboardMargin}m buffer in ${weatherCondition.replace(
+      "_",
+      " "
+    )} conditions; switching early at ${
+      earlySwitchCandidate.alternative.switchingPoint
+    } provides a safer ${earlySwitchCandidate.transferSlackMinutes}m transfer margin.`;
+  }
+
+  const stayAboardComparison: StayAboardComparison = {
+    stayAboardStationName: "Mumbai Terminal (MMCT)",
+    stayAboardArrivalFormatted:
+      formatMinutesFromMidnight(primaryArrivalMin).fullLabel,
+    stayAboardTransferMarginMinutes: stayAboardMargin,
+    stayAboardFeasibleForOriginalConnection: stayAboardFeasible,
+    stayAboardSummary: stayAboardFeasible
+      ? `${stayAboardMargin}m transfer margin remaining at Mumbai Terminal`
+      : `Misses Mumbai Terminal connection by ${Math.abs(stayAboardMargin)}m`,
+    switchEarlyAlternativeId: earlySwitchCandidate?.alternative.id ?? null,
+    switchEarlyStationName:
+      earlySwitchCandidate?.alternative.switchingPoint ?? null,
+    switchEarlyArrivalAtDestinationFormatted:
+      earlySwitchCandidate?.effectiveDestinationArrivalFormatted ?? null,
+    switchEarlyExtraCostINR:
+      earlySwitchCandidate?.totalAdditionalCostINR ?? null,
+    recommendedStrategy,
+    rationale,
+  };
+
   return {
     currentPosition: currentCheckpoint,
     currentClockMinutes,
     uncertaintyBufferMinutes,
     feasibleAlternatives,
+    overBudgetAlternatives,
     infeasibleAlternatives,
     allEvaluated: [...feasibleAlternatives, ...infeasibleAlternatives],
     primaryDecisionWindow,
+    stayAboardComparison,
   };
+}
+
+const RELIABILITY_RANK: Record<ReliabilityTier, number> = {
+  high: 3,
+  moderate: 2,
+  variable: 1,
+};
+
+/**
+ * Filters and sorts evaluated recovery options for `/recovery` across all 8 required criteria:
+ * Cheapest, Fastest, Most reliable, Minimum transfers, Shortest distance, Maximum rest,
+ * Within budget, and Before deadline.
+ */
+export function filterAndSortRecoveryAlternatives(params: {
+  evaluated: EvaluatedRecoveryAlternative[];
+  sortBy: RecoveryCenterSortFilter;
+  withinBudgetOnly?: boolean;
+  beforeDeadlineOnly?: boolean;
+  independentOnly?: boolean;
+}): EvaluatedRecoveryAlternative[] {
+  const {
+    evaluated,
+    sortBy,
+    withinBudgetOnly = false,
+    beforeDeadlineOnly = false,
+    independentOnly = false,
+  } = params;
+
+  const filtered = evaluated.filter((item) => {
+    if (
+      withinBudgetOnly &&
+      item.infeasibilityCodes.includes("exceeds_budget")
+    ) {
+      return false;
+    }
+    if (
+      beforeDeadlineOnly &&
+      item.infeasibilityCodes.includes("exceeds_arrival_deadline")
+    ) {
+      return false;
+    }
+    if (independentOnly && item.isDependentAlternative) {
+      return false;
+    }
+    return true;
+  });
+
+  return [...filtered].sort((a, b) => {
+    // Always keep feasible options ahead of expired/unreachable options unless user is inspecting infeasible ones
+    if (a.isFeasible !== b.isFeasible) {
+      return a.isFeasible ? -1 : 1;
+    }
+
+    switch (sortBy) {
+      case "cheapest":
+        return (
+          a.totalAdditionalCostINR - b.totalAdditionalCostINR ||
+          Number(a.isDependentAlternative) - Number(b.isDependentAlternative)
+        );
+      case "fastest":
+        return (
+          a.effectiveDestinationArrivalMinutes -
+            b.effectiveDestinationArrivalMinutes ||
+          Number(a.isDependentAlternative) - Number(b.isDependentAlternative)
+        );
+      case "most_reliable":
+        return (
+          Number(a.isDependentAlternative) - Number(b.isDependentAlternative) ||
+          RELIABILITY_RANK[b.reliability] - RELIABILITY_RANK[a.reliability] ||
+          b.transferSlackMinutes - a.transferSlackMinutes
+        );
+      case "minimum_transfers":
+        return (
+          a.transfersCount - b.transfersCount ||
+          a.totalAdditionalCostINR - b.totalAdditionalCostINR
+        );
+      case "shortest_distance":
+        return (
+          a.additionalDistanceKm - b.additionalDistanceKm ||
+          a.effectiveDestinationArrivalMinutes -
+            b.effectiveDestinationArrivalMinutes
+        );
+      case "maximum_rest":
+        return (
+          b.restOpportunityMinutes - a.restOpportunityMinutes ||
+          a.totalAdditionalCostINR - b.totalAdditionalCostINR
+        );
+      case "recommended":
+      default:
+        return (
+          Number(a.isDependentAlternative) - Number(b.isDependentAlternative) ||
+          a.totalAdditionalCostINR - b.totalAdditionalCostINR ||
+          a.effectiveDestinationArrivalMinutes -
+            b.effectiveDestinationArrivalMinutes
+        );
+    }
+  });
 }
 
 function buildPrimaryDecisionWindow(params: {
@@ -406,8 +648,8 @@ function buildPrimaryDecisionWindow(params: {
       primaryFeasible.bindingConstraint === "booking_cutoff"
         ? `${primaryFeasible.alternative.bookingCutoffMinutes}m booking cutoff`
         : primaryFeasible.bindingConstraint === "transfer_and_reporting"
-        ? `${primaryFeasible.alternative.transferDurationMinutes}m transfer + ${primaryFeasible.alternative.reportingLeadMinutes}m reporting`
-        : `arrival at ${primaryFeasible.alternative.switchingStationCode}`;
+          ? `${primaryFeasible.alternative.transferDurationMinutes}m transfer + ${primaryFeasible.alternative.reportingLeadMinutes}m reporting`
+          : `arrival at ${primaryFeasible.alternative.switchingStationCode}`;
 
     return {
       alternativeId: primaryFeasible.alternative.id,
@@ -448,7 +690,7 @@ function buildPrimaryDecisionWindow(params: {
     summaryNote:
       infeasibleAlternatives.length === 0
         ? "No backup routes listed for this journey."
-        : "Listed backup options have already departed, passed your current stop, or run out of seats.",
+        : "Listed backup options have already departed, passed your current stop, exceeded your budget, or run out of seats.",
   };
 }
 
@@ -476,15 +718,15 @@ function resolveCurrentCheckpoint(
   return found ?? checkpoints[0] ?? null;
 }
 
-/**
- * Convenience helper returning feasible `RecoveryAlternative` records ranked by lowest group cost.
- */
 export function rankRecoveryAlternatives(
   alternatives: RecoveryAlternative[],
   status: ConnectionRiskStatus,
   maxExtraBudgetINR?: number,
   context?: Partial<
-    Omit<RecoveryEvaluationParams, "alternatives" | "riskStatus" | "maxExtraBudgetINR">
+    Omit<
+      RecoveryEvaluationParams,
+      "alternatives" | "riskStatus" | "maxExtraBudgetINR"
+    >
   >
 ): RecoveryAlternative[] {
   const summary = evaluateRecoveryOptions({
@@ -501,7 +743,8 @@ export function rankRecoveryAlternatives(
     currentClockMinutes: context?.currentClockMinutes,
     passengers: context?.passengers ?? 1,
     maxExtraBudgetINR,
-    destinationArrivalDeadlineMinutes: context?.destinationArrivalDeadlineMinutes,
+    destinationArrivalDeadlineMinutes:
+      context?.destinationArrivalDeadlineMinutes,
   });
 
   return summary.feasibleAlternatives.map((item) => item.alternative);

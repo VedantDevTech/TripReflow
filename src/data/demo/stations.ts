@@ -8,6 +8,11 @@ export const LOCATION_CATEGORY_LABELS: Record<LocationCategory, string> = {
   metro_station: "Metro Station",
   locality: "Locality",
   interchange: "Transit Interchange",
+  landmark: "Landmark",
+  educational_institution: "Campus / University",
+  office: "Office / Venue",
+  hotel: "Hotel / Stay",
+  custom_pin: "Custom Map Pin",
 };
 
 export const DEMO_STATIONS: StationHub[] = [
