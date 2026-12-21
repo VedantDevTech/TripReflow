@@ -6,6 +6,7 @@ import {
   getTemporarySessionAccountState,
 } from "@/lib/auth/session";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import { isDynamoUnavailableError } from "@/lib/db/errors";
 
 export const metadata: Metadata = {
   title: "Personalize Your Travel Setup",
@@ -28,15 +29,26 @@ export default async function OnboardingPage({
   let initialHomeCity = "Pune";
   let alreadyCompleted = session.onboardingCompleted;
 
-  if (dynamoTravelRepository.isConfigured) {
-    const existing = await dynamoTravelRepository.getUserProfile(session.sub);
-    if (existing?.homeCity) {
-      initialHomeCity = existing.homeCity;
+  let dynamoAvailable = dynamoTravelRepository.isConfigured;
+  if (dynamoAvailable) {
+    try {
+      const existing = await dynamoTravelRepository.getUserProfile(session.sub);
+      if (existing?.homeCity) {
+        initialHomeCity = existing.homeCity;
+      }
+      if (existing?.onboardingCompleted) {
+        alreadyCompleted = true;
+      }
+    } catch (err) {
+      if (isDynamoUnavailableError(err)) {
+        dynamoAvailable = false;
+      } else {
+        throw err;
+      }
     }
-    if (existing?.onboardingCompleted) {
-      alreadyCompleted = true;
-    }
-  } else {
+  }
+
+  if (!dynamoAvailable) {
     const tempState = await getTemporarySessionAccountState(session.sub);
     if (tempState?.profile?.homeCity) {
       initialHomeCity = tempState.profile.homeCity;
@@ -55,7 +67,7 @@ export default async function OnboardingPage({
       initialName={session.name}
       initialEmail={session.email}
       initialHomeCity={initialHomeCity}
-      dynamoConfigured={dynamoTravelRepository.isConfigured}
+      dynamoConfigured={dynamoAvailable}
     />
   );
 }

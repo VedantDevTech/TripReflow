@@ -138,13 +138,18 @@ export function getServerDynamoConfig() {
     : undefined;
 
   const hasIamExecutionContext =
+    process.env.AWS_USE_IAM_ROLE === "true" ||
     Boolean(process.env.AWS_EXECUTION_ENV) ||
     Boolean(process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI) ||
     Boolean(process.env.AWS_WEB_IDENTITY_TOKEN_FILE) ||
     isConfiguredValue(process.env.AWS_ACCESS_KEY_ID) ||
+    isConfiguredValue(process.env.AWS_PROFILE) ||
     Boolean(endpoint);
 
-  const isReady = isConfiguredValue(mainTableName) && hasIamExecutionContext;
+  const isReady =
+    process.env.DYNAMODB_DISABLED !== "true" &&
+    isConfiguredValue(mainTableName) &&
+    hasIamExecutionContext;
 
   return {
     region,

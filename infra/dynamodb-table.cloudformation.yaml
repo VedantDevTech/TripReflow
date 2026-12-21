@@ -1,23 +1,39 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  TripReflow Phase 2B — Single-Table Amazon DynamoDB Provisioning Template.
-  DO NOT DEPLOY WITHOUT EXPLICIT OWNER AUTHORIZATION.
+  TripReflow — Single-Table Amazon DynamoDB (PAY_PER_REQUEST On-Demand) +
+  Optional Least-Privilege EC2 IAM Instance Role & Policy.
+  DO NOT DEPLOY AUTOMATICALLY — Deploy manually only with explicit owner approval.
 
 Parameters:
   EnvironmentName:
     Type: String
-    Default: dev
+    Default: prod
     AllowedValues:
       - dev
       - staging
       - prod
+    Description: Deployment tier suffix for naming and deletion protection.
+
+  CreateEc2InstanceProfile:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Set to "true" to also create an EC2 IAM Role and Instance Profile scoped strictly to this DynamoDB table.
+
+Conditions:
+  IsProduction: !Equals [!Ref EnvironmentName, "prod"]
+  ShouldCreateEc2Role: !Equals [!Ref CreateEc2InstanceProfile, "true"]
 
 Resources:
   TripReflowMainTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
     Properties:
       TableName: !Sub "tripreflow-main-${EnvironmentName}"
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: !If [IsProduction, true, false]
       SSESpecification:
         SSEEnabled: true
       PointInTimeRecoverySpecification:
@@ -48,11 +64,64 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: ttlEpochSeconds
         Enabled: true
+      Tags:
+        - Key: Project
+          Value: TripReflow
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  TripReflowDynamoAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub "tripreflow-dynamodb-access-${EnvironmentName}"
+      Description: Least-privilege DynamoDB single-table access for TripReflow EC2 server
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TripReflowSingleTableCrudAndQuery
+            Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:DeleteItem
+              - dynamodb:Query
+              - dynamodb:BatchWriteItem
+              - dynamodb:DescribeTable
+            Resource:
+              - !GetAtt TripReflowMainTable.Arn
+              - !Sub "${TripReflowMainTable.Arn}/index/GSI1"
+
+  TripReflowEc2Role:
+    Type: AWS::IAM::Role
+    Condition: ShouldCreateEc2Role
+    Properties:
+      RoleName: !Sub "tripreflow-ec2-role-${EnvironmentName}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref TripReflowDynamoAccessPolicy
+
+  TripReflowEc2InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: ShouldCreateEc2Role
+    Properties:
+      InstanceProfileName: !Sub "tripreflow-ec2-profile-${EnvironmentName}"
+      Roles:
+        - !Ref TripReflowEc2Role
 
 Outputs:
   MainTableName:
-    Description: DynamoDB table name for DYNAMODB_MAIN_TABLE
+    Description: Set as DYNAMODB_MAIN_TABLE in .env.production
     Value: !Ref TripReflowMainTable
   MainTableArn:
-    Description: ARN for least-privilege IAM policy scoping
+    Description: DynamoDB Table ARN
     Value: !GetAtt TripReflowMainTable.Arn
+  ManagedPolicyArn:
+    Description: Least-privilege IAM Managed Policy ARN to attach to your EC2 Role
+    Value: !Ref TripReflowDynamoAccessPolicy

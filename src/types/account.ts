@@ -1,5 +1,6 @@
 import type {
   ConnectionRiskStatus,
+  LocationCategory,
   ReliabilityTier,
   TransportMode,
   TravelPreference,
@@ -8,10 +9,17 @@ import type {
 export type SupportedLanguageCode = "en-IN" | "hi-IN" | "mr-IN";
 export type ThemePreference = "light" | "dark" | "system";
 export type WalkingPacePreference = "relaxed" | "standard" | "brisk";
-export type LuggagePreference = "cabin_light" | "medium_trolley" | "heavy_family";
-export type JourneyPriorityOption =
-  | TravelPreference
-  | "most_reliable";
+export type LuggagePreference =
+  | "cabin_light"
+  | "medium_trolley"
+  | "heavy_family";
+export type JourneyPriorityOption = TravelPreference | "most_reliable";
+export type SavedJourneyLifecycleStatus =
+  | "saved"
+  | "upcoming"
+  | "active"
+  | "completed"
+  | "disrupted";
 
 export interface AccessibilityPreferences {
   stepFreeAccess: boolean;
@@ -72,7 +80,8 @@ export interface TravelPreferencesRecord {
 }
 
 /**
- * 3. Saved Journey Entity (`PK = USER#<sub>`, `SK = JOURNEY#<journeyId>`)
+ * 3. Saved / Upcoming / Completed Journey Entity (`PK = USER#<sub>`, `SK = JOURNEY#<journeyId>`)
+ * Indexed on `GSI1` (`GSI1PK = USER#<sub>#STATUS#<status>`, `GSI1SK = DEP#<departureDateISO>#<departureTime24>#<journeyId>`)
  */
 export interface SavedJourneyRecord {
   ownerSub: string;
@@ -86,7 +95,7 @@ export interface SavedJourneyRecord {
   departureTime24: string;
   arrivalDateISO: string;
   arrivalTime24: string;
-  status: "upcoming" | "active" | "completed" | "disrupted";
+  status: SavedJourneyLifecycleStatus;
   riskStatus: ConnectionRiskStatus;
   remainingTransferBufferMinutes: number;
   estimatedTotalExpenseINR: number;
@@ -142,10 +151,62 @@ export interface SavedRecoveryAlternativeRecord {
   modes: TransportMode[];
   isSelected: boolean;
   summary: string;
+  savedAtISO?: string;
 }
 
 /**
- * 6. Traveller Notification Entity (`PK = USER#<sub>`, `SK = NOTIF#<createdAtISO>#<notifId>`)
+ * 6. Recent Search Entity (`PK = USER#<sub>`, `SK = SEARCH#<searchedAtISO>#<searchId>`)
+ */
+export interface RecentSearchRecord {
+  ownerSub: string;
+  searchId: string;
+  originCode: string;
+  originName: string;
+  destinationCode: string;
+  destinationName: string;
+  intermediateStopCodes: string[];
+  departureDateISO: string;
+  departureTime24: string;
+  passengers: number;
+  preference: JourneyPriorityOption;
+  modeFilter: string;
+  searchedAtISO: string;
+  ttlEpochSeconds?: number;
+}
+
+/**
+ * 7. Favourite Destination Entity (`PK = USER#<sub>`, `SK = FAVDEST#<locationId>`)
+ */
+export interface FavouriteDestinationRecord {
+  ownerSub: string;
+  locationId: string;
+  name: string;
+  city: string;
+  stationCode?: string;
+  category: LocationCategory;
+  tag: "home" | "work" | "frequent" | "custom";
+  notes?: string;
+  createdAtISO: string;
+  updatedAtISO: string;
+}
+
+/**
+ * 8. Notification Preferences Entity (`PK = USER#<sub>`, `SK = NOTIF_PREFS`)
+ */
+export interface NotificationPreferencesRecord {
+  ownerSub: string;
+  settings: NotificationSettings;
+  alertEmail?: string;
+  alertPhoneE164?: string;
+  smsConsentGranted: boolean;
+  smsConsentTimestampISO?: string;
+  quietHoursStart24: string;
+  quietHoursEnd24: string;
+  updatedAtISO: string;
+}
+
+/**
+ * 9. Traveller Notification Entity (`PK = USER#<sub>`, `SK = NOTIF#<createdAtISO>#<notifId>`)
  */
 export interface TravellerNotificationRecord {
   ownerSub: string;
@@ -156,30 +217,60 @@ export interface TravellerNotificationRecord {
     | "connection_risk"
     | "alternative_available"
     | "departure_reminder"
-    | "sleep_impact";
+    | "sleep_impact"
+    | "deadline_warning"
+    | "decision_window";
   severity: "info" | "warning" | "critical";
   title: string;
   message: string;
   isRead: boolean;
+  deduplicationKey?: string;
   createdAtISO: string;
+  ttlEpochSeconds?: number;
 }
 
 /**
- * 7. Travel Expense Entity (`PK = USER#<sub>`, `SK = EXPENSE#<dateISO>#<expenseId>`)
+ * 10. Travel Expense Entity (`PK = USER#<sub>`, `SK = EXPENSE#<dateISO>#<expenseId>`)
  */
 export interface TravelExpenseRecord {
   ownerSub: string;
   expenseId: string;
   journeyId?: string;
-  category: "rail" | "flight" | "bus" | "metro" | "local_cab_auto" | "recovery_delta";
+  category:
+    | "rail"
+    | "flight"
+    | "bus"
+    | "metro"
+    | "local_cab_auto"
+    | "recovery_delta";
   label: string;
   amountINR: number;
   incurredDateISO: string;
   isRefundEligible?: boolean;
+  createdAtISO?: string;
 }
 
 /**
- * 8. Journey History / Audit Event Entity (`PK = USER#<sub>`, `SK = HISTORY#<journeyId>#<ts>#<eventId>`)
+ * 11. Emergency Contact Entity with Mandatory User Consent (`PK = USER#<sub>`, `SK = EMERGENCY_CONTACT#<contactId>`)
+ */
+export interface EmergencyContactRecord {
+  ownerSub: string;
+  contactId: string;
+  contactName: string;
+  relationship: string;
+  phoneE164: string;
+  email?: string;
+  notifyOnSevereDisruption: boolean;
+  notifyOnMissedLastConnection: boolean;
+  consentGranted: boolean;
+  consentStatement: string;
+  consentTimestampISO: string;
+  createdAtISO: string;
+  updatedAtISO: string;
+}
+
+/**
+ * 12. Journey History / Audit Event Entity (`PK = USER#<sub>`, `SK = HISTORY#<journeyId>#<ts>#<eventId>`)
  */
 export interface JourneyHistoryEventRecord {
   ownerSub: string;
@@ -212,6 +303,12 @@ export interface TravelDataRepository {
     prefs: Omit<TravelPreferencesRecord, "ownerSub" | "updatedAtISO">
   ): Promise<TravelPreferencesRecord>;
   listJourneys(callerSub: string): Promise<SavedJourneyRecord[]>;
+  listJourneysByStatus(
+    callerSub: string,
+    status: SavedJourneyLifecycleStatus
+  ): Promise<SavedJourneyRecord[]>;
+  listUpcomingJourneys(callerSub: string): Promise<SavedJourneyRecord[]>;
+  listCompletedJourneys(callerSub: string): Promise<SavedJourneyRecord[]>;
   getJourneyWithDetails(
     callerSub: string,
     journeyId: string
@@ -225,8 +322,77 @@ export interface TravelDataRepository {
     journey: Omit<SavedJourneyRecord, "ownerSub" | "createdAtISO" | "updatedAtISO">,
     segments: Omit<JourneySegmentRecord, "ownerSub">[]
   ): Promise<SavedJourneyRecord>;
+  updateJourneyStatus(
+    callerSub: string,
+    journeyId: string,
+    status: SavedJourneyLifecycleStatus
+  ): Promise<SavedJourneyRecord | null>;
   deleteJourney(callerSub: string, journeyId: string): Promise<void>;
+  recordRecentSearch(
+    callerSub: string,
+    search: Omit<RecentSearchRecord, "ownerSub" | "searchedAtISO" | "ttlEpochSeconds">
+  ): Promise<RecentSearchRecord>;
+  listRecentSearches(
+    callerSub: string,
+    limit?: number
+  ): Promise<RecentSearchRecord[]>;
+  upsertFavouriteDestination(
+    callerSub: string,
+    favourite: Omit<
+      FavouriteDestinationRecord,
+      "ownerSub" | "createdAtISO" | "updatedAtISO"
+    >
+  ): Promise<FavouriteDestinationRecord>;
+  listFavouriteDestinations(
+    callerSub: string
+  ): Promise<FavouriteDestinationRecord[]>;
+  removeFavouriteDestination(
+    callerSub: string,
+    locationId: string
+  ): Promise<void>;
+  saveRecoveryAlternative(
+    callerSub: string,
+    alternative: Omit<SavedRecoveryAlternativeRecord, "ownerSub" | "savedAtISO">
+  ): Promise<SavedRecoveryAlternativeRecord>;
+  listSavedRecoveryAlternatives(
+    callerSub: string,
+    journeyId?: string
+  ): Promise<SavedRecoveryAlternativeRecord[]>;
+  deleteRecoveryAlternative(
+    callerSub: string,
+    journeyId: string,
+    alternativeId: string
+  ): Promise<void>;
+  getNotificationPreferences(
+    callerSub: string
+  ): Promise<NotificationPreferencesRecord | null>;
+  upsertNotificationPreferences(
+    callerSub: string,
+    prefs: Omit<NotificationPreferencesRecord, "ownerSub" | "updatedAtISO">
+  ): Promise<NotificationPreferencesRecord>;
+  saveNotification(
+    callerSub: string,
+    notification: Omit<TravellerNotificationRecord, "ownerSub">
+  ): Promise<TravellerNotificationRecord>;
   listNotifications(callerSub: string): Promise<TravellerNotificationRecord[]>;
+  recordTravelExpense(
+    callerSub: string,
+    expense: Omit<TravelExpenseRecord, "ownerSub" | "createdAtISO">
+  ): Promise<TravelExpenseRecord>;
   listExpenses(callerSub: string): Promise<TravelExpenseRecord[]>;
+  deleteTravelExpense(
+    callerSub: string,
+    incurredDateISO: string,
+    expenseId: string
+  ): Promise<void>;
+  upsertEmergencyContact(
+    callerSub: string,
+    contact: Omit<
+      EmergencyContactRecord,
+      "ownerSub" | "createdAtISO" | "updatedAtISO"
+    >
+  ): Promise<EmergencyContactRecord>;
+  listEmergencyContacts(callerSub: string): Promise<EmergencyContactRecord[]>;
+  deleteEmergencyContact(callerSub: string, contactId: string): Promise<void>;
   listJourneyHistory(callerSub: string): Promise<JourneyHistoryEventRecord[]>;
 }

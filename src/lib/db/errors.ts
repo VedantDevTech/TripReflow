@@ -2,7 +2,9 @@ export class UnauthorizedOwnershipError extends Error {
   public readonly statusCode = 403;
   public readonly code = "UNAUTHORIZED_OWNERSHIP";
 
-  constructor(message = "Access denied: resource does not belong to the authenticated account.") {
+  constructor(
+    message = "Access denied: resource does not belong to the authenticated account."
+  ) {
     super(message);
     this.name = "UnauthorizedOwnershipError";
   }
@@ -30,6 +32,34 @@ export class AuthNotConfiguredError extends Error {
     super(message);
     this.name = "AuthNotConfiguredError";
   }
+}
+
+export class ConsentRequiredError extends Error {
+  public readonly statusCode = 400;
+  public readonly code = "CONSENT_REQUIRED";
+
+  constructor(
+    message = "Explicit user consent is required before saving emergency contact details."
+  ) {
+    super(message);
+    this.name = "ConsentRequiredError";
+  }
+}
+
+/**
+ * Identifies unconfigured or unprovisioned DynamoDB states so login/onboarding
+ * can fall back to honest session-only storage without crashing.
+ */
+export function isDynamoUnavailableError(err: unknown): boolean {
+  if (err instanceof DatabaseNotConfiguredError) return true;
+  if (typeof err !== "object" || err === null) return false;
+  const name =
+    "name" in err ? String((err as { name?: unknown }).name) : "";
+  return (
+    name === "ResourceNotFoundException" ||
+    name === "CredentialsProviderError" ||
+    name === "UnrecognizedClientException"
+  );
 }
 
 /**

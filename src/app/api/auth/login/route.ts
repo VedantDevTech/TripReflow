@@ -15,6 +15,7 @@ import {
   verifyMutatingRequestSecurity,
 } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import { isDynamoUnavailableError } from "@/lib/db/errors";
 import { loginFormSchema } from "@/lib/validation/schemas";
 
 export async function POST(request: Request) {
@@ -69,15 +70,25 @@ export async function POST(request: Request) {
     let onboardingCompleted = false;
     let resolvedDisplayName = verified.name;
 
+    let usedDynamo = false;
     if (dynamoTravelRepository.isConfigured) {
-      const existingProfile = await dynamoTravelRepository.getUserProfile(
-        verified.sub
-      );
-      onboardingCompleted = Boolean(existingProfile?.onboardingCompleted);
-      if (existingProfile?.preferredName) {
-        resolvedDisplayName = existingProfile.preferredName;
+      try {
+        const existingProfile = await dynamoTravelRepository.getUserProfile(
+          verified.sub
+        );
+        usedDynamo = true;
+        onboardingCompleted = Boolean(existingProfile?.onboardingCompleted);
+        if (existingProfile?.preferredName) {
+          resolvedDisplayName = existingProfile.preferredName;
+        }
+      } catch (dbErr) {
+        if (!isDynamoUnavailableError(dbErr)) {
+          throw dbErr;
+        }
       }
-    } else {
+    }
+
+    if (!usedDynamo) {
       const tempState = await getTemporarySessionAccountState(verified.sub);
       if (tempState?.profile) {
         onboardingCompleted = Boolean(tempState.profile.onboardingCompleted);

@@ -14,6 +14,7 @@ import {
   validateSafeRedirectPath,
 } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import { isDynamoUnavailableError } from "@/lib/db/errors";
 
 /**
  * Confirmed Amazon Cognito OAuth 2.0 Authorization Code + PKCE callback handler:
@@ -59,15 +60,25 @@ export async function GET(request: NextRequest) {
     let onboardingCompleted = false;
     let resolvedDisplayName = verified.name;
 
+    let usedDynamo = false;
     if (dynamoTravelRepository.isConfigured) {
-      const existingProfile = await dynamoTravelRepository.getUserProfile(
-        verified.sub
-      );
-      onboardingCompleted = Boolean(existingProfile?.onboardingCompleted);
-      if (existingProfile?.preferredName) {
-        resolvedDisplayName = existingProfile.preferredName;
+      try {
+        const existingProfile = await dynamoTravelRepository.getUserProfile(
+          verified.sub
+        );
+        usedDynamo = true;
+        onboardingCompleted = Boolean(existingProfile?.onboardingCompleted);
+        if (existingProfile?.preferredName) {
+          resolvedDisplayName = existingProfile.preferredName;
+        }
+      } catch (dbErr) {
+        if (!isDynamoUnavailableError(dbErr)) {
+          throw dbErr;
+        }
       }
-    } else {
+    }
+
+    if (!usedDynamo) {
       const tempState = await getTemporarySessionAccountState(verified.sub);
       if (tempState?.profile) {
         onboardingCompleted = Boolean(tempState.profile.onboardingCompleted);

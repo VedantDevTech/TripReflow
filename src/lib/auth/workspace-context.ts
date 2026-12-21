@@ -5,6 +5,7 @@ import {
 } from "@/lib/auth/session";
 import { DEFAULT_TRAVEL_PREFERENCES } from "@/config/preferences-options";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import { isDynamoUnavailableError } from "@/lib/db/errors";
 import type {
   JourneyHistoryEventRecord,
   SavedJourneyRecord,
@@ -69,23 +70,39 @@ export async function requireAuthenticatedWorkspace(): Promise<AuthenticatedWork
     };
   }
 
-  const [profile, preferences, journeys, notifications, expenses, history] =
-    await Promise.all([
-      dynamoTravelRepository.getUserProfile(session.sub),
-      dynamoTravelRepository.getTravelPreferences(session.sub),
-      dynamoTravelRepository.listJourneys(session.sub),
-      dynamoTravelRepository.listNotifications(session.sub),
-      dynamoTravelRepository.listExpenses(session.sub),
-      dynamoTravelRepository.listJourneyHistory(session.sub),
-    ]);
+  try {
+    const [profile, preferences, journeys, notifications, expenses, history] =
+      await Promise.all([
+        dynamoTravelRepository.getUserProfile(session.sub),
+        dynamoTravelRepository.getTravelPreferences(session.sub),
+        dynamoTravelRepository.listJourneys(session.sub),
+        dynamoTravelRepository.listNotifications(session.sub),
+        dynamoTravelRepository.listExpenses(session.sub),
+        dynamoTravelRepository.listJourneyHistory(session.sub),
+      ]);
 
-  return {
-    dynamoConfigured: true,
-    profile: profile ?? fallbackProfile,
-    preferences: preferences ?? fallbackPreferences,
-    journeys,
-    notifications,
-    expenses,
-    history,
-  };
+    return {
+      dynamoConfigured: true,
+      profile: profile ?? fallbackProfile,
+      preferences: preferences ?? fallbackPreferences,
+      journeys,
+      notifications,
+      expenses,
+      history,
+    };
+  } catch (err) {
+    if (isDynamoUnavailableError(err)) {
+      const tempState = await getTemporarySessionAccountState(session.sub);
+      return {
+        dynamoConfigured: false,
+        profile: tempState?.profile ?? fallbackProfile,
+        preferences: tempState?.preferences ?? fallbackPreferences,
+        journeys: [],
+        notifications: [],
+        expenses: [],
+        history: [],
+      };
+    }
+    throw err;
+  }
 }
