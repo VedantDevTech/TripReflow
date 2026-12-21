@@ -671,15 +671,18 @@ export function RecoveryCenterView() {
 
                 <div>
                   <span className="block text-[10px] text-muted-foreground">
-                    Availability
+                    Inventory status
                   </span>
-                  <strong>
-                    {alt.availableSeatsCount > 0
-                      ? `${alt.availableSeatsCount} open (${alt.seatAvailabilityStatus})`
-                      : "Sold out"}
-                  </strong>
+                  <strong>{ev.inventoryDisclosureLabel}</strong>
                 </div>
               </div>
+
+              {ev.boardingRuleWarning && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{ev.boardingRuleWarning}</span>
+                </div>
+              )}
 
               {ev.sharedFailureWarning && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">

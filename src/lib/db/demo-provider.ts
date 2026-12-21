@@ -188,9 +188,9 @@ export const GUEST_DEMO_NOTIFICATIONS: TravellerNotificationRecord[] = [
     journeyId: "demo-fog-pune-delhi",
     category: "alternative_available",
     severity: "info",
-    title: "Alternative connection ready via Kalyan → Vasai Road (Sample)",
+    title: "Alternative connection option via Kalyan → Vasai Road (Sample)",
     message:
-      "4 seats available on the connecting cab route (+₹640) that reaches Vasai Road 32 minutes before Train 12951 departs.",
+      "Connecting cab route (+₹640 est.) reaches Vasai Road 32 minutes before Train 12951 departs; subject to boarding-point modification rules and operator availability.",
     isRead: false,
     createdAtISO: "2026-12-20T08:54:00.000Z",
   },

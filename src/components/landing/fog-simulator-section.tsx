@@ -624,7 +624,7 @@ export function FogSimulatorSection() {
                     Alternative Connections &amp; Backup Options
                   </h4>
                   <p className="text-xs text-brand-slate">
-                    Checked against your current stop, transfer time, budget, and seat availability
+                    Checked against your current stop, scheduled halts, boarding rules, transfer time, and budget (live seat inventory unverified)
                   </p>
                 </div>
                 <Badge variant="demo">Sample Backup Options</Badge>
@@ -657,8 +657,7 @@ export function FogSimulatorSection() {
                                 Decide by {evalAlt.decisionDeadlineFormatted}
                               </Badge>
                               <Badge variant="outline">
-                                {alt.availableSeatsCount} seats (
-                                {alt.seatAvailabilityStatus})
+                                {evalAlt.inventoryDisclosureLabel}
                               </Badge>
                             </div>
 
@@ -681,6 +680,13 @@ export function FogSimulatorSection() {
                             <p className="text-xs leading-relaxed text-brand-slate">
                               {alt.summary}
                             </p>
+
+                            {evalAlt.boardingRuleWarning && (
+                              <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-900">
+                                <strong>Boarding rule check:</strong>{" "}
+                                {evalAlt.boardingRuleWarning}
+                              </p>
+                            )}
 
                             <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-brand-ink tabular-nums pt-0.5">
                               <span>

@@ -227,6 +227,17 @@ export interface JourneyCheckpoint {
   scheduledDayOffset?: number;
 }
 
+export interface TrainScheduledStop {
+  code: string;
+  name: string;
+  scheduledDeparture24: string;
+  scheduledDayOffset?: number;
+  /** Whether commercial passenger boarding is permitted at this halt */
+  commercialBoardingAllowed: boolean;
+  /** Whether boarding with an upstream-origin ticket requires prior boarding-point modification or fresh ticket */
+  requiresBoardingPointChangeFromOrigin?: boolean;
+}
+
 export interface FogSimulatorPreset {
   id: string;
   corridorTitle: string;
@@ -253,6 +264,7 @@ export interface FogSimulatorPreset {
     scheduledDeparture24: string;
     scheduledDepartureDayOffset?: number;
     platform: string;
+    scheduledStops?: TrainScheduledStop[];
   };
   defaultPlatformTransferMinutes: number;
 }
@@ -309,6 +321,10 @@ export interface RecoveryAlternative {
   usesDisruptedFeeder?: boolean;
   /** Distinguish fixed-schedule departures from on-demand cab/auto legs */
   scheduleType?: "fixed_schedule" | "on_demand_bridge";
+  /** Station code where this alternative boards the intercepted onward train (validated against leg2 scheduledStops) */
+  interceptBoardingStationCode?: string;
+  /** True when boarding a downstream halt on an upstream-booked ticket requires boarding-station change or fresh ticket */
+  requiresBoardingPointVerification?: boolean;
   additionalDistanceKm?: number;
   transfersCount?: number;
   restOpportunityMinutes?: number;
@@ -345,7 +361,14 @@ export type RecoveryInfeasibilityReasonCode =
   | "decision_cutoff_passed"
   | "exceeds_arrival_deadline"
   | "exceeds_budget"
-  | "unavailable_inventory";
+  | "unavailable_inventory"
+  | "unscheduled_or_restricted_boarding_stop";
+
+export type IntermediateBoardingRuleStatus =
+  | "not_applicable"
+  | "verified_halt_conditional_boarding"
+  | "rejected_no_scheduled_halt"
+  | "rejected_boarding_prohibited";
 
 export interface EvaluatedRecoveryAlternative {
   alternative: RecoveryAlternative;
@@ -370,6 +393,9 @@ export interface EvaluatedRecoveryAlternative {
   isDependentAlternative: boolean;
   sharedFailureGroup: string | null;
   sharedFailureWarning: string | null;
+  boardingRuleStatus: IntermediateBoardingRuleStatus;
+  boardingRuleWarning: string | null;
+  inventoryDisclosureLabel: string;
   requiresExplicitBudgetApproval: boolean;
   decisionDeadlineMinutes: number;
   decisionDeadlineFormatted: string;

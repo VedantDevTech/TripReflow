@@ -610,13 +610,24 @@ export function GuestScenariosPanel({
                               : "border-border bg-secondary/40 opacity-75"
                         )}
                       >
-                        <div>
-                          <p className="text-xs font-semibold">{alt.title}</p>
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs font-semibold">{alt.title}</p>
+                            <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              {evaluated.inventoryDisclosureLabel}
+                            </span>
+                          </div>
                           <p className="text-[11px] text-muted-foreground">
                             {evaluated.isFeasible
                               ? `Switch at ${alt.switchingPoint} • Leaves ${evaluated.effectiveAlternativeDepartureFormatted} • Delhi ${evaluated.effectiveDestinationArrivalFormatted}`
                               : evaluated.infeasibilityNotes[0]}
                           </p>
+                          {evaluated.isFeasible &&
+                            evaluated.boardingRuleWarning && (
+                              <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                                {evaluated.boardingRuleWarning}
+                              </p>
+                            )}
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">

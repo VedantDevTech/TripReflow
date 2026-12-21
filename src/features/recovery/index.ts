@@ -1,3 +1,4 @@
+import { OFFICIAL_FOG_MODE_JOURNEY } from "@/data/demo/fog-simulator";
 import {
   formatDurationMinutes,
   formatINR,
@@ -10,11 +11,13 @@ import type {
   DecisionBindingConstraint,
   DecisionWindowEvaluation,
   EvaluatedRecoveryAlternative,
+  IntermediateBoardingRuleStatus,
   JourneyCheckpoint,
   RecoveryAlternative,
   RecoveryInfeasibilityReasonCode,
   ReliabilityTier,
   StayAboardComparison,
+  TrainScheduledStop,
   WeatherCondition,
 } from "@/types/journey";
 
@@ -70,6 +73,8 @@ export interface RecoveryEvaluationParams {
   baseJourneyCostPerPassengerINR?: number;
   maxExtraBudgetINR?: number;
   destinationArrivalDeadlineMinutes?: number;
+  /** Scheduled stops & commercial boarding rules for Leg 2 when validating intermediate intercepts */
+  leg2ScheduledStops?: TrainScheduledStop[];
 }
 
 export interface RecoveryEvaluationSummary {
@@ -109,6 +114,7 @@ export function evaluateRecoveryOptions(
     baseJourneyCostPerPassengerINR = BASE_JOURNEY_COST_PER_PASSENGER_INR,
     maxExtraBudgetINR,
     destinationArrivalDeadlineMinutes,
+    leg2ScheduledStops = OFFICIAL_FOG_MODE_JOURNEY.leg2.scheduledStops ?? [],
   } = params;
 
   const passengers = Math.max(1, Math.round(rawPassengers));
@@ -221,6 +227,36 @@ export function evaluateRecoveryOptions(
       const infeasibilityNotes: string[] = [];
       let deadlineShortfallMinutes: number | null = null;
       let budgetOverrunINR: number | null = null;
+      let boardingRuleStatus: IntermediateBoardingRuleStatus = "not_applicable";
+      let boardingRuleWarning: string | null = null;
+
+      // Validate intermediate station scheduled stops & boarding restrictions
+      if (alt.interceptBoardingStationCode) {
+        const targetCode = alt.interceptBoardingStationCode.trim().toUpperCase();
+        const matchingStop = leg2ScheduledStops.find(
+          (st) => st.code.trim().toUpperCase() === targetCode
+        );
+
+        if (!matchingStop) {
+          boardingRuleStatus = "rejected_no_scheduled_halt";
+          infeasibilityCodes.push("unscheduled_or_restricted_boarding_stop");
+          infeasibilityNotes.push(
+            `Downstream boarding blocked: onward train has no scheduled stop at ${targetCode}.`
+          );
+        } else if (!matchingStop.commercialBoardingAllowed) {
+          boardingRuleStatus = "rejected_boarding_prohibited";
+          infeasibilityCodes.push("unscheduled_or_restricted_boarding_stop");
+          infeasibilityNotes.push(
+            `Downstream boarding blocked: ${matchingStop.name} (${matchingStop.code}) is a technical/alighting-only stop where passenger boarding is not permitted.`
+          );
+        } else if (
+          matchingStop.requiresBoardingPointChangeFromOrigin ||
+          alt.requiresBoardingPointVerification
+        ) {
+          boardingRuleStatus = "verified_halt_conditional_boarding";
+          boardingRuleWarning = `Scheduled halt verified at ${matchingStop.name} (${matchingStop.code}), but boarding eligibility is conditional: Indian Railways TTE rules may mark unboarded origin berths as no-show unless your boarding station was officially changed before chart preparation or a fresh ticket is booked.`;
+        }
+      }
 
       if (alt.switchingStationSequence < currentSequence) {
         infeasibilityCodes.push("unreachable_station");
@@ -314,7 +350,10 @@ export function evaluateRecoveryOptions(
         );
       }
 
-      if (infeasibilityCodes.includes("unavailable_inventory")) {
+      if (
+        infeasibilityCodes.includes("unavailable_inventory") ||
+        infeasibilityCodes.includes("unscheduled_or_restricted_boarding_stop")
+      ) {
         bindingConstraint = "unavailable";
       } else if (
         infeasibilityCodes.includes("already_departed") ||
@@ -361,6 +400,11 @@ export function evaluateRecoveryOptions(
         infeasibilityCodes.length === 1 &&
         infeasibilityCodes[0] === "exceeds_budget";
 
+      const inventoryDisclosureLabel =
+        alt.seatAvailabilityStatus === "sold_out"
+          ? "Unavailable (Demo chart closed)"
+          : `Unverified live seats (Demo cap: ${alt.availableSeatsCount})`;
+
       return {
         alternative: alt,
         isFeasible,
@@ -390,6 +434,9 @@ export function evaluateRecoveryOptions(
         isDependentAlternative,
         sharedFailureGroup: alt.corridorDependencyGroup ?? null,
         sharedFailureWarning,
+        boardingRuleStatus,
+        boardingRuleWarning,
+        inventoryDisclosureLabel,
         requiresExplicitBudgetApproval: onlyOverBudget,
         decisionDeadlineMinutes,
         decisionDeadlineFormatted: formatMinutesFromMidnight(
