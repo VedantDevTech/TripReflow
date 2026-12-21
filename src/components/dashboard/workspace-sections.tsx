@@ -20,10 +20,7 @@ import { GuestScenariosPanel } from "@/components/dashboard/guest-scenarios-pane
 import { LiveJourneyView } from "@/components/dashboard/live-journey-view";
 import { RecoveryCenterView } from "@/components/dashboard/recovery-center-view";
 import { WeatherIntelligenceView } from "@/components/dashboard/weather-intelligence-view";
-import {
-  buildCandidateRouteMap,
-  buildPuneMumbaiDelhiCorridorMap,
-} from "@/components/maps/corridor-presets";
+import { buildCandidateRouteMap } from "@/components/maps/corridor-presets";
 import { JourneyGeoMap } from "@/components/maps/journey-geo-map";
 import type {
   MapRouteSegment,

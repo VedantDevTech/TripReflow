@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Moon,
@@ -20,6 +21,12 @@ import {
   MISSION_CONSTRAINTS_SUMMARY,
   MISSION_OPTIMIZATION_METRICS,
 } from "@/data/demo/mission-planner";
+import { parseMissionPromptConstraints } from "@/features/assistant";
+import {
+  DEFAULT_HACKATHON_SIM_INPUT,
+  simulateHackathonMission,
+} from "@/features/simulation/hackathon-mission-sim";
+import type { MissionItineraryStep } from "@/types/journey";
 import { cn, formatDurationMinutes, formatINR } from "@/lib/utils";
 
 export function MissionPlannerSection() {
@@ -30,6 +37,104 @@ export function MissionPlannerSection() {
   );
   const prefersReducedMotion = useReducedMotion();
   const isPromptModified = promptDraft.trim() !== FOUNDER_MISSION_PROMPT;
+
+  const parsedConstraints = React.useMemo(
+    () => parseMissionPromptConstraints(promptDraft),
+    [promptDraft]
+  );
+
+  const dynamicSim = React.useMemo(() => {
+    if (!isPromptModified) return null;
+    const initial = simulateHackathonMission({
+      ...DEFAULT_HACKATHON_SIM_INPUT,
+      edmLateMinutes: parsedConstraints.eventDelayMinutes,
+      budgetLimitINR: parsedConstraints.budgetLimitINR,
+      requiredArrivalMinutesFromMidnight:
+        parsedConstraints.requiredArrivalMinutesFromMidnight,
+    });
+    if (initial.canRecover) {
+      return simulateHackathonMission({
+        ...DEFAULT_HACKATHON_SIM_INPUT,
+        edmLateMinutes: parsedConstraints.eventDelayMinutes,
+        budgetLimitINR: parsedConstraints.budgetLimitINR,
+        requiredArrivalMinutesFromMidnight:
+          parsedConstraints.requiredArrivalMinutesFromMidnight,
+        applyRecommendedRecovery: true,
+      });
+    }
+    return initial;
+  }, [isPromptModified, parsedConstraints]);
+
+  const displayedConstraints = isPromptModified
+    ? [
+        {
+          label: "Origin Departure",
+          value: `After ${parsedConstraints.eventEndClockLabel} (Event Venue, Powai)`,
+        },
+        {
+          label: "Mandatory Stop",
+          value: "Home + Rest & Personal Preparation",
+        },
+        {
+          label: "Required Arrival Time",
+          value: `${parsedConstraints.requiredArrivalLabel} at Office, Pune`,
+        },
+        {
+          label: "Travel Budget",
+          value: `${formatINR(parsedConstraints.budgetLimitINR)} maximum`,
+        },
+      ]
+    : MISSION_CONSTRAINTS_SUMMARY;
+
+  const displayedSteps: MissionItineraryStep[] = React.useMemo(() => {
+    if (!dynamicSim) return FOUNDER_MISSION_ITINERARY;
+    return dynamicSim.steps.map((s, idx) => ({
+      id: s.id,
+      stepNumber: idx + 1,
+      nodeTitle: `${s.from} → ${s.to}`,
+      subtitle: s.changeReason ?? s.note,
+      startTimeLabel: s.departureClockLabel,
+      endTimeLabel: s.arrivalClockLabel,
+      durationMinutes: s.durationMinutes,
+      mode: s.mode,
+      costINR: s.costINR,
+      bufferNote:
+        s.status === "recovered"
+          ? "Reconstructed backup leg"
+          : s.status === "missed"
+            ? "Constraint conflict"
+            : `${s.durationMinutes}m segment`,
+      category:
+        s.mode === "rest_window"
+          ? "rest"
+          : idx === 0 || idx === dynamicSim.steps.length - 1
+            ? "milestone"
+            : "transit",
+    }));
+  }, [dynamicSim]);
+
+  const activeHomeSleep = dynamicSim
+    ? dynamicSim.homeSleepMinutes
+    : MISSION_OPTIMIZATION_METRICS.homeSleepMinutes;
+  const activeTotalCost = dynamicSim
+    ? dynamicSim.totalCostINR
+    : MISSION_OPTIMIZATION_METRICS.totalEstimatedCostINR;
+  const activeBudgetCap = dynamicSim
+    ? parsedConstraints.budgetLimitINR
+    : MISSION_OPTIMIZATION_METRICS.budgetCeilingINR;
+  const activeBudgetDelta = activeBudgetCap - activeTotalCost;
+  const activeArrivalLabel = dynamicSim
+    ? dynamicSim.coditasArrivalClockLabel
+    : MISSION_OPTIMIZATION_METRICS.arrivalTimeLabel;
+  const activeRequiredLabel = dynamicSim
+    ? parsedConstraints.requiredArrivalLabel
+    : MISSION_OPTIMIZATION_METRICS.reportingDeadlineLabel;
+  const activeDeadlineMargin = dynamicSim
+    ? dynamicSim.reportingMarginMinutes
+    : MISSION_OPTIMIZATION_METRICS.deadlineMarginMinutes;
+  const isScheduleFeasible = dynamicSim
+    ? dynamicSim.meetsReportingDeadline && dynamicSim.withinBudget
+    : true;
 
   return (
     <section
@@ -68,7 +173,7 @@ export function MissionPlannerSection() {
                   Traveller Mission Brief
                 </span>
                 <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-medium text-slate-200">
-                  Scripted Demo Scenario
+                  Local Constraint Parser • Demo Schedules
                 </span>
               </div>
 
@@ -104,7 +209,7 @@ export function MissionPlannerSection() {
                   Extracted Constraints
                 </span>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {MISSION_CONSTRAINTS_SUMMARY.map((item) => (
+                  {displayedConstraints.map((item) => (
                     <div
                       key={item.label}
                       className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2"
@@ -144,10 +249,7 @@ export function MissionPlannerSection() {
                   </div>
                   <div className="text-right tabular-nums">
                     <span className="block text-sm font-bold text-brand-midnight">
-                      {formatDurationMinutes(
-                        MISSION_OPTIMIZATION_METRICS.homeSleepMinutes
-                      )}{" "}
-                      home
+                      {formatDurationMinutes(activeHomeSleep)} home
                     </span>
                     <span className="text-[11px] text-brand-tealAccessible font-medium">
                       +
@@ -169,16 +271,25 @@ export function MissionPlannerSection() {
                         Door-to-Door Budget
                       </span>
                       <span className="text-[11px] text-brand-slate">
-                        Ceiling: {formatINR(MISSION_OPTIMIZATION_METRICS.budgetCeilingINR)}
+                        Ceiling: {formatINR(activeBudgetCap)}
                       </span>
                     </div>
                   </div>
                   <div className="text-right tabular-nums">
                     <span className="block text-sm font-bold text-brand-midnight">
-                      {formatINR(MISSION_OPTIMIZATION_METRICS.totalEstimatedCostINR)}
+                      {formatINR(activeTotalCost)}
                     </span>
-                    <span className="text-[11px] text-emerald-700 font-medium">
-                      Saves {formatINR(MISSION_OPTIMIZATION_METRICS.budgetRemainingINR)}
+                    <span
+                      className={cn(
+                        "text-[11px] font-medium",
+                        activeBudgetDelta >= 0
+                          ? "text-emerald-700"
+                          : "text-rose-700"
+                      )}
+                    >
+                      {activeBudgetDelta >= 0
+                        ? `Saves ${formatINR(activeBudgetDelta)}`
+                        : `Exceeds by ${formatINR(Math.abs(activeBudgetDelta))}`}
                     </span>
                   </div>
                 </div>
@@ -193,28 +304,37 @@ export function MissionPlannerSection() {
                         Required Arrival Time
                       </span>
                       <span className="text-[11px] text-brand-slate">
-                        Required by {MISSION_OPTIMIZATION_METRICS.reportingDeadlineLabel}
+                        Required by {activeRequiredLabel}
                       </span>
                     </div>
                   </div>
                   <div className="text-right tabular-nums">
                     <span className="block text-sm font-bold text-brand-midnight">
-                      {MISSION_OPTIMIZATION_METRICS.arrivalTimeLabel}
+                      {activeArrivalLabel}
                     </span>
-                    <span className="text-[11px] text-emerald-700 font-medium">
-                      +{MISSION_OPTIMIZATION_METRICS.deadlineMarginMinutes}m early
+                    <span
+                      className={cn(
+                        "text-[11px] font-medium",
+                        activeDeadlineMargin >= 0
+                          ? "text-emerald-700"
+                          : "text-rose-700"
+                      )}
+                    >
+                      {activeDeadlineMargin >= 0
+                        ? `+${activeDeadlineMargin}m early`
+                        : `${Math.abs(activeDeadlineMargin)}m late`}
                     </span>
                   </div>
                 </div>
               </div>
 
               <p className="text-[11px] leading-relaxed text-brand-slate">
-                Sample preview itinerary with illustrative fares. Live natural-language trip planning will open in an upcoming release.
+                Try editing the event end time (e.g. 11:30 PM), arrival time (e.g. 8:15 AM), or budget (e.g. ₹1,200) above—constraints recalculate locally on sample timetables. Live LLM parsing via Amazon Bedrock is planned next.
               </p>
             </div>
           </div>
 
-          {/* Right Column: Structured 9-Step Animated Itinerary */}
+          {/* Right Column: Structured Connected Itinerary */}
           <div
             key={replaySeed}
             className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-card sm:p-6"
@@ -222,20 +342,27 @@ export function MissionPlannerSection() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
               <div>
                 <h3 className="text-base font-semibold text-brand-midnight">
-                  9-Step Connected Door-to-Door Plan
+                  {displayedSteps.length}-Step Connected Door-to-Door Plan
                 </h3>
                 <p className="text-xs text-brand-slate">
-                  Tap any step to inspect transfer times and estimated fares
+                  Tap any step to inspect transfer times and estimated fares (Demonstration Data)
                 </p>
               </div>
-              <Badge variant="safe">
-                <CheckCircle2 className="h-3 w-3" />
-                On Time &amp; Within Budget
-              </Badge>
+              {isScheduleFeasible ? (
+                <Badge variant="safe">
+                  <CheckCircle2 className="h-3 w-3" />
+                  On Time &amp; Within Budget
+                </Badge>
+              ) : (
+                <Badge variant="missed">
+                  <AlertTriangle className="h-3 w-3" />
+                  Constraint Trade-off Detected
+                </Badge>
+              )}
             </div>
 
             <ol className="relative space-y-2.5">
-              {FOUNDER_MISSION_ITINERARY.map((step, index) => {
+              {displayedSteps.map((step, index) => {
                 const isSelected = selectedStepId === step.id;
                 const isRest = step.category === "rest";
 

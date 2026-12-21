@@ -486,6 +486,34 @@ export function WeatherIntelligenceView() {
         </Button>
       </div>
 
+      {/* Explicit Data Provenance & Attribution Bar */}
+      <div className="rounded-2xl border border-border bg-card p-3.5 text-xs flex flex-wrap items-center justify-between gap-2 shadow-subtle">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+            Live Data: Open-Meteo Forecast &amp; City Geocoding
+          </span>
+          <span className="rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary">
+            Estimated Data: Corridor Hour Alignment
+          </span>
+          <span className="rounded-md bg-secondary px-2 py-0.5 text-muted-foreground">
+            Demonstration Data: Corridor Stop Offsets
+          </span>
+        </div>
+        <span className="text-[11px] text-muted-foreground">
+          {weatherState.forecast?.fetchedAtISO
+            ? `Fetched ${weatherState.forecast.fetchedAtISO.slice(11, 19)} UTC • `
+            : ""}
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-foreground"
+          >
+            Weather data by Open-Meteo.com (CC BY 4.0)
+          </a>
+        </span>
+      </div>
+
       {/* Location Search & Quick Hubs */}
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-subtle space-y-3">
         <div className="relative">

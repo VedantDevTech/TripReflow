@@ -6,22 +6,37 @@ import { searchLocationsWithOpenMeteoGeocoding } from "@/lib/providers/geocoding
  * Combines local verified station index with Open-Meteo's official city geocoding API.
  */
 export async function GET(request: NextRequest) {
-  const q = request.nextUrl.searchParams.get("q") ?? "";
-  const limitParam = Number(request.nextUrl.searchParams.get("limit") ?? "8");
-  const limit = Number.isFinite(limitParam) ? limitParam : 8;
+  try {
+    const rawQuery = request.nextUrl.searchParams.get("q") ?? "";
+    const q = rawQuery.trim().slice(0, 100);
+    const limitParam = Number(request.nextUrl.searchParams.get("limit") ?? "8");
+    const limit = Number.isFinite(limitParam)
+      ? Math.max(1, Math.min(15, Math.round(limitParam)))
+      : 8;
 
-  const results = await searchLocationsWithOpenMeteoGeocoding({
-    query: q,
-    limit,
-  });
+    const results = await searchLocationsWithOpenMeteoGeocoding({
+      query: q,
+      limit,
+    });
 
-  return NextResponse.json(
-    {
-      ok: true,
-      ...results,
-    },
-    {
-      headers: { "Cache-Control": "private, max-age=120" },
-    }
-  );
+    return NextResponse.json(
+      {
+        ok: true,
+        ...results,
+      },
+      {
+        headers: { "Cache-Control": "private, max-age=120" },
+      }
+    );
+  } catch {
+    return NextResponse.json(
+      {
+        ok: false,
+        errorMessage: "Location search is temporarily unavailable.",
+        indexedStations: [],
+        geocodedCities: [],
+      },
+      { status: 503 }
+    );
+  }
 }

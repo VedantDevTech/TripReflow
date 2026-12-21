@@ -68,6 +68,7 @@ export interface WeatherForecastResponse {
   longitude: number;
   timezone: string;
   dataSource: string;
+  attribution?: string;
   providerAvailable: boolean;
   cacheStatus: WeatherCacheStatus;
   freshness: DataFreshness;
@@ -232,6 +233,7 @@ export async function fetchOpenMeteoWeather(
       longitude: Number(options.longitude) || 0,
       timezone,
       dataSource: "Open-Meteo Forecast API",
+      attribution: "Weather data by Open-Meteo.com (CC BY 4.0)",
       providerAvailable: false,
       cacheStatus: "unavailable",
       freshness: "insufficient",
@@ -414,6 +416,7 @@ export async function fetchOpenMeteoWeather(
       longitude: lon,
       timezone,
       dataSource: "Open-Meteo Forecast API (https://api.open-meteo.com/v1/forecast)",
+      attribution: "Weather data by Open-Meteo.com (CC BY 4.0)",
       providerAvailable: false,
       cacheStatus: "unavailable",
       freshness: "insufficient",
@@ -541,6 +544,7 @@ function normalizeOpenMeteoPayload(params: {
     longitude: typeof raw.longitude === "number" ? raw.longitude : lon,
     timezone: resolvedTz,
     dataSource: "Open-Meteo Forecast API (https://api.open-meteo.com/v1/forecast)",
+    attribution: "Weather data by Open-Meteo.com (CC BY 4.0)",
     providerAvailable: true,
     cacheStatus: "live",
     freshness: "live",
