@@ -4,7 +4,9 @@ import { z } from "zod";
 import {
   CSRF_COOKIE_NAME,
   getServerSession,
+  getTemporarySessionAccountState,
   setServerSessionCookie,
+  setTemporarySessionAccountState,
 } from "@/lib/auth/session";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
@@ -12,6 +14,7 @@ import {
   DatabaseNotConfiguredError,
   UnauthorizedOwnershipError,
 } from "@/lib/db/errors";
+import type { UserProfileRecord } from "@/types/account";
 
 const profilePayloadSchema = z.object({
   preferredName: z.string().trim().min(1, "Enter your preferred name").max(80),
@@ -33,9 +36,12 @@ export async function GET() {
   }
 
   if (!dynamoTravelRepository.isConfigured) {
+    const tempState = await getTemporarySessionAccountState(session.sub);
+    const nowISO = new Date().toISOString();
     return NextResponse.json({
       configured: false,
-      profile: {
+      storageMode: "temporary_session",
+      profile: tempState?.profile ?? {
         ownerSub: session.sub,
         email: session.email,
         fullName: session.name,
@@ -45,12 +51,18 @@ export async function GET() {
         timeZone: "Asia/Kolkata",
         theme: "light",
         onboardingCompleted: session.onboardingCompleted,
+        createdAtISO: nowISO,
+        updatedAtISO: nowISO,
       },
     });
   }
 
   const profile = await dynamoTravelRepository.getUserProfile(session.sub);
-  return NextResponse.json({ configured: true, profile });
+  return NextResponse.json({
+    configured: true,
+    storageMode: "dynamodb",
+    profile,
+  });
 }
 
 export async function POST(request: Request) {
@@ -97,6 +109,49 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!dynamoTravelRepository.isConfigured) {
+    const nowISO = new Date().toISOString();
+    const existingTemp = await getTemporarySessionAccountState(session.sub);
+    const tempProfile: UserProfileRecord = {
+      ownerSub: session.sub,
+      email: session.email,
+      fullName: parsed.data.fullName ?? session.name,
+      preferredName: parsed.data.preferredName,
+      homeCity: parsed.data.homeCity,
+      preferredLanguage: parsed.data.preferredLanguage,
+      timeZone: parsed.data.timeZone,
+      theme: parsed.data.theme,
+      onboardingCompleted: parsed.data.onboardingCompleted,
+      createdAtISO: existingTemp?.profile?.createdAtISO ?? nowISO,
+      updatedAtISO: nowISO,
+    };
+
+    await setTemporarySessionAccountState(session.sub, {
+      profile: tempProfile,
+    });
+
+    await setServerSessionCookie({
+      sub: session.sub,
+      cognitoUsername: session.cognitoUsername,
+      email: session.email,
+      name: tempProfile.preferredName || session.name,
+      emailVerified: session.emailVerified,
+      onboardingCompleted: tempProfile.onboardingCompleted,
+      rememberMe: session.rememberMe,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      persistedToDatabase: false,
+      storageMode: "temporary_session",
+      message:
+        "Saved for your current browser session only — permanent cloud storage requires Amazon DynamoDB configuration.",
+      profile: tempProfile,
+    });
+  }
+
   try {
     const saved = await dynamoTravelRepository.upsertUserProfile(session.sub, {
       email: session.email,
@@ -111,6 +166,7 @@ export async function POST(request: Request) {
 
     await setServerSessionCookie({
       sub: session.sub,
+      cognitoUsername: session.cognitoUsername,
       email: session.email,
       name: saved.preferredName || session.name,
       emailVerified: session.emailVerified,
@@ -120,7 +176,12 @@ export async function POST(request: Request) {
       refreshToken: session.refreshToken,
     });
 
-    return NextResponse.json({ ok: true, profile: saved });
+    return NextResponse.json({
+      ok: true,
+      persistedToDatabase: true,
+      storageMode: "dynamodb",
+      profile: saved,
+    });
   } catch (err) {
     if (err instanceof DatabaseNotConfiguredError) {
       return NextResponse.json(

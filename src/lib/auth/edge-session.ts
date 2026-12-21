@@ -1,12 +1,14 @@
 export const SESSION_COOKIE_NAME = "tripreflow_session";
 export const OAUTH_PKCE_COOKIE_NAME = "tripreflow_oauth_pkce";
 export const CSRF_COOKIE_NAME = "tripreflow_csrf";
+export const TEMP_PROFILE_COOKIE_NAME = "tripreflow_temp_profile";
 
 export const REMEMBER_ME_SECONDS = 30 * 24 * 60 * 60; // 30 days
 export const STANDARD_SESSION_SECONDS = 12 * 60 * 60; // 12 hours
 
 export interface AuthenticatedSession {
   sub: string;
+  cognitoUsername?: string;
   email: string;
   name: string;
   emailVerified: boolean;
@@ -137,6 +139,10 @@ export async function unsealSessionTokenEdge(
 
   return {
     sub: payload.sub,
+    cognitoUsername:
+      typeof payload.cognitoUsername === "string"
+        ? payload.cognitoUsername
+        : undefined,
     email: typeof payload.email === "string" ? payload.email : "",
     name: typeof payload.name === "string" ? payload.name : "Traveller",
     emailVerified: Boolean(payload.emailVerified),

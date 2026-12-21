@@ -3,7 +3,10 @@ import {
   SESSION_COOKIE_NAME,
   unsealSessionTokenEdge,
 } from "@/lib/auth/edge-session";
-import { validateSafeRedirectPath } from "@/lib/auth/redirect";
+import {
+  buildPublicAppUrl,
+  validateSafeRedirectPath,
+} from "@/lib/auth/redirect";
 
 const PROTECTED_WORKSPACE_PREFIXES = [
   "/dashboard",
@@ -47,7 +50,7 @@ export async function middleware(request: NextRequest) {
       `${pathname}${search}`,
       "/dashboard"
     );
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = buildPublicAppUrl(request, "/login");
     loginUrl.searchParams.set("next", safeTarget);
     return NextResponse.redirect(loginUrl);
   }

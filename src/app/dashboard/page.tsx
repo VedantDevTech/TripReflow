@@ -19,6 +19,16 @@ export default async function DashboardPage() {
       userEmail={workspace.profile.email}
       homeCity={workspace.profile.homeCity}
       unreadNotificationsCount={unreadCount}
+      headerBanner={
+        !workspace.dynamoConfigured ? (
+          <p className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              Temporary session storage active:
+            </span>{" "}
+            Your profile preferences apply for this browser session. Permanent cross-device storage activates once Amazon DynamoDB is configured.
+          </p>
+        ) : undefined
+      }
     >
       <DashboardHome
         mode="authenticated"

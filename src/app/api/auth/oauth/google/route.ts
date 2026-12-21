@@ -6,6 +6,7 @@ import {
   sealOAuthStateCookie,
 } from "@/lib/auth/session";
 import {
+  buildPublicAppUrl,
   generateOAuthPkceParameters,
   validateSafeRedirectPath,
 } from "@/lib/auth/security";
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
   const config = getServerAuthConfig();
 
   if (!config.isGoogleOAuthReady || !config.cognitoDomain) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = buildPublicAppUrl(request, "/login");
     loginUrl.searchParams.set("error", "oauth_not_configured");
     return NextResponse.redirect(loginUrl);
   }

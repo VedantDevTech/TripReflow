@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "@/lib/auth/session";
+import {
+  getServerSession,
+  getTemporarySessionAccountState,
+} from "@/lib/auth/session";
 import { DEFAULT_TRAVEL_PREFERENCES } from "@/config/preferences-options";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
 import type {
@@ -54,10 +57,11 @@ export async function requireAuthenticatedWorkspace(): Promise<AuthenticatedWork
   };
 
   if (!dynamoTravelRepository.isConfigured) {
+    const tempState = await getTemporarySessionAccountState(session.sub);
     return {
       dynamoConfigured: false,
-      profile: fallbackProfile,
-      preferences: fallbackPreferences,
+      profile: tempState?.profile ?? fallbackProfile,
+      preferences: tempState?.preferences ?? fallbackPreferences,
       journeys: [],
       notifications: [],
       expenses: [],

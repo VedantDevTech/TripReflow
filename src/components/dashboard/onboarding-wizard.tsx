@@ -219,6 +219,37 @@ export function OnboardingWizard({
     }
   };
 
+  const handleSkipOnboarding = async () => {
+    setIsSaving(true);
+    try {
+      const csrfRes = await fetch("/api/auth/csrf", { cache: "no-store" });
+      const csrfJson = (await csrfRes.json()) as { csrfToken?: string };
+      const csrfToken = csrfJson.csrfToken ?? "";
+
+      await fetch("/api/account/profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-csrf-token": csrfToken,
+        },
+        body: JSON.stringify({
+          preferredName: preferredName.trim() || initialName || "Traveller",
+          fullName: initialName || preferredName.trim() || "Traveller",
+          homeCity: homeCity.trim().length >= 2 ? homeCity.trim() : "Pune",
+          preferredLanguage,
+          timeZone,
+          theme,
+          onboardingCompleted: true,
+        }),
+      });
+    } catch {
+      // Proceed to dashboard regardless so skip never traps the user
+    } finally {
+      router.push("/dashboard");
+      router.refresh();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-secondary/40 text-foreground flex flex-col">
       {/* Header */}
@@ -232,8 +263,14 @@ export function OnboardingWizard({
             <span className="hidden sm:inline text-xs text-muted-foreground">
               Signed in as <strong className="text-foreground">{initialEmail}</strong>
             </span>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard">Skip setup for now</Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isSaving}
+              onClick={handleSkipOnboarding}
+            >
+              Skip setup for now
             </Button>
           </div>
         </div>
@@ -283,7 +320,7 @@ export function OnboardingWizard({
             <div className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary/60 p-3.5 text-xs text-muted-foreground">
               <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <span>
-                Cloud profile persistence requires <code className="font-mono text-foreground">DYNAMODB_MAIN_TABLE</code> to be configured. Real account settings are never written to demonstration storage.
+                Temporary session mode: your onboarding preferences will apply for this browser session. Permanent cross-device cloud storage activates once <code className="font-mono text-foreground">DYNAMODB_MAIN_TABLE</code> is configured.
               </span>
             </div>
           )}
@@ -754,8 +791,13 @@ export function OnboardingWizard({
                   Back
                 </Button>
                 <div className="flex items-center gap-2.5">
-                  <Button variant="ghost" asChild>
-                    <Link href="/dashboard">Skip &amp; open dashboard</Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={isSaving}
+                    onClick={handleSkipOnboarding}
+                  >
+                    Skip &amp; open dashboard
                   </Button>
                   <Button
                     type="button"

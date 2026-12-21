@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { CSRF_COOKIE_NAME, getServerSession } from "@/lib/auth/session";
+import {
+  CSRF_COOKIE_NAME,
+  getServerSession,
+  getTemporarySessionAccountState,
+  setTemporarySessionAccountState,
+} from "@/lib/auth/session";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
 import {
   DatabaseNotConfiguredError,
   UnauthorizedOwnershipError,
 } from "@/lib/db/errors";
+import type { TravelPreferencesRecord } from "@/types/account";
 
 const preferencesPayloadSchema = z.object({
   preferredModes: z.array(
@@ -71,13 +77,22 @@ export async function GET() {
   }
 
   if (!dynamoTravelRepository.isConfigured) {
-    return NextResponse.json({ configured: false, preferences: null });
+    const tempState = await getTemporarySessionAccountState(session.sub);
+    return NextResponse.json({
+      configured: false,
+      storageMode: "temporary_session",
+      preferences: tempState?.preferences ?? null,
+    });
   }
 
   const preferences = await dynamoTravelRepository.getTravelPreferences(
     session.sub
   );
-  return NextResponse.json({ configured: true, preferences });
+  return NextResponse.json({
+    configured: true,
+    storageMode: "dynamodb",
+    preferences,
+  });
 }
 
 export async function POST(request: Request) {
@@ -124,12 +139,38 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!dynamoTravelRepository.isConfigured) {
+    const tempPreferences: TravelPreferencesRecord = {
+      ownerSub: session.sub,
+      ...parsed.data,
+      updatedAtISO: new Date().toISOString(),
+    };
+
+    await setTemporarySessionAccountState(session.sub, {
+      preferences: tempPreferences,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      persistedToDatabase: false,
+      storageMode: "temporary_session",
+      message:
+        "Saved for your current browser session only — permanent cloud storage requires Amazon DynamoDB configuration.",
+      preferences: tempPreferences,
+    });
+  }
+
   try {
     const saved = await dynamoTravelRepository.upsertTravelPreferences(
       session.sub,
       parsed.data
     );
-    return NextResponse.json({ ok: true, preferences: saved });
+    return NextResponse.json({
+      ok: true,
+      persistedToDatabase: true,
+      storageMode: "dynamodb",
+      preferences: saved,
+    });
   } catch (err) {
     if (err instanceof DatabaseNotConfiguredError) {
       return NextResponse.json(

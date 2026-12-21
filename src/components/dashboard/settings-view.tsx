@@ -189,6 +189,10 @@ export function SettingsView({
         return;
       }
 
+      const profileData = (await profileRes.json()) as {
+        persistedToDatabase?: boolean;
+      };
+
       const prefsRes = await fetch("/api/account/preferences", {
         method: "POST",
         headers: {
@@ -217,10 +221,17 @@ export function SettingsView({
         return;
       }
 
-      setFeedback({
-        tone: "success",
-        text: "All profile, travel, notification, and privacy settings saved.",
-      });
+      if (profileData.persistedToDatabase === false) {
+        setFeedback({
+          tone: "info",
+          text: "Saved for your current browser session only. Permanent cross-device storage activates once Amazon DynamoDB is configured.",
+        });
+      } else {
+        setFeedback({
+          tone: "success",
+          text: "All profile, travel, notification, and privacy settings saved to your account.",
+        });
+      }
       router.refresh();
     } catch {
       setFeedback({

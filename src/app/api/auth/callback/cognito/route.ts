@@ -3,11 +3,13 @@ import { cookies } from "next/headers";
 import { exchangeCognitoOAuthCode } from "@/lib/auth/cognito";
 import {
   OAUTH_PKCE_COOKIE_NAME,
+  getTemporarySessionAccountState,
   setServerSessionCookie,
   unsealOAuthStateCookie,
   verifyCognitoIdToken,
 } from "@/lib/auth/session";
 import {
+  buildPublicAppUrl,
   safeEqualStrings,
   validateSafeRedirectPath,
 } from "@/lib/auth/security";
@@ -20,7 +22,7 @@ import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
  */
 export async function GET(request: NextRequest) {
   const loginErrorRedirect = (code: string) => {
-    const target = new URL("/login", request.url);
+    const target = buildPublicAppUrl(request, "/login");
     target.searchParams.set("error", code);
     return NextResponse.redirect(target);
   };
@@ -55,17 +57,31 @@ export async function GET(request: NextRequest) {
     const verified = await verifyCognitoIdToken(tokens.idToken);
 
     let onboardingCompleted = false;
+    let resolvedDisplayName = verified.name;
+
     if (dynamoTravelRepository.isConfigured) {
       const existingProfile = await dynamoTravelRepository.getUserProfile(
         verified.sub
       );
       onboardingCompleted = Boolean(existingProfile?.onboardingCompleted);
+      if (existingProfile?.preferredName) {
+        resolvedDisplayName = existingProfile.preferredName;
+      }
+    } else {
+      const tempState = await getTemporarySessionAccountState(verified.sub);
+      if (tempState?.profile) {
+        onboardingCompleted = Boolean(tempState.profile.onboardingCompleted);
+        if (tempState.profile.preferredName) {
+          resolvedDisplayName = tempState.profile.preferredName;
+        }
+      }
     }
 
     await setServerSessionCookie({
       sub: verified.sub,
+      cognitoUsername: verified.cognitoUsername,
       email: verified.email,
-      name: verified.name,
+      name: resolvedDisplayName,
       emailVerified: verified.emailVerified,
       onboardingCompleted,
       rememberMe: pkceData.rememberMe,
@@ -75,7 +91,7 @@ export async function GET(request: NextRequest) {
 
     const safeNext = validateSafeRedirectPath(pkceData.nextPath, "/dashboard");
     const destination = onboardingCompleted ? safeNext : "/onboarding";
-    return NextResponse.redirect(new URL(destination, request.url));
+    return NextResponse.redirect(buildPublicAppUrl(request, destination));
   } catch {
     return loginErrorRedirect("oauth_exchange_failed");
   }

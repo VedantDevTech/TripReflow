@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth/cognito";
 import {
   CSRF_COOKIE_NAME,
+  getTemporarySessionAccountState,
   setServerSessionCookie,
   verifyCognitoIdToken,
 } from "@/lib/auth/session";
@@ -66,17 +67,31 @@ export async function POST(request: Request) {
     const verified = await verifyCognitoIdToken(tokens.idToken);
 
     let onboardingCompleted = false;
+    let resolvedDisplayName = verified.name;
+
     if (dynamoTravelRepository.isConfigured) {
       const existingProfile = await dynamoTravelRepository.getUserProfile(
         verified.sub
       );
       onboardingCompleted = Boolean(existingProfile?.onboardingCompleted);
+      if (existingProfile?.preferredName) {
+        resolvedDisplayName = existingProfile.preferredName;
+      }
+    } else {
+      const tempState = await getTemporarySessionAccountState(verified.sub);
+      if (tempState?.profile) {
+        onboardingCompleted = Boolean(tempState.profile.onboardingCompleted);
+        if (tempState.profile.preferredName) {
+          resolvedDisplayName = tempState.profile.preferredName;
+        }
+      }
     }
 
     await setServerSessionCookie({
       sub: verified.sub,
+      cognitoUsername: verified.cognitoUsername,
       email: verified.email,
-      name: verified.name,
+      name: resolvedDisplayName,
       emailVerified: verified.emailVerified,
       onboardingCompleted,
       rememberMe: Boolean(parsed.data.rememberMe),

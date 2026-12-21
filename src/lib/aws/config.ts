@@ -25,6 +25,54 @@ function isConfiguredValue(val: string | undefined): val is string {
   );
 }
 
+import { isLoopbackOrInternalHost } from "@/lib/auth/redirect";
+
+const PRODUCTION_CANONICAL_APP_URL = "https://tripreflow.vedantai.me";
+
+function resolveSafeConfiguredAppUrl(): string {
+  const isProd = process.env.NODE_ENV === "production";
+  const raw = (
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (isProd ? PRODUCTION_CANONICAL_APP_URL : "http://localhost:3001")
+  ).replace(/\/+$/, "");
+
+  if (!isProd) {
+    return raw;
+  }
+
+  try {
+    const parsed = new URL(raw);
+    if (
+      isLoopbackOrInternalHost(parsed.host, { treatPort3001AsInternal: true })
+    ) {
+      return PRODUCTION_CANONICAL_APP_URL;
+    }
+    return `https://${parsed.host}`;
+  } catch {
+    return PRODUCTION_CANONICAL_APP_URL;
+  }
+}
+
+function resolveSafeProdEndpointUrl(
+  explicitEnvValue: string | undefined,
+  fallbackUrl: string
+): string {
+  const trimmed = explicitEnvValue?.trim();
+  if (!trimmed) return fallbackUrl;
+  if (process.env.NODE_ENV !== "production") return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      isLoopbackOrInternalHost(parsed.host, { treatPort3001AsInternal: true })
+    ) {
+      return fallbackUrl;
+    }
+    return trimmed;
+  } catch {
+    return fallbackUrl;
+  }
+}
+
 export function getServerAuthConfig() {
   const region =
     process.env.COGNITO_REGION?.trim() ||
@@ -38,15 +86,16 @@ export function getServerAuthConfig() {
   const cognitoDomain = isConfiguredValue(process.env.COGNITO_DOMAIN)
     ? process.env.COGNITO_DOMAIN.trim().replace(/\/+$/, "")
     : "";
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3001"
-  ).replace(/\/+$/, "");
+  const appUrl = resolveSafeConfiguredAppUrl();
 
-  const redirectUri =
-    process.env.COGNITO_REDIRECT_URI?.trim() ||
-    `${appUrl}/api/auth/callback/cognito`;
-  const logoutUri =
-    process.env.COGNITO_LOGOUT_URI?.trim() || `${appUrl}/login`;
+  const redirectUri = resolveSafeProdEndpointUrl(
+    process.env.COGNITO_REDIRECT_URI,
+    `${appUrl}/api/auth/callback/cognito`
+  );
+  const logoutUri = resolveSafeProdEndpointUrl(
+    process.env.COGNITO_LOGOUT_URI,
+    `${appUrl}/login`
+  );
   const sessionSecret = process.env.AUTH_SESSION_SECRET?.trim() || "";
 
   const issuer = userPoolId

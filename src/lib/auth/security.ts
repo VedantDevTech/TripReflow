@@ -1,7 +1,15 @@
 import crypto from "crypto";
-import { validateSafeRedirectPath } from "@/lib/auth/redirect";
+import {
+  buildPublicAppUrl,
+  resolveValidatedAppOrigin,
+  validateSafeRedirectPath,
+} from "@/lib/auth/redirect";
 
-export { validateSafeRedirectPath };
+export {
+  buildPublicAppUrl,
+  resolveValidatedAppOrigin,
+  validateSafeRedirectPath,
+};
 
 /**
  * Generates OAuth 2.0 PKCE (`S256`) verifier, challenge, and state parameters.
@@ -53,8 +61,42 @@ export function generateCsrfToken(): string {
   return crypto.randomBytes(24).toString("base64url");
 }
 
+function collectAllowedSameOriginHosts(request: Request): Set<string> {
+  const allowed = new Set<string>();
+
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedHost) {
+    allowed.add(forwardedHost);
+  }
+
+  const host = request.headers.get("host")?.trim().toLowerCase();
+  if (host) {
+    allowed.add(host);
+  }
+
+  const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configuredAppUrl) {
+    try {
+      allowed.add(new URL(configuredAppUrl).host.toLowerCase());
+    } catch {
+      // Ignore malformed env value
+    }
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    allowed.add("tripreflow.vedantai.me");
+  }
+
+  return allowed;
+}
+
 /**
- * Verifies same-origin `Origin` header AND double-submit CSRF token on mutating auth requests.
+ * Verifies same-origin `Origin` header (supporting Nginx reverse-proxy `X-Forwarded-Host`)
+ * AND double-submit CSRF token on mutating auth & account requests.
  */
 export function verifyMutatingRequestSecurity(params: {
   request: Request;
@@ -64,12 +106,12 @@ export function verifyMutatingRequestSecurity(params: {
   const { request, csrfCookieValue, csrfHeaderValue } = params;
 
   const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
+  const allowedHosts = collectAllowedSameOriginHosts(request);
 
-  if (origin && host) {
+  if (origin && allowedHosts.size > 0) {
     try {
       const originUrl = new URL(origin);
-      if (originUrl.host.toLowerCase() !== host.toLowerCase()) {
+      if (!allowedHosts.has(originUrl.host.toLowerCase())) {
         return { ok: false, reason: "Cross-origin auth request rejected." };
       }
     } catch {

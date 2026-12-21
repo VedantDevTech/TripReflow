@@ -60,14 +60,15 @@ export async function POST(request: Request) {
   try {
     const refreshed = await refreshCognitoTokens({
       refreshToken: session.refreshToken,
-      usernameForSecretHash: session.sub,
+      usernameForSecretHash: session.cognitoUsername || session.sub,
     });
     const verified = await verifyCognitoIdToken(refreshed.idToken);
 
     await setServerSessionCookie({
       sub: verified.sub,
+      cognitoUsername: verified.cognitoUsername || session.cognitoUsername,
       email: verified.email || session.email,
-      name: verified.name || session.name,
+      name: session.name || verified.name,
       emailVerified: verified.emailVerified,
       onboardingCompleted: session.onboardingCompleted,
       rememberMe: session.rememberMe,
