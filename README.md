@@ -15,17 +15,18 @@
 
 Built for **AWS × WeMakeDevs Winter Hacks 2026**
 
-[![Live Production URL — Pending EC2 Verification](https://img.shields.io/badge/Live_Platform_(EC2_Pending_Verification)-tripreflow.vedantai.me-2563EB?style=for-the-badge&logo=amazonaws&logoColor=white)](https://tripreflow.vedantai.me)
-[![Interactive Guest Demo — No Sign-Up Needed](https://img.shields.io/badge/Interactive_Guest_Demo_(No_Login)-tripreflow.vedantai.me%2Fdemo-00B8A9?style=for-the-badge&logo=googlemaps&logoColor=white)](https://tripreflow.vedantai.me/demo)
+[![Live Platform](https://img.shields.io/badge/Live_Platform-tripreflow.vedantai.me-2563EB?style=for-the-badge&logo=amazonaws&logoColor=white)](https://tripreflow.vedantai.me)
+[![Guest Demo](https://img.shields.io/badge/Guest_Demo_(No_Login)-tripreflow.vedantai.me%2Fdemo-00B8A9?style=for-the-badge&logo=googlemaps&logoColor=white)](https://tripreflow.vedantai.me/demo)
+[![GitHub Repository](https://img.shields.io/badge/GitHub_Repository-VedantDevTech%2FTripReflow-081B33?style=for-the-badge&logo=github&logoColor=white)](https://github.com/VedantDevTech/TripReflow)
 
-[![Next.js 15](https://img.shields.io/badge/Next.js-15.3_(App_Router)-081B33?style=flat-square&logo=nextdotjs)](https://nextjs.org/)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15.5_(App_Router)-081B33?style=flat-square&logo=nextdotjs)](https://nextjs.org/)
 [![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8_(Strict)-2563EB?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Open-Meteo](https://img.shields.io/badge/Weather-Open--Meteo_Live_API-0F766E?style=flat-square&logo=icloud&logoColor=white)](https://open-meteo.com/)
 [![Leaflet Maps](https://img.shields.io/badge/Maps-Leaflet_%2B_OSM_WGS84-16A34A?style=flat-square&logo=openstreetmap&logoColor=white)](https://leafletjs.com/)
-[![Vitest](https://img.shields.io/badge/Vitest-64%2F64_Passing_(11_Suites)-059669?style=flat-square&logo=vitest&logoColor=white)](./tests)
-[![Deployment Status](https://img.shields.io/badge/EC2_Deployment_Suite-Ready_(Pending_Live_Verification)-F59E0B?style=flat-square&logo=ubuntu&logoColor=white)](./docs/EC2_DEPLOYMENT.md)
+[![Vitest](https://img.shields.io/badge/Vitest-72%2F72_Passing_(12_Suites)-059669?style=flat-square&logo=vitest&logoColor=white)](./tests)
+[![AWS EC2 Production](https://img.shields.io/badge/AWS_EC2_(t3.small)-Live_%26_Operational_(HTTPS)-16A34A?style=flat-square&logo=ubuntu&logoColor=white)](https://tripreflow.vedantai.me/api/health)
 
-> **Deployment Transparency Note:** Production Ubuntu EC2, Nginx, PM2, and Certbot scripts are complete in [`deploy/`](./deploy) and configured for **`https://tripreflow.vedantai.me`** and **`https://tripreflow.vedantai.me/demo`**. Deployment status remains marked **Pending Verification** until the EC2 instance is brought live and verified. Locally, the full platform runs immediately on `http://localhost:3001` and `http://localhost:3001/demo`.
+**Quick Links:** [Live Platform (`tripreflow.vedantai.me`)](https://tripreflow.vedantai.me) • [Interactive Guest Demo (`/demo`)](https://tripreflow.vedantai.me/demo) • [Health Check (`/api/health`)](https://tripreflow.vedantai.me/api/health) • [GitHub Repository](https://github.com/VedantDevTech/TripReflow)
 
 </div>
 
@@ -34,7 +35,7 @@ Built for **AWS × WeMakeDevs Winter Hacks 2026**
 ## Table of Contents
 
 1. [Official Problem Statement — Fog Mode](#1-official-problem-statement--fog-mode)
-2. [Project Inspiration](#2-project-inspiration)
+2. [Multi-Event Overnight Journey Scenario](#2-multi-event-overnight-journey-scenario)
 3. [Problem Explanation](#3-problem-explanation)
 4. [Our Solution](#4-our-solution)
 5. [Interactive Demonstration Instructions](#5-interactive-demonstration-instructions)
@@ -77,22 +78,22 @@ Traditional booking apps treat each PNR in isolation. The passenger is left gues
 
 ---
 
-## 2. Project Inspiration
+## 2. Multi-Event Overnight Journey Scenario
 
-TripReflow was originally inspired by a real founder experience on December 18—trying to get from IIT Bombay Techfest's EDM night ending at 10:00 PM to Google's Gemini Sprint hackathon at Coditas, Pune by 8:45 AM the next morning, while stopping home for rest and staying within a ₹1,500 budget across nine connected rides.
+Beyond single-transfer rail delays, modern intercity travellers routinely coordinate **evening commitments, overnight multi-leg transit, rest windows, budgets, and strict next-morning appointments** across cities.
 
-Inside the commercial platform, we generalized that experience into **Multi-Event Journey Planning (`Smart Journey Simulator`)** so any traveller worldwide can coordinate evening events, overnight connections, rest at home, travel budgets, and morning business commitments:
+TripReflow models this end-to-end inside the **Smart Journey Simulator**—coordinating an evening event in Mumbai ending at 10:00 PM with a 9:00 AM business meeting in Pune the next morning (requiring arrival by **8:45 AM** within a **₹1,500** travel budget while preserving home rest):
 
 <p align="center">
   <img src="./public/brand/readme-founder-mission.svg" alt="Smart Journey Simulator: Mumbai to Pune Overnight Journey" width="100%" />
 </p>
 
-1. **Event Venue, Powai** (Evening event ending at 10:00 PM)
+1. **Event Venue, Powai** (Evening commitment ending at 10:00 PM)
 2. **Kanjurmarg Railway Station** (First-mile auto transfer)
-3. **Thane Railway Station** (Mumbai suburban connection)
+3. **Thane Railway Station** (Suburban rail connection)
 4. **Pune Junction** (Overnight express train)
-5. **Home** (Late-night station auto)
-6. **Rest & Personal Preparation** (Protected rest window)
+5. **Home** (Late-night station auto to approximate Pune stop)
+6. **Rest & Personal Preparation** (Protected sleep & preparation window)
 7. **PMPML Bus Connection** (Morning feeder link)
 8. **Pune Metro → Kalyani Nagar** (Urban rail link)
 9. **Office, Pune** (Arrival before **8:45 AM** required arrival time)
@@ -124,8 +125,8 @@ Inside the commercial platform, we generalized that experience into **Multi-Even
 
 Visitors can explore every implemented module **immediately without creating an account**:
 
-- **Interactive Guest Demo (Production Target):** `https://tripreflow.vedantai.me/demo` *(or `http://localhost:3001/demo` locally)*
-- **Public Interactive Landing Page:** `https://tripreflow.vedantai.me` *(or `http://localhost:3001` locally)*
+- **Interactive Guest Demo (Live Production):** [`https://tripreflow.vedantai.me/demo`](https://tripreflow.vedantai.me/demo) *(or `http://localhost:3001/demo` locally)*
+- **Public Interactive Landing Page (Live Production):** [`https://tripreflow.vedantai.me`](https://tripreflow.vedantai.me) *(or `http://localhost:3001` locally)*
 
 ### 4-Step Interactive Walkthrough (`~2.5 minutes`)
 
@@ -280,17 +281,17 @@ flowchart TD
     AccountAPI -. "Requires AWS Env Config" .-> DynamoDB["Amazon DynamoDB Single-Table Store"]
 ```
 
-### Diagram 2 — AWS EC2 Production Deployment Architecture (`tripreflow.vedantai.me`)
+### Diagram 2 — Operational AWS EC2 Production Architecture (`tripreflow.vedantai.me`)
 
 ```mermaid
 flowchart TD
-    Internet["Public HTTPS Traffic (tripreflow.vedantai.me)"] --> SG["AWS EC2 Security Group (Ports 80, 443 Only)"]
-    SG --> CertbotNginx["Nginx + Let's Encrypt TLS Termination"]
-    CertbotNginx -- "Proxy http://127.0.0.1:3001" --> PM2["PM2 Process Manager (App: tripreflow)"]
-    PM2 --> Node22["Node.js 22 LTS — Next.js Production Server"]
-    Node22 --> HealthProbe["Internal Loopback Health Check (/api/health)"]
-    Node22 --> ExtWeather["Outbound HTTPS: api.open-meteo.com"]
-    Node22 -. "IAM Instance Role (When Configured)" .-> AWSCloud["Amazon Cognito & DynamoDB (ap-south-1)"]
+    Internet["Public HTTPS Traffic (tripreflow.vedantai.me)"] --> SG["AWS EC2 Security Group (Ports 80, 443)"]
+    SG --> CertbotNginx["Ubuntu EC2 (t3.small) — Nginx + Let's Encrypt HTTPS"]
+    CertbotNginx -- "Reverse Proxy http://127.0.0.1:3001" --> PM2["PM2 Process Manager (App: tripreflow)"]
+    PM2 --> Node22["Node.js 22 LTS — Next.js 15 App Router Server"]
+    Node22 --> HealthProbe["GET /api/health (Operational Status Probe)"]
+    Node22 --> ExtWeather["Live Outbound HTTPS: api.open-meteo.com"]
+    Node22 -. "SDK Implemented (Inactive Until Env Configured)" .-> AWSCloud["Amazon Cognito & DynamoDB"]
 ```
 
 ### Diagram 3 — Proposed Post-Hackathon Event-Driven AWS Architecture (Planned)
@@ -403,28 +404,30 @@ flowchart TD
 
 | Layer | Technologies Used |
 |---|---|
-| **Framework & Runtime** | Next.js `15.3` (App Router, Server & Edge Middleware), React `19.1`, Node.js `22 LTS` |
-| **Language & Validation** | TypeScript `5.8` (`strict: true`), Zod `3.24`, React Hook Form `7.56`, `date-fns` `4.1` |
-| **Styling & Design System** | Tailwind CSS `3.4`, Radix UI primitives (`shadcn/ui` architecture), `Geist` Sans & Mono, Lucide Icons, Motion (`motion/react`) |
-| **Geographical Maps & Weather** | Leaflet `1.9`, React-Leaflet `5.0`, OpenStreetMap raster tiles, **Open-Meteo Forecast & Geocoding APIs** |
+| **Framework & Runtime** | Next.js `15.5` (App Router, Server & Edge Middleware), React `19.1`, Node.js `22 LTS` |
+| **Language & Validation** | TypeScript `5.8` (`strict: true`), Zod `4.6`, React Hook Form `7.56`, `date-fns` `4.1` |
+| **Styling & Design System** | Tailwind CSS `3.4`, PostCSS `8.5.35`, Radix UI primitives (`shadcn/ui` architecture), `Geist` Sans & Mono, Lucide Icons, Motion (`motion/react`) |
+| **Geographical Maps & Weather** | Leaflet `1.9`, React-Leaflet `5.0`, OpenStreetMap raster tiles, **Open-Meteo Forecast & Geocoding APIs** (CC BY 4.0) |
 | **Data Visualization** | Recharts `2.15` (hourly weather curves, mode & fare analytics), custom accessible SVG corridor diagrams |
 | **Authentication & Security** | `@aws-sdk/client-cognito-identity-provider`, `jose` JWKS verification, `S256` PKCE, WebCrypto `AES-256-GCM` HTTP-only cookies |
 | **Database Layer** | `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` (single-table repository) + isolated Guest Demo store |
-| **Testing & Production Ops** | Vitest `3.1` (`64` tests), ESLint `9`, PM2 (`ecosystem.config.cjs`), Nginx, Certbot Let's Encrypt |
+| **Testing & Production Ops** | Vitest `5.1` (`72` tests across `12` suites), ESLint `9`, `0` `npm audit` vulnerabilities, AWS EC2 `t3.small`, PM2, Nginx, Certbot HTTPS |
 
 ---
 
 ## 14. AWS Services Matrix
 
-| AWS Service | Role in TripReflow | Current Status |
+TripReflow strictly distinguishes **verified operational AWS infrastructure** from **implemented SDK integrations awaiting credentials** and **planned post-hackathon cloud services**:
+
+| AWS Service | Role in TripReflow | Verified Status |
 |---|---|---|
-| **Amazon EC2 (Ubuntu Linux)** | Hosts the server-capable Next.js 15 production server (`127.0.0.1:3001`) behind Nginx & PM2 | **Deployment scripts complete** (`deploy/*`, `docs/EC2_DEPLOYMENT.md`) |
-| **Amazon Cognito User Pools** | Email/password sign-up, 6-digit verification, password recovery, and federated Google Sign-In (`S256` PKCE) | **SDK code implemented** (`src/lib/auth/`); requires User Pool env vars |
-| **Amazon DynamoDB** | Single-table storage (`PK`/`SK` + `GSI1`) for profiles, preferences, journeys, segments, expenses & history | **Repository + CloudFormation ready** (`infra/dynamodb-table.cloudformation.yaml`); requires table env var |
-| **AWS IAM** | Least-privilege EC2 Instance Profile policy scoped strictly to DynamoDB table & Cognito User Pool | **Policy documented** (`docs/AWS_SETUP.md`) |
-| **Amazon Bedrock** | Natural-language constraint extraction for AI Mission Planner & multilingual Copilot | **Planned** (architecture & env placeholders prepared) |
-| **Amazon EventBridge + SQS + Lambda** | Asynchronous live train/bus delay ingestion and proactive risk re-evaluation | **Planned** (event contracts documented) |
-| **Amazon SNS + S3 + CloudWatch** | Push/SMS disruption alerts, encrypted PNR/ticket vault, and structured telemetry | **Planned** |
+| **Amazon EC2 (`t3.small`, Ubuntu Linux)** | Hosts the live production Next.js 15 server (`127.0.0.1:3001`) behind Nginx, PM2, and HTTPS at `https://tripreflow.vedantai.me` | **Operational in Production** (Verified live at `/`, `/demo`, `/api/health`, `/api/weather`) |
+| **Amazon Cognito User Pools** | Email/password registration, 6-digit verification, password reset & Google OAuth (`S256` PKCE) | **Implemented in Code — Not Operational Yet** (`src/lib/auth/`; requires User Pool credentials) |
+| **Amazon DynamoDB** | Single-table persistence (`PK`/`SK` + `GSI1`) for profiles, preferences, journeys, expenses & history | **Implemented in Code — Not Operational Yet** (`src/lib/db/` + CloudFormation template; requires table setup) |
+| **AWS IAM** | Least-privilege EC2 Instance Profile policy scoped to DynamoDB & Cognito | **Documented (`docs/AWS_SETUP.md`) — Not Attached Yet** |
+| **Amazon Bedrock** | Natural-language constraint extraction for AI Mission Planner & multilingual Copilot | **Planned** (local deterministic parser active today) |
+| **AWS Lambda + EventBridge + SQS** | Asynchronous live transit delay ingestion and background connection risk evaluation | **Planned** (not deployed) |
+| **Amazon SNS + S3 + CloudWatch** | Push/SMS disruption alerts, encrypted ticket/PNR vault, and cloud metrics | **Planned** (not deployed) |
 
 ---
 
@@ -454,21 +457,23 @@ All verification gates pass cleanly in CI/local checks:
 |---|---|---|
 | **TypeScript Strict Mode** | `npm run typecheck` | **Pass** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **Pass** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` | **`64 / 64` tests passing across `11` test suites** |
-| **Production Server Build** | `npm run build` | **Pass** (Standard server-capable App Router build) |
+| **Automated Unit & Regression Suite** | `npm run test` | **`72 / 72` tests passing across `12` test suites** |
+| **Security Dependency Audit** | `npm audit` & `npm audit --omit=dev` | **`0` vulnerabilities** |
+| **Production Server Build** | `npm run build` | **Pass** (Verified live on AWS EC2 `t3.small` & localhost) |
 
 Covered test suites in [`tests/`](./tests):
 - `transfer-engine.test.ts` — Official Fog Mode buffer math (`+40m`, `-50m`, `+70m`), confidence tiers & midnight rollovers
 - `nexa-audit-regressions.test.ts` — Hard arrival deadlines, passenger fare multipliers, intermediate stops & dynamic decision windows
 - `station-matching.test.ts` — `Pune Airport`, `Puneville`, `Pune Junction` vs `Swargate` terminal isolation
 - `phase3a-recovery-and-budget.test.ts` — Immutable scheduled departures, unreachable `00:10` bus rejection & `₹1,200` budget gate
-- `hackathon-scenario-sim.test.ts` — Founder Dec 18 overnight schedule, sleep optimization & multi-disruption recovery
+- `hackathon-scenario-sim.test.ts` — Overnight Mumbai–Pune Smart Journey Simulator, rest optimization & multi-disruption recovery
 - `weather-intelligence.test.ts` — Fog/visibility risk classification, freshness handling & Open-Meteo smoke verification
 - `geocoding-and-coordinates.test.ts` — Verified WGS84 station coordinates & coordinate bounds validation
 - `auth-and-db-security.test.ts` — `AES-256-GCM` session sealing, open-redirect blocks & DynamoDB ownership isolation
 - `provider-architecture.test.ts` — 10-domain transit provider capability declarations
 - `navigation-and-datasets.test.ts` — Route registry integrity & dataset invariants
-- `production-readiness.test.ts` — `tripreflow.vedantai.me` domain audit, zero-secret `/api/health` verification & LF bash script checks
+- `production-readiness.test.ts` — `tripreflow.vedantai.me` domain audit, zero-secret `/api/health` verification & commercial terminology checks
+- `journey-and-fog-integrity.test.ts` — Multi-hop graph synthesis, preference math invariants, scheduled-stop boarding restrictions, unverified seat disclosures & API input validation
 
 ---
 
@@ -565,7 +570,7 @@ sudo certbot --nginx -d tripreflow.vedantai.me
 1. **Freemium Traveller Tier:** Free multi-hop route search, weather advisories, and manual connection risk checks.
 2. **TripReflow Pass (B2C Subscription / Per-Trip Shield):** Real-time PNR monitoring, SMS/WhatsApp fog alerts, intermediate-station recovery guidance, and TDR refund assistance.
 3. **Authorized Booking & Mobility Commissions:** Affiliate referral revenue when travellers book verified backup buses, flights, or intercity cabs.
-4. **B2B Event, Campus & Corporate Travel API:** Group arrival coordination for conferences, hackathons, weddings, and distributed enterprise offsites.
+4. **B2B Event, Conference & Corporate Travel API:** Group arrival coordination for business summits, customer conferences, and distributed enterprise offsites.
 
 ---
 

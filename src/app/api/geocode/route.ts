@@ -33,8 +33,9 @@ export async function GET(request: NextRequest) {
       {
         ok: false,
         errorMessage: "Location search is temporarily unavailable.",
-        indexedStations: [],
+        indexedResults: [],
         geocodedCities: [],
+        providerAvailable: false,
       },
       { status: 503 }
     );

@@ -2,9 +2,9 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Official Production Domain:** `https://tripreflow.vedantai.me` *(EC2 Deployment Suite Ready — Pending Live Instance Verification)*  
+**Official Production Domain:** `https://tripreflow.vedantai.me` *(LIVE & OPERATIONAL on AWS EC2 `t3.small` — Ubuntu, Nginx, PM2, HTTPS)*  
 **Official Guest Demo URL:** `https://tripreflow.vedantai.me/demo`  
-**Last Updated:** 2026-12-21 (IST — Phase 3B + Professional Scenario & Content Refinement: Smart Journey Simulator, Editable Mission Prompt, EC2 Suite & `66/66` Tests)
+**Last Updated:** 2026-12-21 (IST — Production Readiness, Functional Audit, Multi-Hop Synthesis, Boarding Rules, `0` npm Vulnerabilities & `72/72` Tests)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -146,11 +146,12 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `11` test files passed, `66/66` deterministic unit/regression tests passed (`0` failures).**
+- **Result:** **PASS — `12` test files passed, `72/72` deterministic unit/regression tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
   - `tests/transfer-engine.test.ts` (`10` passed)
   - `tests/nexa-audit-regressions.test.ts` (`10` passed)
   - `tests/phase3a-recovery-and-budget.test.ts` (`8` passed)
-  - `tests/production-readiness.test.ts` (`7` passed — `tripreflow.vedantai.me` domain audit, secret-free `/api/health`, unconfigured AWS resilience, LF bash script checks, commercial TravelTech terminology audit & Smart Journey Simulator control checks)
+  - `tests/production-readiness.test.ts` (`7` passed)
+  - `tests/journey-and-fog-integrity.test.ts` (`6` passed — Multi-hop hub synthesis, 6-preference math invariants, scheduled-stop boarding restrictions, unverified seat disclosures, local Mission Planner parser, API coordinate/timezone bounds & live README status)
   - `tests/navigation-and-datasets.test.ts` (`6` passed)
   - `tests/station-matching.test.ts` (`6` passed)
   - `tests/auth-and-db-security.test.ts` (`6` passed)

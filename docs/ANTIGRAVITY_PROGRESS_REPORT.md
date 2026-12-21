@@ -1,0 +1,168 @@
+# TripReflow — Antigravity Engineering, Functional Verification & Security Audit Report
+
+- **Project:** TripReflow (`https://github.com/VedantDevTech/TripReflow`)
+- **Live Production Platform:** `https://tripreflow.vedantai.me` (`200 OK` — Operational on AWS EC2 `t3.small`, Ubuntu Linux, Nginx, PM2, HTTPS)
+- **Live Interactive Guest Demo:** `https://tripreflow.vedantai.me/demo` (`200 OK` — Zero-login workspace)
+- **Live Health Endpoint:** `https://tripreflow.vedantai.me/api/health` (`{"application":"TripReflow","status":"operational","version":"0.3.0",...}`)
+- **Audit Scope:** Production Readiness, Functional Verification, Mathematical Consistency, Data Integrity & Security Hardening
+
+---
+
+## 1. Current Implementation Status & Complete Application Audit
+
+Every page, workspace component, API route, and interactive control in the repository was audited and classified across six strict categories:
+`Fully functional` • `Live external integration` • `Locally calculated` • `Simulated or seeded data` • `Partially implemented` • `Non-functional`
+
+### 1.1 Public Pages & Entry Routes
+
+| Route / Component | Classification | Audit Notes |
+|---|---|---|
+| `/` — Hero Corridor Visualization (`HeroSection`) | `Fully functional` + `Simulated or seeded data` | Interactive On-Time vs. Fog Delay SVG animation, station hover cards, reduced-motion support. |
+| `/` — Journey Search (`JourneySearchSection`) | `Fully functional` + `Locally calculated` + `Simulated or seeded data` | 7-category structured location matching, multi-hop hub synthesis, passenger fare scaling, midnight rollover & arrival deadline shortfall math. |
+| `/` — Fog Mode Simulator (`FogSimulatorSection`) | `Fully functional` + `Locally calculated` + `Simulated or seeded data` | Real-time delay sliders, scheduled-stop & boarding-restriction checks, dynamic Last Safe Decision Window, unverified seat disclosures. |
+| `/` — Multimodal Comparison (`MultimodalComparisonSection`) | `Fully functional` + `Simulated or seeded data` | Sortable/filterable comparison across 6 mode combinations with expandable leg breakdowns. |
+| `/` — AI Mission Planner (`MissionPlannerSection`) | `Locally calculated` + `Simulated or seeded data` | **Upgraded:** Editable traveller prompt now parses event end time, required arrival time, and INR budget locally to recalculate the overnight itinerary dynamically. Live LLM (`Amazon Bedrock`) is planned. |
+| `/` — Journey Digital Twin, Signature Features, How It Works, Dashboard Preview, FAQ & Footer | `Fully functional` + `Simulated or seeded data` | Accessible accordions, trilingual Copilot preview (`English`, `हिन्दी`, `मराठी`), zero dead links. |
+| `/demo` — Interactive Guest Demo (`GuestDemoHub` + `GuestScenariosPanel`) | `Fully functional` + `Locally calculated` + `Live external integration` | Isolated guest workspace containing **Scenario A: Winter Fog & Missed Connections**, **Scenario B: Smart Journey Simulator**, and the full 18-section SaaS Dashboard without triggering `/login` redirects. |
+| `/login`, `/signup`, `/forgot-password` (`AuthShell` + `AuthForms`) | `Partially implemented` (SDK ready, credentials pending) | Full Zod validation, password strength meter, CSRF & PKCE handlers implemented; sign-in actions remain honestly disabled until AWS Cognito env vars are configured. |
+| `/privacy`, `/terms` | `Fully functional` | Complete informational legal and data-handling pages. |
+
+### 1.2 Dashboard & Protected Workspaces (`/` via `/demo` & Authenticated Routes)
+
+| Workspace Module | Classification | Audit Notes |
+|---|---|---|
+| `DashboardHome` (`/dashboard`) | `Fully functional` + `Locally calculated` + `Simulated or seeded data` | Dynamic greeting, computed KPI summary cards, Digital Twin, Intelligent Alerts, Recharts analytics & history log. |
+| `PlanJourneyWorkspace` (`/plan`) | `Fully functional` + `Locally calculated` | **Fixed in audit:** Wired optional intermediate stop + dynamic arrival deadline date/time inputs, added `no_feasible_route` shortfall panel, and enabled custom Leaflet map pins. |
+| `RouteExplorerWorkspace` (`/routes`) | `Fully functional` + `Simulated or seeded data` | **Fixed in audit:** Clicking any of the 6 mode combination cards now updates the Leaflet map to plot that combination's actual geographical transfer hubs. |
+| `WeatherIntelligenceView` (`/weather`) | `Fully functional` + `Live external integration` | Live Open-Meteo current, 24h Recharts hourly, and 7-day forecasts (`Asia/Kolkata`), hub-to-hub comparison, hour-aligned corridor analysis, and CC BY 4.0 attribution. |
+| `LiveJourneyView` (`/live-journey`) | `Fully functional` + `Locally calculated` + `Live external integration` | Synchronized Leaflet map & timeline, live Kalyan interchange weather fetch, and explicit 5-mode position telemetry distinction (Scheduled vs. Estimated vs. Simulated vs. Browser GPS vs. Pending Operator GPS). |
+| `RecoveryCenterView` (`/recovery`) | `Fully functional` + `Locally calculated` | 8 sort/filter criteria, Shared Failure Detection, Stay Aboard vs. Switch Early comparison, scheduled-stop boarding validation, and explicit before/after confirmation modal. |
+| `OnboardingWizard` (`/onboarding`) & `SettingsView` (`/settings`) | `Fully functional` (Guest) / `Partially implemented` (Cloud DB pending) | 4-step onboarding, Light/Dark/System theme persistence (`localStorage`), and profile/preferences forms (persists to DynamoDB once `DYNAMODB_MAIN_TABLE` is configured). |
+| `ExpensesWorkspace` (`/expenses`) & `GroupsWorkspace` (`/groups`) | `Locally calculated` + `Simulated or seeded data` | Tracked INR ledger + interactive group per-seat vs. shared-vehicle fare calculator (`1–9` travellers); live group share links planned. |
+| `NotificationsWorkspace` (`/notifications`) | `Partially implemented` | In-app read/unread state active; external SMS/email push (`Amazon SNS`) requires configuration. |
+| `AiCopilotWorkspace` (`/assistant`), `CommunityReportsWorkspace` (`/community`), `DocumentsPreviewWorkspace` (`/documents`) | `Partially implemented` (Transparent Previews) | Clearly badged preview interfaces; live Bedrock chat, crowd report moderation, and S3 ticket OCR are planned for the next phase. Zero fake upload or fake chat submission behavior. |
+
+### 1.3 Server API Route Handlers
+
+| Endpoint | Classification | Audit Notes |
+|---|---|---|
+| `GET /api/health` | `Fully functional` | Returns non-sensitive `{ application, status, version, timestamp }` (`Cache-Control: no-store`). Verified live on `https://tripreflow.vedantai.me/api/health`. |
+| `GET /api/weather` & `POST /api/weather` | `Live external integration` | Connects live to `https://api.open-meteo.com/v1/forecast` with 10-minute TTL cache, request deduplication, `AbortController` timeout, retry, and strict Zod coordinate/timezone validation. |
+| `GET /api/geocode` | `Live external integration` | Merges verified local WGS84 station index with live `https://geocoding-api.open-meteo.com/v1/search` (`q` & `limit` sanitized). |
+| `/api/auth/*` (9 routes) & `/api/account/*` (2 routes) | `Partially implemented` (Code complete; AWS env vars pending) | Real AWS SDK v3 Cognito + DynamoDB handlers with CSRF double-submit, `S256` PKCE, JWKS verification, and `AES-256-GCM` HTTP-only cookies; returns explicit `503` when unconfigured. |
+
+- **Non-functional features remaining:** **None (`0`)** — all buttons, tabs, sliders, filters, and links execute deterministic actions or display honest configuration states.
+
+---
+
+## 2. Features Verified
+
+1. **Multi-Hop Route Discovery Without Direct Routes:** Verified dynamic 2-hop hub synthesis (`synthesizeMultiHopCorridorRoutes` in `src/features/routing/route-engine.ts`) across city pairs with zero direct catalog entries (such as `Nashik → Delhi` and `Nashik → Pune` via `Mumbai`/`Thane`), including automatic cross-terminal surface connectors (`Thane → Mumbai Airport T2`, `Thane → Mumbai Central`) and minimum layover buffers (`>= 25m` rail/bus, `>= 75m` pre-flight).
+2. **Mathematical Consistency Across All 6 Travel Preferences:** Verified that `evaluateRouteScheduleAndFares` derives `totalDurationMinutes = finalArrivalOffsetMinutes - firstDepartureOffsetMinutes`, `totalDistanceKm = sum(leg.distanceKm)`, `transferCount = transitLegs.length - 1`, and `minimumTransferMarginMinutes = min(interLegGaps)` directly from evaluated legs, and verified exact monotonic ordering for `cheapest`, `fastest`, `minimum_transfers`, `shortest_distance`, `maximum_rest`, and `best_overall` across both direct matches and `nearbyAlternatives`.
+3. **Fog Mode (`Pune → Mumbai → New Delhi`) End-to-End Recovery:** Verified `+40m` nominal buffer (`0m` delay), `50m` shortfall (`90m` Train 1 delay), `+70m` restored buffer (`90m` Train 1 + `120m` Train 2 delay), midnight date rollovers, dynamic Last Safe Decision Window contraction under fog/stale data, and `insufficient_data` station-board guidance.
+4. **Intermediate Station Scheduled-Stop & Boarding-Restriction Validation:** Verified that intermediate intercepts are rejected (`unscheduled_or_restricted_boarding_stop`) when the onward train has no scheduled stop at the target station (`Palghar / PLG`) or when the stop is a technical/non-commercial halt (`Dahanu / DHD`), and that verified commercial halts (`Vasai Road / BSR`) surface explicit Indian Railways TTE boarding-station modification warnings.
+5. **Smart Journey Simulator (`Mumbai → Pune Overnight Journey`):** Verified immutable scheduled departures (`12:10 AM` coach rejected when arriving Thane at `12:23 AM`), pre-selection budget gate (`₹1,260` blocked under `₹1,200` cap until explicitly approved), dynamic `Required Arrival Time` and `Missed Connection` controls, and home rest / wake-up alarm recalculation.
+
+---
+
+## 3. Bugs Discovered and Corrected
+
+| # | Location | Defect Discovered During Audit | Fix Implemented & Verified |
+|---|---|---|---|
+| **1** | `src/components/dashboard/workspace-sections.tsx` (`PlanJourneyWorkspace`) | `deadlineTime` state had no UI input control, and `arrivalDeadlineDateISO` was hardcoded to `"2026-12-22"` regardless of selected `departureDate`. | Added explicit `Intermediate stop`, `Arrival deadline date`, and `Arrival deadline time` controls wired directly to `searchAndRankDemoRoutes`. |
+| **2** | `src/components/dashboard/workspace-sections.tsx` (`PlanJourneyWorkspace`) | When `evaluation.status === "no_feasible_route"` (e.g., strict deadline missed or same-city query), the results column rendered blank. | Added a dedicated `no_feasible_route` alert card rendering `coverageMessage` and the closest infeasible routes with exact shortfall reasons. |
+| **3** | `src/components/dashboard/workspace-sections.tsx` (`RouteExplorerWorkspace`) | Clicking different multimodal cards (`Bus + Bus`, `Cab + Flight + Cab`, `Train + Flight`) always displayed the static rail corridor map. | Wired `RouteExplorerWorkspace` map markers and schematic arcs dynamically to each selected combination's actual geographical hubs. |
+| **4** | `src/data/demo/search-routes.ts` & `src/features/routing/route-engine.ts` | Two multi-leg demo routes (`pune-delhi-rail-air`, `nashik-bengaluru-multihop`) listed the final airport transfer gap instead of the true minimum inter-leg transfer margin, and `nearbyAlternatives` ignored the user's selected `preference` sort. | Recomputed `totalDurationMinutes`, `totalDistanceKm`, `transferCount`, and `minimumTransferMarginMinutes` dynamically from leg schedules and implemented `sortNearbyAlternativesByPreference`. |
+| **5** | `src/features/routing/route-engine.ts` | City pairs without a pre-written direct corridor entry returned `unsupported_coverage` even when valid 2-hop connections existed across intermediate hubs in the catalog. | Implemented `synthesizeMultiHopCorridorRoutes` with inter-terminal surface connectors, layover bounds, and midnight rollover handling. |
+| **6** | `src/features/recovery/index.ts` & `src/data/demo/fog-simulator.ts` | Intermediate station recovery assumed downstream boarding without checking `leg2` scheduled stops or boarding-point rules, and displayed `"14 confirmed seats"` labels. | Added `TrainScheduledStop` halt/boarding validation (`unscheduled_or_restricted_boarding_stop`), TTE boarding-station warnings, and `Unverified live seats (Demo cap)` disclosures. |
+| **7** | `src/components/landing/mission-planner-section.tsx` | Editable Mission Planner `<textarea>` did not recalculate constraints or steps when edited by visitors. | Implemented `parseMissionPromptConstraints` (`src/features/assistant/index.ts`) and wired live local recalculation to `simulateHackathonMission`. |
+| **8** | `src/app/api/weather/route.ts` & `src/app/api/geocode/route.ts` | `POST /api/weather` lacked finite `[-90,90]`/`[-180,180]` coordinate bounds and timezone regex validation; `/api/geocode` lacked upper clamping on `limit`. | Added strict Zod bounds, safe IANA timezone validation, string length caps, and sanitized `try/catch` error responses. |
+| **9** | `README.md` & `docs/DEMO_SCRIPT.md` | Contained outdated `EC2 Pending Verification` badges and residual founder hackathon narrative. | Updated badges to verified live AWS EC2 status (`https://tripreflow.vedantai.me`) and generalized all remaining personal references. |
+
+---
+
+## 4. Real versus Simulated Integrations
+
+| Data Tier | Components / Endpoints | Provenance & UI Labelling |
+|---|---|---|
+| **Live Data** | `/api/weather` (`Open-Meteo Forecast API`), `/api/geocode` (`Open-Meteo Geocoding API`), OpenStreetMap raster map tiles | Fetched live over HTTPS with `fetchedAtISO` timestamps, 10m server cache, and CC BY 4.0 / OSM attribution. |
+| **Scheduled Data** | Verified WGS84 station/airport/metro hub coordinates (`src/data/demo/stations.ts`) & reference timetable clocks | Static verified coordinate index (`30+` Indian hubs); reference clocks labelled as sample schedules. |
+| **Estimated Data** | Transfer margins, Last Safe Decision Windows, corridor weather hour-alignment, inter-terminal connector durations, group vehicle counts | Calculated deterministically in TypeScript (`src/features/*`). |
+| **Demonstration Data** | Train, flight, bus, metro, and cab timetables, illustrative INR fares, and demo seat caps (`src/data/demo/*`) | Explicitly badged `Sample` / `Demonstration Data` / `Unverified live seats` — never presented as live operator GPS, live fares, or confirmed inventory. |
+
+---
+
+## 5. Remaining APIs & Credentials Required from Owner
+
+To transition the remaining cloud persistence, AI, and live transit modules from `Simulated` / `Requires configuration` to live production, the following external credentials/registrations are required:
+
+1. **Amazon Cognito & Google OAuth (User Accounts & Sync):**
+   - `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_DOMAIN`
+   - `COGNITO_REDIRECT_URI=https://tripreflow.vedantai.me/api/auth/callback/cognito`
+   - `COGNITO_LOGOUT_URI=https://tripreflow.vedantai.me/login`
+   - `AUTH_SESSION_SECRET` (`32+` byte random secret via `openssl rand -base64 48`)
+   - Google Cloud OAuth 2.0 Web Client ID & Secret configured in Cognito Federated Identity Providers
+2. **Amazon DynamoDB (Persistent User Journeys, Preferences & Expenses):**
+   - Provision table via `infra/dynamodb-table.cloudformation.yaml`, attach EC2 IAM Instance Profile (`docs/AWS_SETUP.md`), and set `AWS_REGION=ap-south-1` and `DYNAMODB_MAIN_TABLE=tripreflow-main-prod`.
+3. **Authorized Transportation & Mobility APIs (Live Schedules, Running Status & Fares):**
+   - **Indian Railways:** Authorized CRIS / IRCTC B2B partner or licensed rail aggregator API (`RAIL_PROVIDER_API_BASE_URL`, `RAIL_PROVIDER_API_KEY`).
+   - **Suburban & Urban Metro:** Official agency GTFS / GTFS-Realtime feeds (`SUBURBAN_GTFS_FEED_URL`, `BUS_METRO_GTFS_FEED_URL`, `BUS_METRO_API_KEY`).
+   - **Intercity Buses:** MSRTC / State STU partner feed & private bus GDS API (`STATE_BUS_API_KEY`, `PRIVATE_BUS_GDS_API_KEY`).
+   - **Domestic Flights:** Amadeus Self-Service / Enterprise, Duffel, or Cirium FlightStats (`FLIGHT_PROVIDER_API_KEY`).
+   - **Road Geometry & Cabs:** OpenRouteService / Mapbox / Google Routes (`ROAD_ROUTING_API_KEY`) and ONDC Mobility partner credentials (`MOBILITY_PARTNER_API_KEY`).
+4. **Post-Hackathon AI, Vault & Alerting (Optional AWS Services):**
+   - **Amazon Bedrock:** Model access (`BEDROCK_MISSION_MODEL_ID`) for unconstrained natural-language Mission Planning & multilingual Copilot.
+   - **Amazon S3 & Textract/OCR:** `S3_DOCUMENTS_BUCKET` for ticket PDF/PNR extraction.
+   - **Amazon SNS / EventBridge / SQS / Lambda:** Background PNR delay polling and SMS/email push notifications.
+
+---
+
+## 6. Security Audit Findings & Resolution
+
+### 6.1 Dependency Vulnerability Audit (`npm audit` & `npm audit --omit=dev`)
+
+- **Initial Scan:** `6` total vulnerabilities (`2 moderate`, `2 high`, `2 critical`), including `3` in production dependencies:
+  1. `postcss <=8.5.22` (`High` — `GHSA-qx2v-qp2m-jg93`, `GHSA-6g55-p6wh-862q`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-r28c-9q8g-f849` inside `next`'s transitive `postcss`)
+  2. `zod <4.6.6` (`High` — `GHSA-mrhx-c7xc-m3w5` memory exhaustion on oversized constrained collections)
+  3. `@vitest/mocker <=4.1.11` (`Moderate` — dev-only test runner)
+  4. `tinypool <=2.1.1` (`Critical` — 2 advisories in dev-only `vitest` worker pool)
+- **Remediation (Without `npm audit fix --force`):**
+  - Upgraded `zod` to `^4.6.7` and `@hookform/resolvers` to `^7.0.24` (native Zod v4 support).
+  - Upgraded `postcss` to `^8.5.35` and added `"postcss": "^8.5.35"` in `package.json` `overrides` so Next.js 15 resolves the patched `8.5.35` release without breaking framework changes.
+  - Upgraded `vitest` to `^5.1.2` (pulling `@vitest/mocker@5.1.2` and `tinypool@2.2.0`) and migrated `vitest.config.mts` to clean ESM.
+- **Post-Remediation Verification:**
+  - `npm audit`: **`found 0 vulnerabilities`**
+  - `npm audit --omit=dev`: **`found 0 vulnerabilities`**
+
+### 6.2 Application Security Controls Verified
+- **Secret Hygiene:** Zero `.env` or secret values tracked in Git; `/api/health` verified by automated canary test never to echo `process.env` secrets.
+- **Session & Cookie Security:** HTTP-only `AES-256-GCM` encrypted session cookies (`SameSite=Lax`, `Secure` in `NODE_ENV=production`), `S256` PKCE state sealing, constant-time state comparison, CSRF double-submit + `Origin` checks, and `validateSafeRedirectPath` open-redirect protection.
+- **API Input Validation:** Bounded coordinate ranges, safe IANA timezone regex, query length slicing, array max-length caps (`max(12)` waypoints), and non-leaking `try/catch` JSON error responses across `/api/weather` and `/api/geocode`.
+
+---
+
+## 7. Test Results & Live Production Verification
+
+| Check | Command / Target | Result |
+|---|---|---|
+| **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
+| **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `72 / 72` tests across `12` test suites** |
+| **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
+| **Production Build** | `npm run build` (`next build`) | **PASS — `42/42` routes compiled cleanly** |
+| **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |
+
+---
+
+## 8. Remaining Production Blockers
+
+- **Zero application or deployment blockers** for the live public platform (`https://tripreflow.vedantai.me`) and Guest Demo (`https://tripreflow.vedantai.me/demo`).
+- **Note on Live Server Preservation:** Per operational instructions, the currently deployed EC2 instance (`d3b4ad3`) was **not** modified or redeployed automatically; when ready to roll these new repository commits onto EC2, run `cd /var/www/tripreflow && ./deploy/update.sh`.
+
+---
+
+## 9. Recommended Next Development Phase
+
+1. **Provision AWS Cognito & DynamoDB (`Phase 4A`):** Deploy `infra/dynamodb-table.cloudformation.yaml`, configure the Cognito User Pool + Google OAuth client (`docs/AUTH_SETUP.md`), and attach the least-privilege IAM role to the `t3.small` EC2 instance to enable persistent user accounts.
+2. **Connect First Authorized Transit & Road Routing Feeds (`Phase 4B`):** Wire a licensed Indian Railways PNR/running-status API, GTFS-RT urban feeds, and OpenRouteService/Mapbox street polylines into `src/lib/providers/`.
+3. **Enable Live Amazon Bedrock Copilot & S3 Ticket OCR (`Phase 4C`):** Connect `BEDROCK_MISSION_MODEL_ID` to extend the deterministic Mission Planner parser to arbitrary conversational itineraries and enable PDF/SMS ticket import in `/documents`.

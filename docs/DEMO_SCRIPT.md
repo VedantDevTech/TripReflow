@@ -18,7 +18,7 @@
 
 ---
 
-## `0:00 – 0:20` | Problem Statement & Project Inspiration (`20s`)
+## `0:00 – 0:20` | Problem Statement & Multi-Commitment Travel (`20s`)
 
 ### On-Screen Actions
 - Start on **Tab 1 (`/`)** showing the **TripReflow** hero headline (*"Plans Change. Journeys Continue."*) and the animated **Pune → Mumbai → New Delhi** Journey Demo card on the right.
@@ -27,7 +27,7 @@
 ### Spoken Narration
 > "Imagine taking two connecting trains home in winter fog, and your first train starts running late. Most apps treat each ticket separately—so you only learn you missed your onward train after reaching an empty platform.
 >
-> TripReflow was originally inspired by a real December 18 journey from an evening event at IIT Bombay to a morning Google hackathon in Pune across nine rides under ₹1,500—and built into a connected travel platform for any traveller worldwide."
+> And when an overnight intercity trip combines an evening event, multiple rail and metro connections, a rest stop at home, and a strict 8:45 AM business appointment under a ₹1,500 budget, a single delay breaks everything. That's why we built **TripReflow**."
 
 ---
 
