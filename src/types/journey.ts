@@ -27,6 +27,16 @@ export type TravelPreference =
   | "shortest_distance"
   | "maximum_rest";
 
+export type RouteObjectiveCategory =
+  | "recommended"
+  | "cheapest"
+  | "fastest"
+  | "minimum_transfers"
+  | "minimum_distance"
+  | "most_reliable"
+  | "maximum_rest"
+  | "lowest_emissions";
+
 export type WeatherCondition = "clear" | "light_mist" | "moderate_fog" | "dense_fog";
 
 export type DataFreshness = "live" | "recent" | "stale" | "insufficient";
@@ -171,6 +181,9 @@ export interface EvaluatedCandidateRoute extends CandidateRoute {
   totalGroupCostINR: number;
   averageCostPerPassengerINR: number;
   deadlineBufferMinutes: number | null;
+  estimatedEmissionsKgCo2: number;
+  winningObjectives?: RouteObjectiveCategory[];
+  transferInstructions?: string[];
   legSchedules: EvaluatedLegSchedule[];
 }
 
@@ -179,7 +192,9 @@ export type RouteInfeasibilityCode =
   | "departs_before_requested_time"
   | "missing_intermediate_stop"
   | "mode_filter_mismatch"
-  | "non_operating_day";
+  | "non_operating_day"
+  | "exceeds_budget"
+  | "accessibility_mismatch";
 
 export interface InfeasibleCandidateRoute extends EvaluatedCandidateRoute {
   infeasibilityCodes: RouteInfeasibilityCode[];
@@ -447,6 +462,27 @@ export interface TransferSimulationInput {
   checkpoints?: JourneyCheckpoint[];
 }
 
+export interface OvernightWaitingOption {
+  id: string;
+  hubName: string;
+  hubCode: string;
+  facilityType: "station_retiring_room" | "waiting_lounge" | "nearby_transit_hotel";
+  title: string;
+  estimatedStayCostINR: number;
+  suggestedNextDepartureLabel: string;
+  safetyAndBookingNote: string;
+  dataStatus: "simulated";
+}
+
+export interface OriginalJourneyBaselineComparison {
+  corridorLabel: string;
+  scheduledInterchangeArrivalFormatted: string;
+  scheduledOnwardDepartureFormatted: string;
+  originalDestinationArrivalFormatted: string;
+  originalBaseGroupCostINR: number;
+  statusSummary: string;
+}
+
 export interface TransferSimulationResult {
   scheduledArrivalMinutes: number;
   scheduledDepartureMinutes: number;
@@ -459,6 +495,8 @@ export interface TransferSimulationResult {
   availableTransferMinutes: number;
   requiredTransferMinutes: number;
   remainingBufferMinutes: number;
+  /** Explicit positive deficit minutes when transfer buffer < 0 (0 otherwise) */
+  transferBufferDeficitMinutes: number;
   isShortfall: boolean;
   shortfallMinutes: number;
   bufferSummaryLabel: string;
@@ -466,6 +504,12 @@ export interface TransferSimulationResult {
   uncertaintyBufferMinutes: number;
   riskStatus: ConnectionRiskStatus;
   riskLabel: string;
+  /** Structured explanation of why the connection is safe, tight, high-risk, or missed */
+  riskExplanationReasons: string[];
+  connectingTrainAlreadyDeparted: boolean;
+  originalJourneyComparison: OriginalJourneyBaselineComparison;
+  overnightWaitingOptions: OvernightWaitingOption[];
+  nextActionChecklist: string[];
   dataConfidenceLabel: string;
   dataConfidenceDescription: string;
   weatherImpactNote: string;

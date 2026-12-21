@@ -17,6 +17,8 @@ import type {
   DataFreshness,
   DecisionWindowEvaluation,
   EvaluatedRecoveryAlternative,
+  OriginalJourneyBaselineComparison,
+  OvernightWaitingOption,
   TransferSimulationInput,
   TransferSimulationResult,
   WeatherCondition,
@@ -159,6 +161,7 @@ export function evaluateTransferConnection(
     input.currentPositionCode ??
     OFFICIAL_FOG_MODE_JOURNEY.defaultCurrentPositionCode;
 
+  const passengersCount = Math.max(1, Math.round(input.passengers ?? 1));
   const recoverySummary = evaluateRecoveryOptions({
     alternatives: alternativesToEvaluate,
     riskStatus,
@@ -169,9 +172,57 @@ export function evaluateTransferConnection(
     checkpoints: checkpointsToUse,
     currentPositionCode,
     currentClockMinutes: input.currentClockMinutes,
-    passengers: input.passengers ?? 1,
+    passengers: passengersCount,
     maxExtraBudgetINR: input.maxExtraBudgetINR,
     destinationArrivalDeadlineMinutes: input.destinationArrivalDeadlineMinutes,
+  });
+
+  const transferBufferDeficitMinutes = isShortfall ? shortfallMinutes : 0;
+  const connectingTrainAlreadyDeparted =
+    effectiveArrivalMinutes > effectiveDepartureMinutes ||
+    recoverySummary.currentClockMinutes >= effectiveDepartureMinutes;
+
+  const riskExplanationReasons = buildRiskExplanationReasons({
+    firstDelay,
+    secondDelay,
+    requiredTransfer,
+    remainingBufferMinutes,
+    transferBufferDeficitMinutes,
+    weatherCondition: input.weatherCondition,
+    weatherCushion,
+    dataFreshness: input.dataFreshness,
+    scheduledArrivalFormatted: formatMinutesFromMidnight(scheduledArrivalMinutes)
+      .time12h,
+    effectiveArrivalFormatted: formattedArrival.time12h,
+    effectiveDepartureFormatted: formattedDeparture.time12h,
+  });
+
+  const originalJourneyComparison: OriginalJourneyBaselineComparison = {
+    corridorLabel: `${OFFICIAL_FOG_MODE_JOURNEY.leg1.from} → ${OFFICIAL_FOG_MODE_JOURNEY.leg1.to} → ${OFFICIAL_FOG_MODE_JOURNEY.leg2.to}`,
+    scheduledInterchangeArrivalFormatted:
+      formatMinutesFromMidnight(scheduledArrivalMinutes).fullLabel,
+    scheduledOnwardDepartureFormatted:
+      formatMinutesFromMidnight(scheduledDepartureMinutes).fullLabel,
+    originalDestinationArrivalFormatted: "04:20 AM (+1 day)",
+    originalBaseGroupCostINR: 2890 * passengersCount,
+    statusSummary: isShortfall
+      ? `Missed by ${transferBufferDeficitMinutes}m (arrives ${formattedArrival.time12h} vs ${formattedDeparture.time12h} departure)`
+      : `Feasible with ${remainingBufferMinutes}m remaining buffer`,
+  };
+
+  const overnightWaitingOptions = buildOvernightWaitingOptions({
+    riskStatus,
+    connectingTrainAlreadyDeparted,
+    feasibleCount: recoverySummary.feasibleAlternatives.length,
+    effectiveArrivalMinutes,
+    passengers: passengersCount,
+  });
+
+  const nextActionChecklist = buildNextActionChecklist({
+    riskStatus,
+    connectingTrainAlreadyDeparted,
+    primaryAlternative: recoverySummary.feasibleAlternatives[0] ?? null,
+    hasOvernightOptions: overnightWaitingOptions.length > 0,
   });
 
   const recoveryRecommendation = buildRecoveryRecommendation({
@@ -195,6 +246,7 @@ export function evaluateTransferConnection(
     availableTransferMinutes,
     requiredTransferMinutes: requiredTransfer,
     remainingBufferMinutes,
+    transferBufferDeficitMinutes,
     isShortfall,
     shortfallMinutes,
     bufferSummaryLabel,
@@ -202,6 +254,11 @@ export function evaluateTransferConnection(
     uncertaintyBufferMinutes,
     riskStatus,
     riskLabel,
+    riskExplanationReasons,
+    connectingTrainAlreadyDeparted,
+    originalJourneyComparison,
+    overnightWaitingOptions,
+    nextActionChecklist,
     dataConfidenceLabel: confidenceMeta.label,
     dataConfidenceDescription: confidenceMeta.description,
     weatherImpactNote: WEATHER_IMPACT_NOTES[input.weatherCondition],
@@ -209,6 +266,169 @@ export function evaluateTransferConnection(
     evaluatedAlternatives: recoverySummary.allEvaluated,
     recoveryRecommendation,
   };
+}
+
+function buildRiskExplanationReasons(params: {
+  firstDelay: number;
+  secondDelay: number;
+  requiredTransfer: number;
+  remainingBufferMinutes: number;
+  transferBufferDeficitMinutes: number;
+  weatherCondition: WeatherCondition;
+  weatherCushion: number;
+  dataFreshness: DataFreshness;
+  scheduledArrivalFormatted: string;
+  effectiveArrivalFormatted: string;
+  effectiveDepartureFormatted: string;
+}): string[] {
+  const reasons: string[] = [];
+
+  if (params.firstDelay > 0) {
+    reasons.push(
+      `First train is delayed by ${params.firstDelay}m, shifting interchange arrival from ${params.scheduledArrivalFormatted} to ${params.effectiveArrivalFormatted}.`
+    );
+  } else {
+    reasons.push(
+      `First train is currently running on schedule (${params.scheduledArrivalFormatted} interchange arrival).`
+    );
+  }
+
+  if (params.secondDelay > 0) {
+    reasons.push(
+      `Connecting train is also delayed by ${params.secondDelay}m (revised departure ${params.effectiveDepartureFormatted}).`
+    );
+  }
+
+  if (params.transferBufferDeficitMinutes > 0) {
+    reasons.push(
+      `Minimum platform/station transfer requires ${params.requiredTransfer}m, creating a ${params.transferBufferDeficitMinutes}m transfer buffer deficit against ${params.effectiveDepartureFormatted} departure.`
+    );
+  } else {
+    reasons.push(
+      `After deducting ${params.requiredTransfer}m required platform transfer time, ${params.remainingBufferMinutes}m buffer remains.`
+    );
+  }
+
+  if (params.weatherCushion > 0) {
+    reasons.push(
+      `Winter ${params.weatherCondition.replace("_", " ")} adds a +${params.weatherCushion}m safety cushion for slower approaches and crowded foot-overbridges.`
+    );
+  }
+
+  if (params.dataFreshness === "stale" || params.dataFreshness === "insufficient") {
+    reasons.push(
+      params.dataFreshness === "insufficient"
+        ? "Live train telemetry is currently unavailable; verify platform display boards before cancelling any ticket."
+        : "Train position telemetry is older than 25 minutes; allow extra decision margin."
+    );
+  }
+
+  return reasons;
+}
+
+function buildOvernightWaitingOptions(params: {
+  riskStatus: ConnectionRiskStatus;
+  connectingTrainAlreadyDeparted: boolean;
+  feasibleCount: number;
+  effectiveArrivalMinutes: number;
+  passengers: number;
+}): OvernightWaitingOption[] {
+  const {
+    riskStatus,
+    connectingTrainAlreadyDeparted,
+    feasibleCount,
+    effectiveArrivalMinutes,
+    passengers,
+  } = params;
+
+  if (
+    riskStatus !== "missed" &&
+    !connectingTrainAlreadyDeparted
+  ) {
+    return [];
+  }
+
+  // Surface overnight waiting options when same-day options are exhausted or arrival is late afternoon/evening
+  if (feasibleCount > 0 && effectiveArrivalMinutes < 15 * 60) {
+    return [];
+  }
+
+  const roomsNeeded = Math.ceil(passengers / 2);
+
+  return [
+    {
+      id: "wait-mmct-retiring-pod",
+      hubName: "Mumbai Central Station",
+      hubCode: "MMCT",
+      facilityType: "station_retiring_room",
+      title: "IRCTC Station Retiring Room / AC Pod Lounge (Advisory)",
+      estimatedStayCostINR: 950 * roomsNeeded,
+      suggestedNextDepartureLabel: "Next day 06:10 AM / 08:50 AM Northbound Express",
+      safetyAndBookingNote:
+        "Requires valid PNR and manual availability check on official IRCTC Tourism portal; room availability is not confirmed by TripReflow.",
+      dataStatus: "simulated",
+    },
+    {
+      id: "wait-mumbai-transit-hotel",
+      hubName: "Mumbai Central / Dadar Transit Precinct",
+      hubCode: "MMCT",
+      facilityType: "nearby_transit_hotel",
+      title: "Overnight Budget Transit Stay + Next-Morning Rail/Flight",
+      estimatedStayCostINR: 2200 * roomsNeeded,
+      suggestedNextDepartureLabel: "Next morning trunk train or 07:00 AM BOM–DEL flight",
+      safetyAndBookingNote:
+        "Recommended when all same-day onward connections have departed and winter fog makes late-night highway travel unsafe. Book directly with verified providers.",
+      dataStatus: "simulated",
+    },
+  ];
+}
+
+function buildNextActionChecklist(params: {
+  riskStatus: ConnectionRiskStatus;
+  connectingTrainAlreadyDeparted: boolean;
+  primaryAlternative: EvaluatedRecoveryAlternative | null;
+  hasOvernightOptions: boolean;
+}): string[] {
+  const steps: string[] = [];
+
+  if (params.riskStatus === "safe") {
+    steps.push(
+      "Remain aboard your scheduled train and monitor platform announcements 20 minutes before arrival."
+    );
+    return steps;
+  }
+
+  steps.push(
+    "Confirm live running status on station display boards or official railway enquiry before cancelling your onward ticket."
+  );
+
+  if (params.primaryAlternative) {
+    steps.push(
+      `Check real-time seat/fare availability on an authorized booking portal for "${params.primaryAlternative.alternative.title}" before the ${params.primaryAlternative.decisionDeadlineFormatted} decision cutoff (TripReflow does not auto-book or hold inventory).`
+    );
+    if (
+      params.primaryAlternative.boardingRuleStatus ===
+      "verified_halt_conditional_boarding"
+    ) {
+      steps.push(
+        "Verify Indian Railways boarding-point rules with the TTE/IRCTC portal before attempting to board an existing PNR at a downstream station."
+      );
+    }
+  }
+
+  if (params.riskStatus === "missed" || params.connectingTrainAlreadyDeparted) {
+    steps.push(
+      "If your independently booked connecting train is missed due to late arrival, review official TDR / cancellation rules manually within the operator's statutory filing window."
+    );
+  }
+
+  if (params.hasOvernightOptions) {
+    steps.push(
+      "Because viable same-day departures have passed, evaluate a station retiring room or nearby transit stay and book next-morning departures directly on an authorized portal (TripReflow does not auto-book or hold inventory)."
+    );
+  }
+
+  return steps;
 }
 
 function buildRecoveryRecommendation(params: {

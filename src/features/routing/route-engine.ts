@@ -1,4 +1,9 @@
 import {
+  OBJECTIVE_CATEGORY_LABELS,
+  calculateRouteEmissionsKgCo2,
+  discoverMultimodalGraphRoutes,
+} from "@/features/routing/multimodal-graph";
+import {
   addCalendarDaysISO,
   diffCalendarDaysISO,
   formatDurationMinutes,
@@ -7,6 +12,7 @@ import {
   getDayOfWeekISO,
   parseClockToMinutes,
 } from "@/lib/utils";
+import type { AccessibilityPreferences } from "@/types/account";
 import type {
   CandidateRoute,
   ConnectingTerminalTransfer,
@@ -16,11 +22,19 @@ import type {
   JourneyLeg,
   NearbyStationRouteAlternative,
   NearbyTerminalConnector,
+  ReliabilityTier,
   RouteInfeasibilityCode,
+  RouteObjectiveCategory,
   SearchModeFilter,
   StationHub,
   TravelPreference,
 } from "@/types/journey";
+
+export {
+  OBJECTIVE_CATEGORY_LABELS,
+  calculateRouteEmissionsKgCo2,
+  discoverMultimodalGraphRoutes,
+};
 
 export type RouteSearchStatus =
   | "matched"
@@ -38,6 +52,7 @@ export interface RouteSearchEvaluation {
   departureDateISO: string;
   resolvedDeadlineSummary: string | null;
   routes: EvaluatedCandidateRoute[];
+  objectiveWinners?: Partial<Record<RouteObjectiveCategory, string>>;
   nearbyAlternatives: NearbyStationRouteAlternative[];
   infeasibleRoutes: InfeasibleCandidateRoute[];
   coverageMessage?: string;
@@ -234,13 +249,16 @@ export function searchAndRankDemoRoutes(params: {
   fromLocationId?: string;
   toLocationId?: string;
   modeFilter: SearchModeFilter;
-  preference: TravelPreference;
+  preference: TravelPreference | RouteObjectiveCategory;
   departureDateISO?: string;
   departureTime24?: string;
   arrivalDeadlineDateISO?: string;
   arrivalDeadline24?: string;
   viaStop?: string;
   passengers?: number;
+  maxBudgetINR?: number;
+  accessibility?: Partial<AccessibilityPreferences>;
+  enableGraphDiscovery?: boolean;
 }): RouteSearchEvaluation {
   const {
     stations,
@@ -257,6 +275,9 @@ export function searchAndRankDemoRoutes(params: {
     arrivalDeadline24,
     viaStop,
     passengers: rawPassengers = 1,
+    maxBudgetINR,
+    accessibility,
+    enableGraphDiscovery = false,
   } = params;
 
   const passengers = Math.max(1, Math.round(rawPassengers));
@@ -322,19 +343,58 @@ export function searchAndRankDemoRoutes(params: {
     };
   }
 
+  const requestedDepartureOffset =
+    departureTime24 && /^([01]\d|2[0-3]):([0-5]\d)$/.test(departureTime24)
+      ? parseClockToMinutes(departureTime24, 0)
+      : null;
+
   let corridorMatches = catalog.filter(
     (route) =>
       route.originCity.toLowerCase() === originHub.city.toLowerCase() &&
       route.destinationCity.toLowerCase() === destinationHub.city.toLowerCase()
   );
 
-  if (corridorMatches.length === 0) {
-    corridorMatches = synthesizeMultiHopCorridorRoutes({
-      stations,
-      catalog,
-      originCity: originHub.city,
-      destinationCity: destinationHub.city,
-    });
+  if (corridorMatches.length === 0 || enableGraphDiscovery) {
+    const hubSynthesized =
+      corridorMatches.length === 0
+        ? synthesizeMultiHopCorridorRoutes({
+            stations,
+            catalog,
+            originCity: originHub.city,
+            destinationCity: destinationHub.city,
+          })
+        : [];
+
+    const shouldRunGraph =
+      enableGraphDiscovery ||
+      (corridorMatches.length === 0 && hubSynthesized.length === 0);
+
+    const graphDiscovered = shouldRunGraph
+      ? discoverMultimodalGraphRoutes({
+          stations,
+          originHub,
+          destinationHub,
+          earliestDepartureMinutes: requestedDepartureOffset ?? 6 * 60,
+          passengers,
+          maxBudgetINR,
+          accessibility,
+        })
+      : [];
+
+    const mergedBySignature = new Map<string, CandidateRoute>();
+    for (const item of [
+      ...corridorMatches,
+      ...hubSynthesized,
+      ...graphDiscovered,
+    ]) {
+      const sig = item.legs
+        .map((l) => `${l.mode}:${l.fromCode}->${l.toCode}@${l.departureTime24}`)
+        .join("|");
+      if (!mergedBySignature.has(sig)) {
+        mergedBySignature.set(sig, item);
+      }
+    }
+    corridorMatches = Array.from(mergedBySignature.values());
   }
 
   if (corridorMatches.length === 0) {
@@ -352,11 +412,6 @@ export function searchAndRankDemoRoutes(params: {
       coverageMessage: `Sample schedules between ${originHub.city} and ${destinationHub.city} are pending Phase 2 live route integration. Try Pune → Delhi, Mumbai → Pune, Nashik → Delhi, Nashik → Bengaluru, or Pune → Goa.`,
     };
   }
-
-  const requestedDepartureOffset =
-    departureTime24 && /^([01]\d|2[0-3]):([0-5]\d)$/.test(departureTime24)
-      ? parseClockToMinutes(departureTime24, 0)
-      : null;
 
   const resolvedDeadline = resolveArrivalDeadlineOffset({
     departureDateISO: safeDepartureDateISO,
@@ -558,6 +613,30 @@ export function searchAndRankDemoRoutes(params: {
       );
     }
 
+    if (
+      typeof maxBudgetINR === "number" &&
+      evaluated.totalGroupCostINR > maxBudgetINR
+    ) {
+      codes.push("exceeds_budget");
+      reasons.push(
+        `Total fare ${formatINR(
+          evaluated.totalGroupCostINR
+        )} exceeds budget cap of ${formatINR(maxBudgetINR)} by ${formatINR(
+          evaluated.totalGroupCostINR - maxBudgetINR
+        )}.`
+      );
+    }
+
+    if (
+      accessibility?.minimalPlatformChanges &&
+      evaluated.transferCount > 2
+    ) {
+      codes.push("accessibility_mismatch");
+      reasons.push(
+        `Requires ${evaluated.transferCount} transfers, exceeding minimal platform-change preference.`
+      );
+    }
+
     if (codes.length === 0) {
       feasible.push(evaluated);
     } else {
@@ -589,6 +668,8 @@ export function searchAndRankDemoRoutes(params: {
   });
 
   if (feasible.length > 0) {
+    const sortedRoutes = sortRoutesByPreference(feasible, preference);
+    const objectiveWinners = assignMultiObjectiveWinners(sortedRoutes);
     return {
       status: "matched",
       originHub,
@@ -597,7 +678,8 @@ export function searchAndRankDemoRoutes(params: {
       passengers,
       departureDateISO: safeDepartureDateISO,
       resolvedDeadlineSummary: resolvedDeadline?.summaryLabel ?? null,
-      routes: sortRoutesByPreference(feasible, preference),
+      routes: sortedRoutes,
+      objectiveWinners,
       nearbyAlternatives: sortedNearbyAlternatives,
       infeasibleRoutes: infeasible,
     };
@@ -858,6 +940,27 @@ export function evaluateRouteScheduleAndFares(params: {
     0
   );
 
+  const computedEmissionsKgCo2 =
+    typeof route.estimatedEmissionsKgCo2 === "number"
+      ? route.estimatedEmissionsKgCo2
+      : calculateRouteEmissionsKgCo2(route.legs);
+
+  const transferInstructions: string[] = [];
+  for (let idx = 1; idx < legSchedules.length; idx += 1) {
+    const prev = legSchedules[idx - 1]!;
+    const next = legSchedules[idx]!;
+    const waitMin = next.departureOffsetMinutes - prev.arrivalOffsetMinutes;
+    if (next.leg.mode === "flight") {
+      transferInstructions.push(
+        `Airport transfer at ${next.leg.fromStation} (${waitMin}m window): arrive ${prev.arrivalFormatted}, complete security & check-in before ${next.departureFormatted} departure.`
+      );
+    } else {
+      transferInstructions.push(
+        `Switch at ${next.leg.fromStation} (${waitMin}m buffer): alight ${prev.leg.operator} at ${prev.arrivalFormatted} and board ${next.leg.operator} at ${next.departureFormatted}.`
+      );
+    }
+  }
+
   return {
     ...route,
     totalDurationMinutes: computedTotalDurationMinutes,
@@ -865,6 +968,7 @@ export function evaluateRouteScheduleAndFares(params: {
     totalCostINR: singlePaxCostINR,
     transferCount: computedTransferCount,
     minimumTransferMarginMinutes: computedMinTransferMargin,
+    estimatedEmissionsKgCo2: computedEmissionsKgCo2,
     passengers,
     departureDateISO,
     arrivalDateISO,
@@ -874,6 +978,7 @@ export function evaluateRouteScheduleAndFares(params: {
     totalGroupCostINR,
     averageCostPerPassengerINR: Math.round(totalGroupCostINR / passengers),
     deadlineBufferMinutes,
+    transferInstructions,
     legSchedules,
   };
 }
@@ -980,9 +1085,15 @@ function buildNoFeasibleMessage(params: {
   return "No sample route matched all of your selected timing preferences. Closest options are listed below.";
 }
 
+const RELIABILITY_SORT_RANK: Record<ReliabilityTier, number> = {
+  high: 3,
+  moderate: 2,
+  variable: 1,
+};
+
 export function sortRoutesByPreference(
   routes: EvaluatedCandidateRoute[],
-  preference: TravelPreference
+  preference: TravelPreference | RouteObjectiveCategory
 ): EvaluatedCandidateRoute[] {
   const copy = [...routes];
 
@@ -1000,17 +1111,69 @@ export function sortRoutesByPreference(
           a.totalDurationMinutes - b.totalDurationMinutes
       );
     case "shortest_distance":
+    case "minimum_distance":
       return copy.sort((a, b) => a.totalDistanceKm - b.totalDistanceKm);
+    case "most_reliable":
+      return copy.sort(
+        (a, b) =>
+          RELIABILITY_SORT_RANK[b.reliability] -
+            RELIABILITY_SORT_RANK[a.reliability] ||
+          b.minimumTransferMarginMinutes - a.minimumTransferMarginMinutes ||
+          a.transferCount - b.transferCount
+      );
     case "maximum_rest":
       return copy.sort(
         (a, b) =>
           b.restOpportunityMinutes - a.restOpportunityMinutes ||
           a.transferCount - b.transferCount
       );
+    case "lowest_emissions":
+      return copy.sort(
+        (a, b) =>
+          a.estimatedEmissionsKgCo2 - b.estimatedEmissionsKgCo2 ||
+          a.totalDurationMinutes - b.totalDurationMinutes
+      );
+    case "recommended":
     case "best_overall":
     default:
-      return copy.sort((a, b) => computeBalancedScore(a) - computeBalancedScore(b));
+      return copy.sort(
+        (a, b) => computeBalancedScore(a) - computeBalancedScore(b)
+      );
   }
+}
+
+function assignMultiObjectiveWinners(
+  routes: EvaluatedCandidateRoute[]
+): Partial<Record<RouteObjectiveCategory, string>> {
+  const winners: Partial<Record<RouteObjectiveCategory, string>> = {};
+  if (routes.length === 0) return winners;
+
+  const objectives: RouteObjectiveCategory[] = [
+    "recommended",
+    "cheapest",
+    "fastest",
+    "minimum_transfers",
+    "minimum_distance",
+    "most_reliable",
+    "maximum_rest",
+    "lowest_emissions",
+  ];
+
+  for (const r of routes) {
+    r.winningObjectives = [];
+  }
+
+  for (const obj of objectives) {
+    const top = sortRoutesByPreference(routes, obj)[0];
+    if (top) {
+      winners[obj] = top.id;
+      if (!top.winningObjectives?.includes(obj)) {
+        top.winningObjectives = [...(top.winningObjectives ?? []), obj];
+      }
+    }
+  }
+
+  return winners;
 }
 
 function computeBalancedScore(route: EvaluatedCandidateRoute): number {
@@ -1026,7 +1189,7 @@ function computeBalancedScore(route: EvaluatedCandidateRoute): number {
 
 function sortNearbyAlternativesByPreference(
   alternatives: NearbyStationRouteAlternative[],
-  preference: TravelPreference
+  preference: TravelPreference | RouteObjectiveCategory
 ): NearbyStationRouteAlternative[] {
   const copy = [...alternatives];
   switch (preference) {
