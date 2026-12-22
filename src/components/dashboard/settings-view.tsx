@@ -20,6 +20,7 @@ import {
   Sun,
   UserRound,
 } from "lucide-react";
+import { EmergencyContactsPanel } from "@/components/dashboard/emergency-contacts-panel";
 import { useTheme } from "@/components/shared/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,7 @@ import type {
   LuggagePreference,
   SupportedLanguageCode,
   ThemePreference,
+  TravelClassPreference,
   TravelPreferencesRecord,
   UserProfileRecord,
   WalkingPacePreference,
@@ -68,7 +70,7 @@ export function SettingsView({
   );
   const [fullName, setFullName] = React.useState(initialProfile.fullName);
   const [homeCity, setHomeCity] = React.useState(
-    initialProfile.homeCity || "Pune"
+    initialProfile.homeCity || ""
   );
   const [preferredLanguage, setPreferredLanguage] =
     React.useState<SupportedLanguageCode>(initialProfile.preferredLanguage);
@@ -87,6 +89,15 @@ export function SettingsView({
   );
   const [luggagePreference, setLuggagePreference] =
     React.useState<LuggagePreference>(initialPreferences.luggagePreference);
+  const [defaultTravelClass, setDefaultTravelClass] =
+    React.useState<TravelClassPreference>(
+      initialPreferences.defaultTravelClass ?? "ac_3tier"
+    );
+  const [defaultBudgetINR, setDefaultBudgetINR] = React.useState<string>(
+    initialPreferences.defaultBudgetINR !== undefined
+      ? String(initialPreferences.defaultBudgetINR)
+      : ""
+  );
   const [accessibility, setAccessibility] = React.useState(
     initialPreferences.accessibility
   );
@@ -139,6 +150,11 @@ export function SettingsView({
         preferredTransferBufferMinutes: transferBuffer,
         walkingPace,
         luggagePreference,
+        defaultTravelClass,
+        defaultBudgetINR:
+          defaultBudgetINR.trim() !== ""
+            ? Math.max(0, Number(defaultBudgetINR) || 0)
+            : undefined,
         accessibility,
         notifications,
         privacy,
@@ -205,6 +221,11 @@ export function SettingsView({
           preferredTransferBufferMinutes: transferBuffer,
           walkingPace,
           luggagePreference,
+          defaultTravelClass,
+          defaultBudgetINR:
+            defaultBudgetINR.trim() !== ""
+              ? Math.max(0, Number(defaultBudgetINR) || 0)
+              : undefined,
           accessibility,
           notifications,
           privacy,
@@ -587,6 +608,48 @@ export function SettingsView({
               ))}
             </select>
           </div>
+
+          <div>
+            <label
+              htmlFor="settings-travel-class"
+              className="block text-xs font-semibold mb-1.5"
+            >
+              Default travel class
+            </label>
+            <select
+              id="settings-travel-class"
+              value={defaultTravelClass}
+              onChange={(e) =>
+                setDefaultTravelClass(e.target.value as TravelClassPreference)
+              }
+              className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm"
+            >
+              <option value="general">General / Unreserved</option>
+              <option value="sleeper">Sleeper (SL)</option>
+              <option value="ac_3tier">AC 3-Tier (3A)</option>
+              <option value="ac_2tier">AC 2-Tier (2A)</option>
+              <option value="economy">Flight Economy</option>
+              <option value="business">Flight Business</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-budget"
+              className="block text-xs font-semibold mb-1.5"
+            >
+              Default trip budget (₹)
+            </label>
+            <input
+              id="settings-budget"
+              type="number"
+              min={0}
+              value={defaultBudgetINR}
+              onChange={(e) => setDefaultBudgetINR(e.target.value)}
+              placeholder="e.g. 5000"
+              className="h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm font-mono"
+            />
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -777,6 +840,11 @@ export function SettingsView({
           </section>
         </div>
       </div>
+
+      <EmergencyContactsPanel
+        isGuestMode={isGuestMode}
+        dynamoConfigured={dynamoConfigured}
+      />
     </form>
   );
 }

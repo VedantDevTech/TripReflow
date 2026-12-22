@@ -177,11 +177,11 @@ export function DashboardShell({
 
         {!isSidebarCollapsed && (
           <>
-            <span className="flex-1 truncate text-left">{item.label}</span>
+            <span className="flex-1 whitespace-nowrap text-left">{item.label}</span>
             {showUnreadDot ? (
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                  "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
                   active
                     ? "bg-white/20 text-white"
                     : "bg-primary/15 text-primary"
@@ -192,7 +192,7 @@ export function DashboardShell({
             ) : item.badge ? (
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 text-[10px] font-medium",
+                  "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium",
                   active
                     ? "bg-white/20 text-white"
                     : "bg-secondary text-muted-foreground"
@@ -253,7 +253,7 @@ export function DashboardShell({
         aria-label="Workspace navigation"
         className={cn(
           "hidden lg:flex flex-col shrink-0 border-r border-border bg-card transition-[width] duration-200 sticky top-0 h-screen z-30",
-          collapsed ? "w-[4.5rem]" : "w-64"
+          collapsed ? "w-[4.5rem]" : "w-[17rem]"
         )}
       >
         {/* Brand Header */}

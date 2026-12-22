@@ -75,7 +75,7 @@ export const DASHBOARD_SIDEBAR_GROUPS: DashboardNavGroup[] = [
       },
       {
         id: "mission-planner",
-        label: "AI Mission Planner",
+        label: "Mission Planner",
         href: "/mission-planner",
         icon: Sparkles,
         badge: "Preview",
@@ -122,7 +122,7 @@ export const DASHBOARD_SIDEBAR_GROUPS: DashboardNavGroup[] = [
       },
       {
         id: "assistant",
-        label: "AI Travel Copilot",
+        label: "Travel Copilot",
         href: "/assistant",
         icon: Bot,
         badge: "Preview",

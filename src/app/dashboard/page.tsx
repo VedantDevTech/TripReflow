@@ -37,6 +37,8 @@ export default async function DashboardPage() {
         notifications={workspace.notifications}
         expenses={workspace.expenses}
         history={workspace.history}
+        favourites={workspace.favourites}
+        recentSearches={workspace.recentSearches}
       />
     </DashboardShell>
   );

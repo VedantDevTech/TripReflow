@@ -13,6 +13,7 @@ import {
   DatabaseNotConfiguredError,
   assertAccountOwnership,
 } from "@/lib/db/errors";
+import { stripInternalDbKeys } from "@/lib/db/sanitize";
 import type {
   EmergencyContactRecord,
   FavouriteDestinationRecord,
@@ -151,10 +152,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: "PROFILE",
           entityType: "USER_PROFILE",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -210,10 +211,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: "PREFERENCES",
           entityType: "TRAVEL_PREFERENCES",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -377,12 +378,12 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `JOURNEY#${journey.journeyId}`,
           GSI1PK: `${userPartitionKey(validSub)}#STATUS#${journey.status}`,
           GSI1SK: `DEP#${journey.departureDateISO}#${journey.departureTime24}#${journey.journeyId}`,
           entityType: "JOURNEY",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -398,10 +399,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
         new PutCommand({
           TableName: tableName,
           Item: {
+            ...seg,
             PK: userPartitionKey(validSub),
             SK: `JOURNEY#${journey.journeyId}#SEG#${paddedSeq}`,
             entityType: "JOURNEY_SEGMENT",
-            ...seg,
             ownerSub: validSub,
           },
           ConditionExpression:
@@ -497,12 +498,12 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...updated,
           PK: userPartitionKey(validSub),
           SK: `JOURNEY#${journeyId}`,
           GSI1PK: `${userPartitionKey(validSub)}#STATUS#${nextStatus}`,
           GSI1SK: `DEP#${updated.departureDateISO}#${updated.departureTime24}#${journeyId}`,
           entityType: "JOURNEY",
-          ...updated,
         },
         ConditionExpression: "ownerSub = :expectedSub",
         ExpressionAttributeValues: {
@@ -526,19 +527,28 @@ export class DynamoTravelRepository implements TravelDataRepository {
       .toString(36)
       .slice(2, 6)}`;
 
+    const cleanJourney = stripInternalDbKeys(
+      existing.journey as unknown as Record<string, unknown>
+    ) as unknown as SavedJourneyRecord;
+
     const duplicated = await this.saveJourney(
       validSub,
       {
-        ...existing.journey,
+        ...cleanJourney,
         journeyId: newJourneyId,
-        title: `${existing.journey.title} (Copy)`.slice(0, 160),
+        title: `${cleanJourney.title} (Copy)`.slice(0, 160),
         status: "saved",
         idempotencyKey: undefined,
       },
-      existing.segments.map((seg) => ({
-        ...seg,
-        journeyId: newJourneyId,
-      }))
+      existing.segments.map((seg) => {
+        const cleanSeg = stripInternalDbKeys(
+          seg as unknown as Record<string, unknown>
+        ) as unknown as JourneySegmentRecord;
+        return {
+          ...cleanSeg,
+          journeyId: newJourneyId,
+        };
+      })
     );
 
     return duplicated;
@@ -622,10 +632,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `SEARCH#${searchedAtISO}#${search.searchId}`,
           entityType: "RECENT_SEARCH",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -764,10 +774,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `FAVDEST#${favourite.locationId}`,
           entityType: "FAVOURITE_DESTINATION",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -847,12 +857,12 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `JOURNEY#${alternative.journeyId}#REC#${alternative.alternativeId}`,
           GSI1PK: `${userPartitionKey(validSub)}#ENTITY#RECOVERY`,
           GSI1SK: `${savedAtISO}#${alternative.journeyId}#${alternative.alternativeId}`,
           entityType: "RECOVERY_ALTERNATIVE",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -985,10 +995,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: "NOTIF_PREFS",
           entityType: "NOTIFICATION_PREFERENCES",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -1017,10 +1027,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `NOTIF#${notification.createdAtISO}#${notification.notificationId}`,
           entityType: "NOTIFICATION",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -1116,10 +1126,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `EXPENSE#${expense.incurredDateISO}#${expense.expenseId}`,
           entityType: "TRAVEL_EXPENSE",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -1243,10 +1253,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `EMERGENCY_CONTACT#${contact.contactId}`,
           entityType: "EMERGENCY_CONTACT",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
@@ -1324,10 +1334,10 @@ export class DynamoTravelRepository implements TravelDataRepository {
       new PutCommand({
         TableName: tableName,
         Item: {
+          ...record,
           PK: userPartitionKey(validSub),
           SK: `HISTORY#${event.occurredAtISO}#${event.eventId}`,
           entityType: "JOURNEY_HISTORY",
-          ...record,
         },
         ConditionExpression:
           "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",

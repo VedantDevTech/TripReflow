@@ -42,12 +42,15 @@ import { Button } from "@/components/ui/button";
 import { DIGITAL_TWIN_SCENARIOS } from "@/data/demo/digital-twin";
 import type { WorkspaceSectionId } from "@/config/dashboard-nav";
 import type {
+  FavouriteDestinationRecord,
   JourneyHistoryEventRecord,
+  RecentSearchRecord,
   SavedJourneyRecord,
   TravelExpenseRecord,
   TravellerNotificationRecord,
   UserProfileRecord,
 } from "@/types/account";
+import { findStationWithCoordinates } from "@/data/demo/stations";
 import type { TransportMode } from "@/types/journey";
 import { formatINR } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -59,6 +62,8 @@ interface DashboardHomeProps {
   notifications: TravellerNotificationRecord[];
   expenses: TravelExpenseRecord[];
   history: JourneyHistoryEventRecord[];
+  favourites?: FavouriteDestinationRecord[];
+  recentSearches?: RecentSearchRecord[];
   onNavigateSection?: (section: WorkspaceSectionId) => void;
 }
 
@@ -139,15 +144,108 @@ export function DashboardHome({
   notifications,
   expenses,
   history,
+  favourites = [],
+  recentSearches = [],
   onNavigateSection,
 }: DashboardHomeProps) {
   const [greeting, setGreeting] = React.useState("Welcome");
-  const [formattedDate, setFormattedDate] = React.useState(
-    "Sunday, 20 December 2026"
-  );
+  const [formattedDate, setFormattedDate] = React.useState("");
   const [twinMode, setTwinMode] = React.useState<"normal" | "disrupted">(
     "disrupted"
   );
+  const [homeWeather, setHomeWeather] = React.useState<{
+    tempC: number | null;
+    desc: string;
+    visibilityKm: number | null;
+    source: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    const city = profile.homeCity?.trim();
+    if (!city) return;
+    let active = true;
+    const hub = findStationWithCoordinates(city);
+    const loadWeather = async () => {
+      try {
+        let lat = hub?.latitude;
+        let lon = hub?.longitude;
+        if (lat === undefined || lon === undefined) {
+          const geoRes = await fetch(
+            `/api/geocode?q=${encodeURIComponent(city)}&limit=1`
+          );
+          if (!geoRes.ok) return;
+          const geoJson = (await geoRes.json()) as {
+            indexedResults?: { latitude: number; longitude: number }[];
+            geocodedCities?: { latitude: number; longitude: number }[];
+          };
+          const match =
+            geoJson.indexedResults?.[0] ?? geoJson.geocodedCities?.[0];
+          lat = match?.latitude;
+          lon = match?.longitude;
+        }
+        if (lat === undefined || lon === undefined) return;
+        const wRes = await fetch(
+          `/api/weather?lat=${lat}&lon=${lon}&name=${encodeURIComponent(city)}`
+        );
+        if (!wRes.ok) return;
+        const wJson = (await wRes.json()) as {
+          ok?: boolean;
+          forecast?: {
+            dataSource?: string;
+            current?: {
+              temperatureC?: number | null;
+              weatherDescription?: string;
+              visibilityMeters?: number | null;
+            } | null;
+          };
+        };
+        if (active && wJson.ok && wJson.forecast?.current) {
+          const cur = wJson.forecast.current;
+          setHomeWeather({
+            tempC: cur.temperatureC ?? null,
+            desc: cur.weatherDescription ?? "Available",
+            visibilityKm:
+              typeof cur.visibilityMeters === "number"
+                ? Number((cur.visibilityMeters / 1000).toFixed(1))
+                : null,
+            source: "Open-Meteo Live",
+          });
+        }
+      } catch {
+        // Leave home weather blank if unreachable
+      }
+    };
+    void loadWeather();
+    return () => {
+      active = false;
+    };
+  }, [profile.homeCity]);
+
+  const savedJourneysCount = React.useMemo(
+    () => journeys.filter((j) => j.status === "saved").length,
+    [journeys]
+  );
+
+  const nextDepartureCountdown = React.useMemo(() => {
+    const nowMs = Date.now();
+    const candidates = journeys
+      .filter((j) => j.status === "upcoming" || j.status === "active")
+      .map((j) => ({
+        journey: j,
+        depMs: new Date(`${j.departureDateISO}T${j.departureTime24}:00`).getTime(),
+      }))
+      .filter((item) => Number.isFinite(item.depMs) && item.depMs > nowMs)
+      .sort((a, b) => a.depMs - b.depMs);
+    const next = candidates[0];
+    if (!next) return null;
+    const diffMinutes = Math.round((next.depMs - nowMs) / 60000);
+    const days = Math.floor(diffMinutes / 1440);
+    const hours = Math.floor((diffMinutes % 1440) / 60);
+    return {
+      title: next.journey.title,
+      label: days > 0 ? `in ${days}d ${hours}h` : `in ${hours}h ${diffMinutes % 60}m`,
+    };
+  }, [journeys]);
 
   React.useEffect(() => {
     const now = new Date();
@@ -460,7 +558,7 @@ export function DashboardHome({
 
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-subtle space-y-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Estimated travel expenses</span>
+              <span>{mode === "guest" ? "Estimated travel expenses" : "Recorded travel expenses"}</span>
               <Wallet className="h-4 w-4 text-primary" />
             </div>
             <p className="text-2xl sm:text-3xl font-semibold tabular-nums">
@@ -471,8 +569,80 @@ export function DashboardHome({
                 ? "Across 3 sample itineraries"
                 : expenses.length > 0
                   ? `${expenses.length} recorded fare items`
-                  : "Door-to-door trip budget"}
+                  : "Add expenses in Travel Expenses"}
             </p>
+          </div>
+        </div>
+
+        {/* Personalized Real-User Signals Strip */}
+        <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle space-y-1">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Saved routes &amp; journeys
+            </p>
+            <p className="text-xl font-semibold tabular-nums">
+              {savedJourneysCount}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {nextDepartureCountdown
+                ? `Next: ${nextDepartureCountdown.label}`
+                : "Ready to plan your next trip"}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle space-y-1">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Favourite destinations
+            </p>
+            <p className="text-xl font-semibold tabular-nums">
+              {favourites.length}
+            </p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              {favourites[0]?.name ?? "Star stations or routes in Plan Journey"}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle space-y-1">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Recent searches
+            </p>
+            <p className="text-xl font-semibold tabular-nums">
+              {recentSearches.length}
+            </p>
+            <p className="text-[11px] text-muted-foreground truncate">
+              {recentSearches[0]
+                ? `${recentSearches[0].originCode} → ${recentSearches[0].destinationCode}`
+                : "Save searches for one-click repeat"}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-subtle space-y-1">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {profile.homeCity ? `Home Weather (${profile.homeCity})` : "Home City Weather"}
+            </p>
+            {homeWeather ? (
+              <>
+                <p className="text-xl font-semibold tabular-nums">
+                  {homeWeather.tempC !== null ? `${homeWeather.tempC.toFixed(1)}°C` : "—"}
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {homeWeather.desc}
+                  {homeWeather.visibilityKm !== null
+                    ? ` • ${homeWeather.visibilityKm} km vis`
+                    : ""}{" "}
+                  • {homeWeather.source}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-muted-foreground">
+                  {profile.homeCity ? "Loading forecast..." : "Set home city in Settings"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Live Open-Meteo integration
+                </p>
+              </>
+            )}
           </div>
         </div>
       </section>

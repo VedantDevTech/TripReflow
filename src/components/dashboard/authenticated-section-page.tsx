@@ -46,6 +46,9 @@ export async function AuthenticatedSectionPage({
           journeys={workspace.journeys}
           expenses={workspace.expenses}
           notifications={workspace.notifications}
+          favourites={workspace.favourites}
+          recentSearches={workspace.recentSearches}
+          defaultBudgetINR={workspace.preferences.defaultBudgetINR}
         />
       )}
     </DashboardShell>
