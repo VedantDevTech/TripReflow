@@ -5,7 +5,7 @@
 **Active Feature Branch:** `development/production-completion` *(Phase 1 Production Persistence, Full CRUD & UX Completion — `main` & live EC2 untouched)*  
 **Official Production Domain:** `https://tripreflow.vedantai.me` *(LIVE & OPERATIONAL on AWS EC2 `t3.small` — Ubuntu, Nginx, PM2, HTTPS, Cognito Google OAuth, DynamoDB `storageMode: "dynamodb"`)*  
 **Official Guest Demo URL:** `https://tripreflow.vedantai.me/demo`  
-**Last Updated:** 2026-12-22 (IST — Phase 1 Production Persistence + HeiGIT ORS + RailKit + SerpApi Flights + FlightAPI Tracking & `109/109` Tests)
+**Last Updated:** 2026-12-22 (IST — Phase 1 Persistence + HeiGIT ORS + RailKit + SerpApi + FlightAPI + Pune Static GTFS Engine & `113/113` Tests)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -120,6 +120,7 @@ This living engineering report is updated on every meaningful push and audited a
 | **Road Routing (`/api/road-route`)** | **HeiGIT ORS POST GeoJSON (`ROAD_ROUTING_API_KEY`) + OSRM Fallback** | Current `api.heigit.org/openrouteservice/v2/directions`, ORS 2010 bounded retries (`350–1500m`), public `passengerAccess` points, `>350m` snap confirmation gate, driving/walking only |
 | **Domestic Flights (`SerpApi Google Flights`, `/api/flights/search`)** | **Verified Search Adapter + Separate Atomic 250/mo DynamoDB Quota** | Disabled conservatively by default (`FLIGHT_PROVIDER_DISABLED=true`); external-usage offset; 6h pax/date/route/class cache; `api_key` redacted; NOT live tracking or confirmed bookings |
 | **Flight Tracking (`FlightAPI`, `/api/flights/track`)** | **Replaceable Tracking Adapter + Atomic 30-Credit Trial Guard** | Disabled by default (`FLIGHT_TRACKING_DISABLED=true`); expires `2026-12-29`; key-based array parsing (`6E 107` fixture); path-key redaction; connection risk recalculation + manual fallback |
+| **Pune Public Transport (`PMPML + Pune Metro GTFS`, `/api/transit/pune`)** | **Extended Static GTFS Engine + Secure ZIP Reader + Importer** | Pinned `India_GTFS` (`7847b21`), MIT-0; Line 3 partially operational (4 pending excluded); GTFS-RT honestly `unavailable`; run `npm run gtfs:import:pune` on EC2 |
 | **Amazon Cognito & Google OAuth 2.0** | **LIVE OPERATIONAL IN PRODUCTION** | `S256` PKCE, compact opaque `tripreflow_session` cookie (`377–396 B`), vaulted tokens |
 | **Amazon DynamoDB (`PAY_PER_REQUEST`) + IAM Profile** | **LIVE OPERATIONAL IN PRODUCTION** | Verified `{"configured": true, "storageMode": "dynamodb"}` on `/api/account/profile` |
 | **Indian Railways (`RailKit RapidAPI`, `/api/rail/trains`)** | **Verified Schedule Adapter + Atomic 50/mo DynamoDB Quota** | Only `trains_between` enabled (`GET /api/v1/trains/between/{from}/{to}?date=DD-MM-YYYY`); 11 unverified endpoints disabled; auth + explicit user trigger required; 24h cache |
@@ -158,7 +159,8 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `21` test files passed, `109/109` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+- **Result:** **PASS — `22` test files passed, `113/113` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+  - `tests/pune-gtfs-integration.test.ts` (`4` passed — ZIP security, all 11 GTFS tables + holiday overrides + overnight `>=24:00` + frequencies, Pune corridors, Line 3 pending exclusions, expired/invalid dates, last-service missed recovery, latency/heap check, GTFS-RT `unavailable`)
   - `tests/flightapi-tracking.test.ts` (`5` passed — IndiGo `6E 107` shuffled key-based parsing, gate-dep vs takeoff separation, path-key redaction, cancelled/diverted/null-timing/overnight flights, `safe`/`tight`/`high_risk`/`missed` connection risk + recovery alternatives, trial expiry, atomic 30-credit DynamoDB limit + external offset, HTTP `401`/`404`/`429`/`500`, anonymous `401` route block)
   - `tests/serpapi-flights.test.ts` (`5` passed — `PNQ→BLR` direct, connecting, overnight, multiple passengers, airport changes, missing fares, deduplication, `api_key` redaction, door-to-door buffers & infeasible layover rejection, recovery integration, separate DynamoDB atomic quota + external offset, HTTP `401`/`429`/`500`/timeout, disabled default, `/api/flights/search` auth guard)
   - `tests/railkit-provider.test.ts` (`6` passed — Pune↔CSMT, exact station vs. alternative Mumbai terminals, overnight rollover, `running_days` bitmask & intermediate boarding, invalid codes, empty payload, HTTP `403`/`429`/`504`/timeout, atomic concurrent quota & deduplication, missing/disabled creds, 11 disabled stubs, `/api/rail/trains` auth guard & secret hygiene)
@@ -186,7 +188,7 @@ This living engineering report is updated on every meaningful push and audited a
 ## 13. Production Build & Production Server Results
 
 - **Command:** `npm run build` (`next build`)
-- **Result:** **PASS — `54/54` routes compiled cleanly (`Middleware 35.9 kB`).** Zero TypeScript, ESLint, or SSR/hydration build errors.
+- **Result:** **PASS — `55/55` routes compiled cleanly (`Middleware 35.9 kB`).** Zero TypeScript, ESLint, or SSR/hydration build errors.
 
 ---
 

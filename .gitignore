@@ -34,6 +34,7 @@ yarn-error.log*
 # Deployment rollback state & runtime logs
 .last_good_commit
 /logs/
+/data/gtfs/
 
 # Vercel / AWS local artifacts
 .vercel

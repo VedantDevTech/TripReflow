@@ -10,7 +10,8 @@
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "gtfs:import:pune": "node scripts/import-pune-gtfs.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.817.0",

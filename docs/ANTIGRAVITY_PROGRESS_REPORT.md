@@ -14,7 +14,8 @@
   - **HeiGIT OpenRouteService Milestone (`f8aef8c`):** Replaced deprecated `api.openrouteservice.org` with `https://api.heigit.org/openrouteservice/v2/directions` POST GeoJSON, bounded ORS error `2010` radius retries (`350 → 750 → 1500 m`), separate verified public `passengerAccess` pickup/drop-off coordinates, explicit `> 350 m` snap-offset confirmation gate, Leaflet road-polyline rendering strictly for walking/driving legs, road-transfer integration into routing & recovery, and `9` regression tests (`tests/road-routing-ors.test.ts`)
   - **RailKit Indian Railway Data Integration (`e4140f3`):** Implemented verified `GET /api/v1/trains/between/{fromStnCode}/{toStnCode}?date=DD-MM-YYYY` adapter (`src/lib/providers/railkit-rail.ts`), atomic DynamoDB monthly quota enforcement (`src/lib/providers/railkit-quota.ts`, `RAIL_PROVIDER_MONTHLY_LIMIT=50`), 24h persistent schedule cache, in-flight request deduplication, build/test live-call guards, 11 honestly disabled unverified endpoint stubs, authenticated-only `/api/rail/trains` route, explicit user-triggered **Check Live Rail Schedule** control in `PlanJourneyWorkspace`, exact `running_days` Mon–Sun bitmask & overnight rollover validation, alternative terminal transfer display (no silent substitution), and `6` mocked regression tests (`tests/railkit-provider.test.ts`)
   - **SerpApi Google Flights Integration (`a2a08c2`):** Implemented verified `GET https://serpapi.com/search.json` adapter, separate atomic DynamoDB quota (`PROVIDER#SERPAPI_FLIGHTS`, `250/mo` + external offset), 6h cache, `api_key` redaction, door-to-door multimodal buffers, recovery integration, `/api/flights/search`, upgraded flight UI cards, and `5` mocked tests (`tests/serpapi-flights.test.ts`)
-  - **FlightAPI Real-Time Flight Tracking Integration (current):** Implemented replaceable `FlightTrackingProviderAdapter` + verified `GET https://api.flightapi.io/airline/{API_KEY}` adapter (`src/lib/providers/flightapi-tracking.ts`) with key-based (not fixed-index) JSON array parsing, separate atomic DynamoDB trial credit store (`PROVIDER#FLIGHTAPI_TRACKING`, `30`-credit cap, hard trial-expiry guard `2026-12-29`), 10m caching, path-key redaction, strict gate-departure vs. takeoff separation, connection-risk recalculation (`src/features/recovery/flight-connection-risk.ts`), protected `/api/flights/track`, reusable `FlightTrackerPanel` inside `LiveJourneyView` (with manual delay fallback), and `5` mocked regression tests (`tests/flightapi-tracking.test.ts`)
+  - **FlightAPI Real-Time Flight Tracking Integration (`e7561b2`):** Implemented replaceable tracking adapter (`src/lib/providers/flightapi-tracking.ts`), separate atomic DynamoDB 30-credit trial guard with `2026-12-29` expiry (`src/lib/providers/flightapi-tracking-quota.ts`), key-based JSON array parsing (`6E 107`), IST overnight fix, path-key redaction, connection risk recalculation (`src/features/recovery/flight-connection-risk.ts`), `/api/flights/track`, `FlightTrackerPanel` in `LiveJourneyView`, and `5` mocked tests (`tests/flightapi-tracking.test.ts`)
+  - **Pune Public Transport Static GTFS Integration (current):** Extended `src/lib/providers/gtfs-static.ts` to all 11 GTFS tables + fares (`>= 24:00:00` overnight, holiday add/remove exceptions, namespaced IDs, calendar health), added pure-Node security-hardened ZIP reader (`src/lib/providers/gtfs-zip.ts` blocking zip-slip/symlinks/zip-bombs with zero new npm deps), GTFS-RT interface (`src/lib/providers/gtfs-rt.ts`, honestly `unavailable`), Pune transit routing engine (`src/features/routing/pune-transit-engine.ts` with Line 1/2 operational + **Line 3 partially operational: 19/23 open, 4 pending excluded**), `/api/transit/pune`, manual idempotent importer (`scripts/import-pune-gtfs.mjs` pinned to `7847b21d6ca0b58b902cd08425034d82ecb8291a`), `docs/GTFS_SETUP.md`, and regression/performance tests (`tests/pune-gtfs-integration.test.ts`)
 - **Audit Scope:** Production Data Persistence, Lifecycle CRUD, Security/Sanitization, Routing Rank Quality, UI/UX Polish, Local vs. AWS Verification & API Readiness
 
 ---
@@ -238,15 +239,20 @@ To transition the remaining cloud persistence, AI, and live transit modules from
 |---|---|---|
 | **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `109 / 109` tests across `21` test suites** |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `113 / 113` tests across `22` test suites** |
 | **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
-| **Production Build** | `npm run build` (`next build`) | **PASS — `54/54` routes compiled cleanly (`Middleware 35.9 kB`)** |
+| **Production Build** | `npm run build` (`next build`) | **PASS — `55/55` routes compiled cleanly (`Middleware 35.9 kB`)** |
 | **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |
 
 ---
 
 ## 8. Remaining Incomplete Functionality & Cloud Configuration
 
+- **Pune Static GTFS Dataset Import (`docs/GTFS_SETUP.md`):**
+  - Pinned to `reclaimchennai/India_GTFS` commit `7847b21d6ca0b58b902cd08425034d82ecb8291a` (`maharashtra/pune/bus.zip` & `metro.zip`, **MIT-0**).
+  - Run `npm run gtfs:import:pune` manually on EC2 to stage and verify the real archives under `data/gtfs/` (never downloaded per request, never bundled into browser JS, gitignored).
+  - *Honest note:* Automated tests validate all 12 Pune scenarios against an in-memory ZIP fixture (`tests/pune-gtfs-integration.test.ts`); actual `7,011`-stop / `689`-route live archive import awaits execution with outbound GitHub access.
+  - Pune Metro **Line 3** verified as **partially operational** (19/23 stations open since Nov 4, 2026); 4 pending stations (*Baner Gaon*, *Baner–Pashan Link Road*, *Bhosalenagar*, *Shivajinagar*) are excluded from active routing.
 - **Exact EC2 Environment Configuration for FlightAPI Tracking (do NOT commit real keys):**
   - `FLIGHT_TRACKING_API_BASE_URL=https://api.flightapi.io/airline`
   - `FLIGHT_TRACKING_API_KEY=<server-only FlightAPI key>`
