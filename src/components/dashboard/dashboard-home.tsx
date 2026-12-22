@@ -83,6 +83,9 @@ const EXPENSE_CATEGORY_LABELS: Record<TravelExpenseRecord["category"], string> =
     bus: "Buses",
     metro: "Metro",
     local_cab_auto: "Cabs & Autos",
+    accommodation: "Accommodation",
+    food: "Food & Meals",
+    miscellaneous: "Miscellaneous",
     recovery_delta: "Backup Switches",
   };
 

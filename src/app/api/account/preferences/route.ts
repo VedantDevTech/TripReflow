@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/session";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import { stripInternalDbKeys } from "@/lib/db/sanitize";
 import {
   DatabaseNotConfiguredError,
   UnauthorizedOwnershipError,
@@ -45,6 +46,10 @@ const preferencesPayloadSchema = z.object({
   preferredTransferBufferMinutes: z.number().int().min(10).max(90),
   walkingPace: z.enum(["relaxed", "standard", "brisk"]),
   luggagePreference: z.enum(["cabin_light", "medium_trolley", "heavy_family"]),
+  defaultTravelClass: z
+    .enum(["general", "sleeper", "ac_3tier", "ac_2tier", "economy", "business"])
+    .optional(),
+  defaultBudgetINR: z.number().min(0).max(500_000).optional(),
   accessibility: z.object({
     stepFreeAccess: z.boolean(),
     elevatorRequired: z.boolean(),
@@ -86,7 +91,7 @@ export async function GET() {
       return NextResponse.json({
         configured: true,
         storageMode: "dynamodb",
-        preferences,
+        preferences: preferences ? stripInternalDbKeys(preferences) : null,
       });
     } catch (err) {
       if (!isDynamoUnavailableError(err)) {
@@ -105,7 +110,9 @@ export async function GET() {
   return NextResponse.json({
     configured: false,
     storageMode: "temporary_session",
-    preferences: tempState?.preferences ?? null,
+    preferences: tempState?.preferences
+      ? stripInternalDbKeys(tempState.preferences)
+      : null,
   });
 }
 
@@ -170,7 +177,7 @@ export async function POST(request: Request) {
       storageMode: "temporary_session",
       message:
         "Saved for your current browser session only — permanent cloud storage requires Amazon DynamoDB configuration.",
-      preferences: tempPreferences,
+      preferences: stripInternalDbKeys(tempPreferences),
     });
     applyTempProfileCookieToResponse(response, sealedTemp);
     return response;
@@ -189,7 +196,7 @@ export async function POST(request: Request) {
       ok: true,
       persistedToDatabase: true,
       storageMode: "dynamodb",
-      preferences: saved,
+      preferences: stripInternalDbKeys(saved),
     });
   } catch (err) {
     if (err instanceof DatabaseNotConfiguredError || isDynamoUnavailableError(err)) {

@@ -6,6 +6,10 @@ import {
   requireMutatingAccountApiGuard,
 } from "@/lib/auth/account-api-guard";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  stripInternalDbKeys,
+  stripInternalDbKeysList,
+} from "@/lib/db/sanitize";
 
 const notificationPrefsSchema = z.object({
   settings: z.object({
@@ -32,6 +36,15 @@ const notificationPrefsSchema = z.object({
   quietHoursEnd24: z.string().regex(/^\d{2}:\d{2}$/).default("06:00"),
 });
 
+const markReadSchema = z.union([
+  z.object({ action: z.literal("mark_all_read") }),
+  z.object({
+    action: z.literal("mark_read"),
+    notificationId: z.string().trim().min(1).max(120),
+    createdAtISO: z.string().trim().min(10).max(64),
+  }),
+]);
+
 export async function GET() {
   const auth = await requireAuthenticatedApiSession();
   if (!auth.ok) return auth.response;
@@ -51,8 +64,8 @@ export async function GET() {
     ]);
     return NextResponse.json({
       configured: true,
-      preferences,
-      notifications,
+      preferences: preferences ? stripInternalDbKeys(preferences) : null,
+      notifications: stripInternalDbKeysList(notifications),
     });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not load notification data.");
@@ -90,11 +103,59 @@ export async function POST(request: Request) {
       guard.session.sub,
       parsed.data
     );
-    return NextResponse.json({ ok: true, preferences: saved });
+    return NextResponse.json({
+      ok: true,
+      preferences: stripInternalDbKeys(saved),
+    });
   } catch (err) {
     return mapAccountRepositoryError(
       err,
       "Could not save notification preferences."
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const guard = await requireMutatingAccountApiGuard(request);
+  if (!guard.ok) return guard.response;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { code: "INVALID_JSON", message: "Invalid JSON payload." },
+      { status: 400 }
+    );
+  }
+
+  const parsed = markReadSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { code: "VALIDATION_ERROR", message: "Invalid notification action." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    if (parsed.data.action === "mark_all_read") {
+      const updatedCount =
+        await dynamoTravelRepository.markAllNotificationsRead(
+          guard.session.sub
+        );
+      return NextResponse.json({ ok: true, updatedCount });
+    }
+
+    await dynamoTravelRepository.markNotificationRead(
+      guard.session.sub,
+      parsed.data.createdAtISO,
+      parsed.data.notificationId
+    );
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return mapAccountRepositoryError(
+      err,
+      "Could not update notification status."
     );
   }
 }

@@ -6,6 +6,10 @@ import {
   requireMutatingAccountApiGuard,
 } from "@/lib/auth/account-api-guard";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  stripInternalDbKeys,
+  stripInternalDbKeysList,
+} from "@/lib/db/sanitize";
 
 const emergencyContactSchema = z.object({
   contactId: z.string().trim().min(2).max(80),
@@ -38,7 +42,10 @@ export async function GET() {
     const contacts = await dynamoTravelRepository.listEmergencyContacts(
       auth.session.sub
     );
-    return NextResponse.json({ configured: true, contacts });
+    return NextResponse.json({
+      configured: true,
+      contacts: stripInternalDbKeysList(contacts),
+    });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not load emergency contacts.");
   }
@@ -75,7 +82,10 @@ export async function POST(request: Request) {
       guard.session.sub,
       parsed.data
     );
-    return NextResponse.json({ ok: true, contact: saved });
+    return NextResponse.json({
+      ok: true,
+      contact: stripInternalDbKeys(saved),
+    });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not save emergency contact.");
   }

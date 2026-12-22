@@ -6,10 +6,14 @@ import {
   requireMutatingAccountApiGuard,
 } from "@/lib/auth/account-api-guard";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  stripInternalDbKeys,
+  stripInternalDbKeysList,
+} from "@/lib/db/sanitize";
 
 const favouriteSchema = z.object({
-  locationId: z.string().trim().min(1).max(80),
-  name: z.string().trim().min(1).max(120),
+  locationId: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(140),
   city: z.string().trim().min(1).max(80),
   stationCode: z.string().trim().max(24).optional(),
   category: z.enum([
@@ -25,8 +29,13 @@ const favouriteSchema = z.object({
     "office",
     "hotel",
     "custom_pin",
+    "route",
   ]),
   tag: z.enum(["home", "work", "frequent", "custom"]).default("frequent"),
+  routeOriginName: z.string().trim().max(120).optional(),
+  routeOriginCode: z.string().trim().max(24).optional(),
+  routeDestinationName: z.string().trim().max(120).optional(),
+  routeDestinationCode: z.string().trim().max(24).optional(),
   notes: z.string().trim().max(200).optional(),
 });
 
@@ -42,7 +51,10 @@ export async function GET() {
     const favourites = await dynamoTravelRepository.listFavouriteDestinations(
       auth.session.sub
     );
-    return NextResponse.json({ configured: true, favourites });
+    return NextResponse.json({
+      configured: true,
+      favourites: stripInternalDbKeysList(favourites),
+    });
   } catch (err) {
     return mapAccountRepositoryError(
       err,
@@ -82,7 +94,10 @@ export async function POST(request: Request) {
       guard.session.sub,
       parsed.data
     );
-    return NextResponse.json({ ok: true, favourite: saved });
+    return NextResponse.json({
+      ok: true,
+      favourite: stripInternalDbKeys(saved),
+    });
   } catch (err) {
     return mapAccountRepositoryError(
       err,

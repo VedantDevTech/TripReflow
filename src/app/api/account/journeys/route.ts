@@ -6,6 +6,10 @@ import {
   requireMutatingAccountApiGuard,
 } from "@/lib/auth/account-api-guard";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  stripInternalDbKeys,
+  stripInternalDbKeysList,
+} from "@/lib/db/sanitize";
 
 const transportModeSchema = z.enum([
   "indian_railways",
@@ -55,6 +59,27 @@ const saveJourneyPayloadSchema = z.object({
     weatherSummary: z.string().trim().max(240),
     modesSummary: z.array(transportModeSchema),
     reliability: z.enum(["high", "moderate", "variable"]),
+    totalDistanceKm: z.number().min(0).max(20000).optional(),
+    passengers: z.number().int().min(1).max(9).optional(),
+    arrivalDeadlineISO: z.string().trim().max(64).optional(),
+    optimizationPreference: z
+      .enum([
+        "best_overall",
+        "cheapest",
+        "fastest",
+        "minimum_transfers",
+        "shortest_distance",
+        "maximum_rest",
+        "most_reliable",
+      ])
+      .optional(),
+    dataSourceStatus: z
+      .enum(["live", "scheduled", "estimated", "simulated"])
+      .optional(),
+    dataFreshnessLabel: z.string().trim().max(80).optional(),
+    intermediateStops: z.array(z.string().trim().max(80)).max(20).optional(),
+    notes: z.string().trim().max(1000).optional(),
+    idempotencyKey: z.string().trim().max(160).optional(),
   }),
   segments: z
     .array(
@@ -89,9 +114,14 @@ const saveJourneyPayloadSchema = z.object({
     .default([]),
 });
 
-const patchStatusSchema = z.object({
+const patchJourneySchema = z.object({
   journeyId: z.string().trim().min(2).max(120),
-  status: lifecycleStatusSchema,
+  action: z.enum(["update", "duplicate"]).default("update"),
+  title: z.string().trim().min(2).max(160).optional(),
+  status: lifecycleStatusSchema.optional(),
+  notes: z.string().trim().max(1000).optional(),
+  estimatedTotalExpenseINR: z.number().min(0).max(1_000_000).optional(),
+  arrivalDeadlineISO: z.string().trim().max(64).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -103,6 +133,26 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const journeyIdParam = request.nextUrl.searchParams.get("journeyId")?.trim();
+    if (journeyIdParam) {
+      const details = await dynamoTravelRepository.getJourneyWithDetails(
+        auth.session.sub,
+        journeyIdParam
+      );
+      if (!details) {
+        return NextResponse.json(
+          { code: "NOT_FOUND", message: "Journey not found." },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({
+        configured: true,
+        journey: stripInternalDbKeys(details.journey),
+        segments: stripInternalDbKeysList(details.segments),
+        recoveryAlternatives: stripInternalDbKeysList(details.recoveryAlternatives),
+      });
+    }
+
     const statusParam = request.nextUrl.searchParams.get("status");
     if (statusParam) {
       const parsedStatus = lifecycleStatusSchema.safeParse(statusParam);
@@ -116,13 +166,19 @@ export async function GET(request: NextRequest) {
         auth.session.sub,
         parsedStatus.data
       );
-      return NextResponse.json({ configured: true, journeys });
+      return NextResponse.json({
+        configured: true,
+        journeys: stripInternalDbKeysList(journeys),
+      });
     }
 
     const journeys = await dynamoTravelRepository.listJourneys(
       auth.session.sub
     );
-    return NextResponse.json({ configured: true, journeys });
+    return NextResponse.json({
+      configured: true,
+      journeys: stripInternalDbKeysList(journeys),
+    });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not load saved journeys.");
   }
@@ -154,12 +210,49 @@ export async function POST(request: Request) {
   }
 
   try {
+    // Prevent accidental duplicate saves using idempotency key
+    if (parsed.data.journey.idempotencyKey) {
+      const existingList = await dynamoTravelRepository.listJourneys(
+        guard.session.sub
+      );
+      const duplicate = existingList.find(
+        (j) => j.idempotencyKey === parsed.data.journey.idempotencyKey
+      );
+      if (duplicate) {
+        return NextResponse.json(
+          {
+            ok: true,
+            duplicate: true,
+            message: "This itinerary is already saved in My Journeys.",
+            journey: stripInternalDbKeys(duplicate),
+          },
+          { status: 200 }
+        );
+      }
+    }
+
     const saved = await dynamoTravelRepository.saveJourney(
       guard.session.sub,
       parsed.data.journey,
       parsed.data.segments
     );
-    return NextResponse.json({ ok: true, journey: saved });
+
+    await dynamoTravelRepository
+      .recordJourneyHistoryEvent(guard.session.sub, {
+        eventId: `evt-${Date.now().toString(36)}`,
+        journeyId: saved.journeyId,
+        eventType: "journey_created",
+        title: `Saved journey: ${saved.title}`,
+        detail: `${saved.originCode} → ${saved.destinationCode} on ${saved.departureDateISO}`,
+        occurredAtISO: new Date().toISOString(),
+      })
+      .catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      duplicate: false,
+      journey: stripInternalDbKeys(saved),
+    });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not save journey.");
   }
@@ -179,29 +272,71 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const parsed = patchStatusSchema.safeParse(body);
+  const parsed = patchJourneySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { code: "VALIDATION_ERROR", message: "Invalid journey status update." },
+      {
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Invalid journey update.",
+      },
       { status: 400 }
     );
   }
 
   try {
-    const updated = await dynamoTravelRepository.updateJourneyStatus(
+    if (parsed.data.action === "duplicate") {
+      const duplicated = await dynamoTravelRepository.duplicateJourney(
+        guard.session.sub,
+        parsed.data.journeyId
+      );
+      if (!duplicated) {
+        return NextResponse.json(
+          { code: "NOT_FOUND", message: "Journey not found." },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({
+        ok: true,
+        journey: stripInternalDbKeys(duplicated),
+      });
+    }
+
+    const updated = await dynamoTravelRepository.updateJourneyDetails(
       guard.session.sub,
       parsed.data.journeyId,
-      parsed.data.status
+      {
+        title: parsed.data.title,
+        status: parsed.data.status,
+        notes: parsed.data.notes,
+        estimatedTotalExpenseINR: parsed.data.estimatedTotalExpenseINR,
+        arrivalDeadlineISO: parsed.data.arrivalDeadlineISO,
+      }
     );
+
     if (!updated) {
       return NextResponse.json(
         { code: "NOT_FOUND", message: "Journey not found." },
         { status: 404 }
       );
     }
-    return NextResponse.json({ ok: true, journey: updated });
+
+    await dynamoTravelRepository
+      .recordJourneyHistoryEvent(guard.session.sub, {
+        eventId: `evt-${Date.now().toString(36)}`,
+        journeyId: updated.journeyId,
+        eventType: "route_updated",
+        title: `Updated journey: ${updated.title}`,
+        detail: `Status: ${updated.status}`,
+        occurredAtISO: new Date().toISOString(),
+      })
+      .catch(() => {});
+
+    return NextResponse.json({
+      ok: true,
+      journey: stripInternalDbKeys(updated),
+    });
   } catch (err) {
-    return mapAccountRepositoryError(err, "Could not update journey status.");
+    return mapAccountRepositoryError(err, "Could not update journey.");
   }
 }
 

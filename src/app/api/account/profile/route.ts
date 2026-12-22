@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/session";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import { stripInternalDbKeys } from "@/lib/db/sanitize";
 import {
   DatabaseNotConfiguredError,
   UnauthorizedOwnershipError,
@@ -44,7 +45,7 @@ export async function GET() {
       return NextResponse.json({
         configured: true,
         storageMode: "dynamodb",
-        profile,
+        profile: profile ? stripInternalDbKeys(profile) : null,
       });
     } catch (err) {
       if (!isDynamoUnavailableError(err)) {
@@ -61,19 +62,20 @@ export async function GET() {
   return NextResponse.json({
     configured: false,
     storageMode: "temporary_session",
-    profile: tempState?.profile ?? {
-      ownerSub: session.sub,
-      email: session.email,
-      fullName: session.name,
-      preferredName: session.name,
-      homeCity: "",
-      preferredLanguage: "en-IN",
-      timeZone: "Asia/Kolkata",
-      theme: "light",
-      onboardingCompleted: session.onboardingCompleted,
-      createdAtISO: nowISO,
-      updatedAtISO: nowISO,
-    },
+    profile: tempState?.profile
+      ? stripInternalDbKeys(tempState.profile)
+      : {
+          email: session.email,
+          fullName: session.name,
+          preferredName: session.name,
+          homeCity: "",
+          preferredLanguage: "en-IN",
+          timeZone: "Asia/Kolkata",
+          theme: "light",
+          onboardingCompleted: session.onboardingCompleted,
+          createdAtISO: nowISO,
+          updatedAtISO: nowISO,
+        },
   });
 }
 
@@ -161,7 +163,7 @@ export async function POST(request: Request) {
       storageMode: "temporary_session",
       message:
         "Saved for your current browser session only — permanent cloud storage requires Amazon DynamoDB configuration.",
-      profile: tempProfile,
+      profile: stripInternalDbKeys(tempProfile),
     });
     applyTempProfileCookieToResponse(response, sealedTemp);
     applySessionCookieToResponse(response, createdSession);
@@ -201,7 +203,7 @@ export async function POST(request: Request) {
       ok: true,
       persistedToDatabase: true,
       storageMode: "dynamodb",
-      profile: saved,
+      profile: stripInternalDbKeys(saved),
     });
     applySessionCookieToResponse(response, createdSession);
     return response;

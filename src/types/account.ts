@@ -13,6 +13,13 @@ export type LuggagePreference =
   | "cabin_light"
   | "medium_trolley"
   | "heavy_family";
+export type TravelClassPreference =
+  | "general"
+  | "sleeper"
+  | "ac_3tier"
+  | "ac_2tier"
+  | "economy"
+  | "business";
 export type JourneyPriorityOption = TravelPreference | "most_reliable";
 export type SavedJourneyLifecycleStatus =
   | "saved"
@@ -73,6 +80,8 @@ export interface TravelPreferencesRecord {
   preferredTransferBufferMinutes: number;
   walkingPace: WalkingPacePreference;
   luggagePreference: LuggagePreference;
+  defaultTravelClass?: TravelClassPreference;
+  defaultBudgetINR?: number;
   accessibility: AccessibilityPreferences;
   notifications: NotificationSettings;
   privacy: PrivacyPreferences;
@@ -103,6 +112,15 @@ export interface SavedJourneyRecord {
   weatherSummary: string;
   modesSummary: TransportMode[];
   reliability: ReliabilityTier;
+  totalDistanceKm?: number;
+  passengers?: number;
+  arrivalDeadlineISO?: string;
+  optimizationPreference?: JourneyPriorityOption;
+  dataSourceStatus?: "live" | "scheduled" | "estimated" | "simulated";
+  dataFreshnessLabel?: string;
+  intermediateStops?: string[];
+  notes?: string;
+  idempotencyKey?: string;
   isDemoRecord?: boolean;
   createdAtISO: string;
   updatedAtISO: string;
@@ -175,7 +193,7 @@ export interface RecentSearchRecord {
 }
 
 /**
- * 7. Favourite Destination Entity (`PK = USER#<sub>`, `SK = FAVDEST#<locationId>`)
+ * 7. Favourite Destination / Route Entity (`PK = USER#<sub>`, `SK = FAVDEST#<locationId>`)
  */
 export interface FavouriteDestinationRecord {
   ownerSub: string;
@@ -183,8 +201,12 @@ export interface FavouriteDestinationRecord {
   name: string;
   city: string;
   stationCode?: string;
-  category: LocationCategory;
+  category: LocationCategory | "route";
   tag: "home" | "work" | "frequent" | "custom";
+  routeOriginName?: string;
+  routeOriginCode?: string;
+  routeDestinationName?: string;
+  routeDestinationCode?: string;
   notes?: string;
   createdAtISO: string;
   updatedAtISO: string;
@@ -224,10 +246,22 @@ export interface TravellerNotificationRecord {
   title: string;
   message: string;
   isRead: boolean;
+  readAtISO?: string;
   deduplicationKey?: string;
   createdAtISO: string;
   ttlEpochSeconds?: number;
 }
+
+export type ExpenseCategory =
+  | "rail"
+  | "flight"
+  | "bus"
+  | "metro"
+  | "local_cab_auto"
+  | "accommodation"
+  | "food"
+  | "miscellaneous"
+  | "recovery_delta";
 
 /**
  * 10. Travel Expense Entity (`PK = USER#<sub>`, `SK = EXPENSE#<dateISO>#<expenseId>`)
@@ -236,16 +270,12 @@ export interface TravelExpenseRecord {
   ownerSub: string;
   expenseId: string;
   journeyId?: string;
-  category:
-    | "rail"
-    | "flight"
-    | "bus"
-    | "metro"
-    | "local_cab_auto"
-    | "recovery_delta";
+  category: ExpenseCategory;
   label: string;
   amountINR: number;
+  estimatedAmountINR?: number;
   incurredDateISO: string;
+  notes?: string;
   isRefundEligible?: boolean;
   createdAtISO?: string;
 }
@@ -327,6 +357,20 @@ export interface TravelDataRepository {
     journeyId: string,
     status: SavedJourneyLifecycleStatus
   ): Promise<SavedJourneyRecord | null>;
+  updateJourneyDetails(
+    callerSub: string,
+    journeyId: string,
+    updates: Partial<
+      Pick<
+        SavedJourneyRecord,
+        "title" | "status" | "notes" | "estimatedTotalExpenseINR" | "arrivalDeadlineISO"
+      >
+    >
+  ): Promise<SavedJourneyRecord | null>;
+  duplicateJourney(
+    callerSub: string,
+    journeyId: string
+  ): Promise<SavedJourneyRecord | null>;
   deleteJourney(callerSub: string, journeyId: string): Promise<void>;
   recordRecentSearch(
     callerSub: string,
@@ -336,6 +380,12 @@ export interface TravelDataRepository {
     callerSub: string,
     limit?: number
   ): Promise<RecentSearchRecord[]>;
+  deleteRecentSearch(
+    callerSub: string,
+    searchedAtISO: string,
+    searchId: string
+  ): Promise<void>;
+  clearAllRecentSearches(callerSub: string): Promise<number>;
   upsertFavouriteDestination(
     callerSub: string,
     favourite: Omit<
@@ -375,8 +425,19 @@ export interface TravelDataRepository {
     notification: Omit<TravellerNotificationRecord, "ownerSub">
   ): Promise<TravellerNotificationRecord>;
   listNotifications(callerSub: string): Promise<TravellerNotificationRecord[]>;
+  markNotificationRead(
+    callerSub: string,
+    createdAtISO: string,
+    notificationId: string
+  ): Promise<void>;
+  markAllNotificationsRead(callerSub: string): Promise<number>;
   recordTravelExpense(
     callerSub: string,
+    expense: Omit<TravelExpenseRecord, "ownerSub" | "createdAtISO">
+  ): Promise<TravelExpenseRecord>;
+  updateTravelExpense(
+    callerSub: string,
+    previousDateISO: string,
     expense: Omit<TravelExpenseRecord, "ownerSub" | "createdAtISO">
   ): Promise<TravelExpenseRecord>;
   listExpenses(callerSub: string): Promise<TravelExpenseRecord[]>;
@@ -394,5 +455,9 @@ export interface TravelDataRepository {
   ): Promise<EmergencyContactRecord>;
   listEmergencyContacts(callerSub: string): Promise<EmergencyContactRecord[]>;
   deleteEmergencyContact(callerSub: string, contactId: string): Promise<void>;
+  recordJourneyHistoryEvent(
+    callerSub: string,
+    event: Omit<JourneyHistoryEventRecord, "ownerSub">
+  ): Promise<JourneyHistoryEventRecord>;
   listJourneyHistory(callerSub: string): Promise<JourneyHistoryEventRecord[]>;
 }

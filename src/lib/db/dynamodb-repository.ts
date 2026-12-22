@@ -459,12 +459,125 @@ export class DynamoTravelRepository implements TravelDataRepository {
     return updated;
   }
 
+  public async updateJourneyDetails(
+    callerSub: string,
+    journeyId: string,
+    updates: Partial<
+      Pick<
+        SavedJourneyRecord,
+        "title" | "status" | "notes" | "estimatedTotalExpenseINR" | "arrivalDeadlineISO"
+      >
+    >
+  ): Promise<SavedJourneyRecord | null> {
+    const validSub = assertAccountOwnership(callerSub);
+    const { docClient, tableName } = this.resolveClient();
+
+    const existing = await this.getJourneyWithDetails(validSub, journeyId);
+    if (!existing) return null;
+
+    const nowISO = new Date().toISOString();
+    const nextStatus = updates.status ?? existing.journey.status;
+    const updated: SavedJourneyRecord = {
+      ...existing.journey,
+      title: updates.title?.trim() || existing.journey.title,
+      status: nextStatus,
+      notes: updates.notes !== undefined ? updates.notes : existing.journey.notes,
+      estimatedTotalExpenseINR:
+        typeof updates.estimatedTotalExpenseINR === "number"
+          ? updates.estimatedTotalExpenseINR
+          : existing.journey.estimatedTotalExpenseINR,
+      arrivalDeadlineISO:
+        updates.arrivalDeadlineISO !== undefined
+          ? updates.arrivalDeadlineISO
+          : existing.journey.arrivalDeadlineISO,
+      updatedAtISO: nowISO,
+    };
+
+    await docClient.send(
+      new PutCommand({
+        TableName: tableName,
+        Item: {
+          PK: userPartitionKey(validSub),
+          SK: `JOURNEY#${journeyId}`,
+          GSI1PK: `${userPartitionKey(validSub)}#STATUS#${nextStatus}`,
+          GSI1SK: `DEP#${updated.departureDateISO}#${updated.departureTime24}#${journeyId}`,
+          entityType: "JOURNEY",
+          ...updated,
+        },
+        ConditionExpression: "ownerSub = :expectedSub",
+        ExpressionAttributeValues: {
+          ":expectedSub": validSub,
+        },
+      })
+    );
+
+    return updated;
+  }
+
+  public async duplicateJourney(
+    callerSub: string,
+    journeyId: string
+  ): Promise<SavedJourneyRecord | null> {
+    const validSub = assertAccountOwnership(callerSub);
+    const existing = await this.getJourneyWithDetails(validSub, journeyId);
+    if (!existing) return null;
+
+    const newJourneyId = `jrn-${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
+
+    const duplicated = await this.saveJourney(
+      validSub,
+      {
+        ...existing.journey,
+        journeyId: newJourneyId,
+        title: `${existing.journey.title} (Copy)`.slice(0, 160),
+        status: "saved",
+        idempotencyKey: undefined,
+      },
+      existing.segments.map((seg) => ({
+        ...seg,
+        journeyId: newJourneyId,
+      }))
+    );
+
+    return duplicated;
+  }
+
   public async deleteJourney(
     callerSub: string,
     journeyId: string
   ): Promise<void> {
     const validSub = assertAccountOwnership(callerSub);
     const { docClient, tableName } = this.resolveClient();
+
+    // Cascade-delete child segments & saved recovery alternatives belonging to this journey
+    const children = await docClient.send(
+      new QueryCommand({
+        TableName: tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :skPrefix)",
+        ExpressionAttributeValues: {
+          ":pk": userPartitionKey(validSub),
+          ":skPrefix": `JOURNEY#${journeyId}#`,
+        },
+      })
+    );
+
+    for (const child of (children.Items ?? []) as {
+      SK?: string;
+      ownerSub?: string;
+    }[]) {
+      if (child.SK && (!child.ownerSub || child.ownerSub === validSub)) {
+        await docClient.send(
+          new DeleteCommand({
+            TableName: tableName,
+            Key: { PK: userPartitionKey(validSub), SK: child.SK },
+            ConditionExpression: "ownerSub = :expectedSub",
+            ExpressionAttributeValues: { ":expectedSub": validSub },
+          })
+        );
+      }
+    }
 
     await docClient.send(
       new DeleteCommand({
@@ -551,6 +664,62 @@ export class DynamoTravelRepository implements TravelDataRepository {
       assertAccountOwnership(validSub, s.ownerSub);
     }
     return items.slice(0, safeLimit);
+  }
+
+  public async deleteRecentSearch(
+    callerSub: string,
+    searchedAtISO: string,
+    searchId: string
+  ): Promise<void> {
+    const validSub = assertAccountOwnership(callerSub);
+    const { docClient, tableName } = this.resolveClient();
+
+    await docClient.send(
+      new DeleteCommand({
+        TableName: tableName,
+        Key: {
+          PK: userPartitionKey(validSub),
+          SK: `SEARCH#${searchedAtISO}#${searchId}`,
+        },
+        ConditionExpression: "ownerSub = :expectedSub",
+        ExpressionAttributeValues: {
+          ":expectedSub": validSub,
+        },
+      })
+    );
+  }
+
+  public async clearAllRecentSearches(callerSub: string): Promise<number> {
+    const validSub = assertAccountOwnership(callerSub);
+    const { docClient, tableName } = this.resolveClient();
+
+    const response = await docClient.send(
+      new QueryCommand({
+        TableName: tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :skPrefix)",
+        ExpressionAttributeValues: {
+          ":pk": userPartitionKey(validSub),
+          ":skPrefix": "SEARCH#",
+        },
+      })
+    );
+
+    const items = (response.Items ?? []) as { SK?: string; ownerSub?: string }[];
+    let deleted = 0;
+    for (const item of items) {
+      if (item.SK && item.ownerSub === validSub) {
+        await docClient.send(
+          new DeleteCommand({
+            TableName: tableName,
+            Key: { PK: userPartitionKey(validSub), SK: item.SK },
+            ConditionExpression: "ownerSub = :expectedSub",
+            ExpressionAttributeValues: { ":expectedSub": validSub },
+          })
+        );
+        deleted += 1;
+      }
+    }
+    return deleted;
   }
 
   // ---------------------------------------------------------------------------
@@ -889,6 +1058,43 @@ export class DynamoTravelRepository implements TravelDataRepository {
     return items;
   }
 
+  public async markNotificationRead(
+    callerSub: string,
+    createdAtISO: string,
+    notificationId: string
+  ): Promise<void> {
+    const validSub = assertAccountOwnership(callerSub);
+    const { docClient, tableName } = this.resolveClient();
+
+    await docClient.send(
+      new UpdateCommand({
+        TableName: tableName,
+        Key: {
+          PK: userPartitionKey(validSub),
+          SK: `NOTIF#${createdAtISO}#${notificationId}`,
+        },
+        UpdateExpression: "SET isRead = :isRead, readAtISO = :readAtISO",
+        ConditionExpression: "ownerSub = :expectedSub",
+        ExpressionAttributeValues: {
+          ":isRead": true,
+          ":readAtISO": new Date().toISOString(),
+          ":expectedSub": validSub,
+        },
+      })
+    );
+  }
+
+  public async markAllNotificationsRead(callerSub: string): Promise<number> {
+    const validSub = assertAccountOwnership(callerSub);
+    const unread = (await this.listNotifications(validSub)).filter(
+      (n) => !n.isRead
+    );
+    for (const n of unread) {
+      await this.markNotificationRead(validSub, n.createdAtISO, n.notificationId);
+    }
+    return unread.length;
+  }
+
   // ---------------------------------------------------------------------------
   // 8. TRAVEL EXPENSES (`PK = USER#<sub>`, `SK = EXPENSE#<date>#<id>`)
   // ---------------------------------------------------------------------------
@@ -924,6 +1130,18 @@ export class DynamoTravelRepository implements TravelDataRepository {
     );
 
     return record;
+  }
+
+  public async updateTravelExpense(
+    callerSub: string,
+    previousDateISO: string,
+    expense: Omit<TravelExpenseRecord, "ownerSub" | "createdAtISO">
+  ): Promise<TravelExpenseRecord> {
+    const validSub = assertAccountOwnership(callerSub);
+    if (previousDateISO !== expense.incurredDateISO) {
+      await this.deleteTravelExpense(validSub, previousDateISO, expense.expenseId);
+    }
+    return this.recordTravelExpense(validSub, expense);
   }
 
   public async listExpenses(
@@ -1090,6 +1308,38 @@ export class DynamoTravelRepository implements TravelDataRepository {
   // ---------------------------------------------------------------------------
   // 10. JOURNEY HISTORY (`PK = USER#<sub>`, `SK = HISTORY#<ts>#<id>`)
   // ---------------------------------------------------------------------------
+  public async recordJourneyHistoryEvent(
+    callerSub: string,
+    event: Omit<JourneyHistoryEventRecord, "ownerSub">
+  ): Promise<JourneyHistoryEventRecord> {
+    const validSub = assertAccountOwnership(callerSub);
+    const { docClient, tableName } = this.resolveClient();
+
+    const record: JourneyHistoryEventRecord = {
+      ...event,
+      ownerSub: validSub,
+    };
+
+    await docClient.send(
+      new PutCommand({
+        TableName: tableName,
+        Item: {
+          PK: userPartitionKey(validSub),
+          SK: `HISTORY#${event.occurredAtISO}#${event.eventId}`,
+          entityType: "JOURNEY_HISTORY",
+          ...record,
+        },
+        ConditionExpression:
+          "attribute_not_exists(ownerSub) OR ownerSub = :expectedSub",
+        ExpressionAttributeValues: {
+          ":expectedSub": validSub,
+        },
+      })
+    );
+
+    return record;
+  }
+
   public async listJourneyHistory(
     callerSub: string
   ): Promise<JourneyHistoryEventRecord[]> {

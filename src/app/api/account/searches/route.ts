@@ -6,6 +6,10 @@ import {
   requireMutatingAccountApiGuard,
 } from "@/lib/auth/account-api-guard";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  stripInternalDbKeys,
+  stripInternalDbKeysList,
+} from "@/lib/db/sanitize";
 
 const recordSearchSchema = z.object({
   searchId: z.string().trim().min(2).max(80),
@@ -45,7 +49,10 @@ export async function GET(request: NextRequest) {
       auth.session.sub,
       limit
     );
-    return NextResponse.json({ configured: true, searches });
+    return NextResponse.json({
+      configured: true,
+      searches: stripInternalDbKeysList(searches),
+    });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not load recent searches.");
   }
@@ -81,8 +88,51 @@ export async function POST(request: Request) {
       guard.session.sub,
       parsed.data
     );
-    return NextResponse.json({ ok: true, search: saved });
+    return NextResponse.json({
+      ok: true,
+      search: stripInternalDbKeys(saved),
+    });
   } catch (err) {
     return mapAccountRepositoryError(err, "Could not record recent search.");
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const guard = await requireMutatingAccountApiGuard(request);
+  if (!guard.ok) return guard.response;
+
+  const clearAll = request.nextUrl.searchParams.get("clearAll") === "1";
+
+  try {
+    if (clearAll) {
+      const deletedCount = await dynamoTravelRepository.clearAllRecentSearches(
+        guard.session.sub
+      );
+      return NextResponse.json({ ok: true, deletedCount });
+    }
+
+    const searchId = request.nextUrl.searchParams.get("searchId")?.trim();
+    const searchedAtISO = request.nextUrl.searchParams
+      .get("searchedAtISO")
+      ?.trim();
+
+    if (!searchId || !searchedAtISO) {
+      return NextResponse.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: "Provide clearAll=1 or both searchId and searchedAtISO.",
+        },
+        { status: 400 }
+      );
+    }
+
+    await dynamoTravelRepository.deleteRecentSearch(
+      guard.session.sub,
+      searchedAtISO,
+      searchId
+    );
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return mapAccountRepositoryError(err, "Could not delete search history.");
   }
 }

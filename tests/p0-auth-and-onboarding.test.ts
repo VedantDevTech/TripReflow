@@ -370,9 +370,11 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
 
     const user2ProfileRes = await getProfileRoute();
     const user2Json = (await user2ProfileRes.json()) as {
-      profile: { ownerSub: string; preferredName: string; homeCity: string };
+      profile: { ownerSub?: string; preferredName: string; homeCity: string; email: string };
     };
-    expect(user2Json.profile.ownerSub).toBe("different-cognito-sub-002");
+    // Internal ownership key (`ownerSub`) is intentionally stripped from API JSON responses
+    expect(user2Json.profile.ownerSub).toBeUndefined();
+    expect(user2Json.profile.email).toBe("rohan@example.com");
     expect(user2Json.profile.preferredName).toBe("Rohan");
     expect(user2Json.profile.homeCity).toBe("");
   });

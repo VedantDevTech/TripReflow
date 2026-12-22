@@ -6,6 +6,10 @@ import {
   requireMutatingAccountApiGuard,
 } from "@/lib/auth/account-api-guard";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
+import {
+  stripInternalDbKeys,
+  stripInternalDbKeysList,
+} from "@/lib/db/sanitize";
 
 const recoveryAlternativeSchema = z.object({
   journeyId: z.string().trim().min(1).max(120),
@@ -52,7 +56,10 @@ export async function GET(request: NextRequest) {
         auth.session.sub,
         journeyId
       );
-    return NextResponse.json({ configured: true, recoveries });
+    return NextResponse.json({
+      configured: true,
+      recoveries: stripInternalDbKeysList(recoveries),
+    });
   } catch (err) {
     return mapAccountRepositoryError(
       err,
@@ -92,7 +99,10 @@ export async function POST(request: Request) {
       guard.session.sub,
       parsed.data
     );
-    return NextResponse.json({ ok: true, recovery: saved });
+    return NextResponse.json({
+      ok: true,
+      recovery: stripInternalDbKeys(saved),
+    });
   } catch (err) {
     return mapAccountRepositoryError(
       err,

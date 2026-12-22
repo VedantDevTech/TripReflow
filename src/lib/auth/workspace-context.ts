@@ -7,7 +7,9 @@ import { DEFAULT_TRAVEL_PREFERENCES } from "@/config/preferences-options";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
 import { isDynamoUnavailableError } from "@/lib/db/errors";
 import type {
+  FavouriteDestinationRecord,
   JourneyHistoryEventRecord,
+  RecentSearchRecord,
   SavedJourneyRecord,
   TravelExpenseRecord,
   TravelPreferencesRecord,
@@ -20,6 +22,8 @@ export interface AuthenticatedWorkspaceSnapshot {
   profile: UserProfileRecord;
   preferences: TravelPreferencesRecord;
   journeys: SavedJourneyRecord[];
+  favourites: FavouriteDestinationRecord[];
+  recentSearches: RecentSearchRecord[];
   notifications: TravellerNotificationRecord[];
   expenses: TravelExpenseRecord[];
   history: JourneyHistoryEventRecord[];
@@ -64,6 +68,8 @@ export async function requireAuthenticatedWorkspace(): Promise<AuthenticatedWork
       profile: tempState?.profile ?? fallbackProfile,
       preferences: tempState?.preferences ?? fallbackPreferences,
       journeys: [],
+      favourites: [],
+      recentSearches: [],
       notifications: [],
       expenses: [],
       history: [],
@@ -71,21 +77,33 @@ export async function requireAuthenticatedWorkspace(): Promise<AuthenticatedWork
   }
 
   try {
-    const [profile, preferences, journeys, notifications, expenses, history] =
-      await Promise.all([
-        dynamoTravelRepository.getUserProfile(session.sub),
-        dynamoTravelRepository.getTravelPreferences(session.sub),
-        dynamoTravelRepository.listJourneys(session.sub),
-        dynamoTravelRepository.listNotifications(session.sub),
-        dynamoTravelRepository.listExpenses(session.sub),
-        dynamoTravelRepository.listJourneyHistory(session.sub),
-      ]);
+    const [
+      profile,
+      preferences,
+      journeys,
+      favourites,
+      recentSearches,
+      notifications,
+      expenses,
+      history,
+    ] = await Promise.all([
+      dynamoTravelRepository.getUserProfile(session.sub),
+      dynamoTravelRepository.getTravelPreferences(session.sub),
+      dynamoTravelRepository.listJourneys(session.sub),
+      dynamoTravelRepository.listFavouriteDestinations(session.sub),
+      dynamoTravelRepository.listRecentSearches(session.sub, 15),
+      dynamoTravelRepository.listNotifications(session.sub),
+      dynamoTravelRepository.listExpenses(session.sub),
+      dynamoTravelRepository.listJourneyHistory(session.sub),
+    ]);
 
     return {
       dynamoConfigured: true,
       profile: profile ?? fallbackProfile,
       preferences: preferences ?? fallbackPreferences,
       journeys,
+      favourites,
+      recentSearches,
       notifications,
       expenses,
       history,
@@ -98,6 +116,8 @@ export async function requireAuthenticatedWorkspace(): Promise<AuthenticatedWork
         profile: tempState?.profile ?? fallbackProfile,
         preferences: tempState?.preferences ?? fallbackPreferences,
         journeys: [],
+        favourites: [],
+        recentSearches: [],
         notifications: [],
         expenses: [],
         history: [],
