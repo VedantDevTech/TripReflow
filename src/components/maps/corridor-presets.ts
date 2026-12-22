@@ -205,11 +205,13 @@ export function buildPuneMumbaiDelhiCorridorMap(params: {
       fromLon: kalyan.longitude!,
       toLat: vasai.latitude!,
       toLon: vasai.longitude!,
+      fromStationCode: kalyan.code,
+      toStationCode: vasai.code,
       style: params.isRecoveredEarlySwitch
         ? "selected_route"
         : "alternative_route",
       mode: "taxi",
-      detail: "36 km highway cab bridge (+₹640) catching Train 12951 at 11:20 AM",
+      detail: "Highway cab bridge catching Train 12951 at 11:20 AM",
       curveOffset: 0.12,
     },
     {
@@ -440,6 +442,8 @@ export function buildCandidateRouteMap(route: EvaluatedCandidateRoute): {
         fromLon: fromSt.longitude,
         toLat: toSt.latitude,
         toLon: toSt.longitude,
+        fromStationCode: fromSt.code,
+        toStationCode: toSt.code,
         style:
           leg.mode === "walking" ? "walking_connection" : "selected_route",
         mode: leg.mode,

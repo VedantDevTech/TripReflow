@@ -386,7 +386,8 @@ export const walkingAndRoadRoutingProvider: WalkingAndRoadRoutingProvider =
   createPendingAuthorizedTransitProvider({
     domain: "walking_and_road_routing",
     providerId: "road-and-pedestrian-routing-adapter",
-    displayName: "Walking & Road Routing Engine (OpenRouteService / Amazon Location)",
+    displayName:
+      "Walking & Road Routing Engine (OpenRouteService HeiGIT / OSRM Fallback)",
     authorizationRequirement: "api_key_registration",
     requiredEnvVars: ["ROAD_ROUTING_API_URL", "ROAD_ROUTING_API_KEY"],
     capabilities: {
@@ -400,7 +401,7 @@ export const walkingAndRoadRoutingProvider: WalkingAndRoadRoutingProvider =
       getServiceDisruptions: false,
     },
     complianceNotes:
-      "Provides schematic geodesic estimates locally without keys; turn-by-turn street polylines activate when OpenRouteService, Mapbox, or Amazon Location Route Calculator credentials are supplied.",
+      "Uses HeiGIT OpenRouteService v2 POST GeoJSON directions when ROAD_ROUTING_API_KEY is configured, with bounded ORS 2010 radius retries (350–1,500 m) and explicit user confirmation for offsets > 350 m. Never applies road geometry to rail, metro, or flight segments.",
   });
 
 /* ============================================================================

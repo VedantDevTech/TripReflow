@@ -317,16 +317,22 @@ export default function JourneyGeoMapCanvas({
         onDropCustomPin={onDropCustomPin}
       />
 
-      {/* Schematic Route Polylines */}
+      {/* Route Polylines: Verified Road Geometry for Driving/Walking, Schematic Arcs for Rail/Metro/Flight */}
       {segments.map((seg) => {
         const cfg = SEGMENT_STYLE_CONFIG[seg.style];
-        const positions = buildSchematicArcPositions({
-          fromLat: seg.fromLat,
-          fromLon: seg.fromLon,
-          toLat: seg.toLat,
-          toLon: seg.toLon,
-          curveOffset: seg.curveOffset ?? 0.06,
-        });
+        const hasRoadPolyline =
+          seg.geometryType === "road_polyline" &&
+          Array.isArray(seg.roadPositionsLatLon) &&
+          seg.roadPositionsLatLon.length >= 2;
+        const positions = hasRoadPolyline
+          ? seg.roadPositionsLatLon!
+          : buildSchematicArcPositions({
+              fromLat: seg.fromLat,
+              fromLon: seg.fromLon,
+              toLat: seg.toLat,
+              toLon: seg.toLon,
+              curveOffset: seg.curveOffset ?? 0.06,
+            });
 
         return (
           <Polyline
@@ -335,7 +341,7 @@ export default function JourneyGeoMapCanvas({
             pathOptions={{
               color: cfg.color,
               weight: seg.isSelected ? cfg.weight + 1.5 : cfg.weight,
-              dashArray: cfg.dashArray,
+              dashArray: hasRoadPolyline ? undefined : cfg.dashArray,
               opacity: cfg.opacity,
             }}
             eventHandlers={{
@@ -343,14 +349,43 @@ export default function JourneyGeoMapCanvas({
             }}
           >
             <Popup>
-              <div className="space-y-1 text-xs min-w-[180px]">
+              <div className="space-y-1 text-xs min-w-[190px]">
                 <p className="font-semibold text-slate-900">{seg.label}</p>
                 {seg.detail && (
                   <p className="text-slate-600">{seg.detail}</p>
                 )}
-                <p className="text-[10px] text-slate-500">
-                  Schematic station-to-station arc (illustrative geometry)
-                </p>
+                {hasRoadPolyline ? (
+                  <>
+                    {(typeof seg.distanceKm === "number" ||
+                      typeof seg.durationMinutes === "number") && (
+                      <p className="font-medium text-blue-700">
+                        {typeof seg.distanceKm === "number"
+                          ? `${seg.distanceKm} km`
+                          : ""}
+                        {typeof seg.distanceKm === "number" &&
+                        typeof seg.durationMinutes === "number"
+                          ? " • "
+                          : ""}
+                        {typeof seg.durationMinutes === "number"
+                          ? `~${seg.durationMinutes} min road`
+                          : ""}
+                      </p>
+                    )}
+                    <p className="text-[10px] text-teal-700">
+                      Actual road geometry
+                      {seg.geometrySource ? ` • ${seg.geometrySource}` : ""}
+                    </p>
+                    {seg.snapping && seg.snapping.maxOffsetMeters > 0 && (
+                      <p className="text-[10px] text-slate-500">
+                        Public-road snap offset: {seg.snapping.maxOffsetMeters} m
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-[10px] text-slate-500">
+                    Schematic station-to-station arc (illustrative geometry)
+                  </p>
+                )}
               </div>
             </Popup>
           </Polyline>

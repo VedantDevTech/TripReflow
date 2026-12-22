@@ -5,7 +5,7 @@
 **Active Feature Branch:** `development/production-completion` *(Phase 1 Production Persistence, Full CRUD & UX Completion — `main` & live EC2 untouched)*  
 **Official Production Domain:** `https://tripreflow.vedantai.me` *(LIVE & OPERATIONAL on AWS EC2 `t3.small` — Ubuntu, Nginx, PM2, HTTPS, Cognito Google OAuth, DynamoDB `storageMode: "dynamodb"`)*  
 **Official Guest Demo URL:** `https://tripreflow.vedantai.me/demo`  
-**Last Updated:** 2026-12-22 (IST — Phase 1 Production Data Persistence, Lifecycle CRUD, Sanitization, First-Mile 712m Wait Fix, `0` npm Vulnerabilities & `84/84` Tests)
+**Last Updated:** 2026-12-22 (IST — Phase 1 Production Persistence + HeiGIT OpenRouteService POST GeoJSON, ORS 2010 Bounded Retries, Passenger-Access Points & `93/93` Tests)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -117,7 +117,7 @@ This living engineering report is updated on every meaningful push and audited a
 | **Open-Meteo Forecast API** (`api.open-meteo.com/v1/forecast`) | **LIVE CONNECTED & VERIFIED** | Verified via production server (`Asia/Kolkata`, 168 hourly + 7 daily slots) |
 | **Open-Meteo Geocoding API** (`geocoding-api.open-meteo.com/v1/search`) | **LIVE CONNECTED & VERIFIED** | Live city lookup merged with local station index |
 | **OpenStreetMap Raster Tiles** (`tile.openstreetmap.org`) | **LIVE CONNECTED** | Client-side Leaflet rendering with mandatory OSM attribution |
-| **Road Routing (`/api/road-route`)** | **LIVE KEYLESS (`OSRM` fallback) + `OpenRouteService` adapter** | 45 req/min limiter, 60m cache, geodesic fallback; register free ORS key for commercial quota |
+| **Road Routing (`/api/road-route`)** | **HeiGIT ORS POST GeoJSON (`ROAD_ROUTING_API_KEY`) + OSRM Fallback** | Current `api.heigit.org/openrouteservice/v2/directions`, ORS 2010 bounded retries (`350–1500m`), public `passengerAccess` points, `>350m` snap confirmation gate, driving/walking only |
 | **Amazon Cognito & Google OAuth 2.0** | **LIVE OPERATIONAL IN PRODUCTION** | `S256` PKCE, compact opaque `tripreflow_session` cookie (`377–396 B`), vaulted tokens |
 | **Amazon DynamoDB (`PAY_PER_REQUEST`) + IAM Profile** | **LIVE OPERATIONAL IN PRODUCTION** | Verified `{"configured": true, "storageMode": "dynamodb"}` on `/api/account/profile` |
 | **Rail / Bus / Metro / Flight / Mobility / Traffic APIs** | Adapters `Completed` • `Requires external API` | Documented across all 12 domains in `docs/API_REQUIREMENTS.md` |
@@ -156,7 +156,8 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `17` test files passed, `84/84` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+- **Result:** **PASS — `18` test files passed, `93/93` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+  - `tests/road-routing-ors.test.ts` (`9` passed — HeiGIT endpoint upgrade, rail/metro/flight exclusion, POST GeoJSON parsing, airport passenger-access separation, ORS 2010 bounded retries + snap confirmation gate, exhausted 2010 handling, HTTP 429/403/500 & secret hygiene, transfer/recovery integration, `/api/road-route` mode guard)
   - `tests/phase1-production-persistence.test.ts` (`2` passed — Full journey CRUD, duplicate segments, cascade delete, 2-user isolation, favourites, search history delete/clear-all, expense edit across dates, notification mark-read, internal key sanitization, guest separation, DB error classification)
   - `tests/p0-oauth-cookie-loop-regression.test.ts` (`2` passed — `9,255 B` raw tokens vaulted server-side, `377 B` val / `396 B` `name=value` cookie, expiry & secret-hygiene diagnostics)
   - `tests/p0-auth-and-onboarding.test.ts` (`4` passed — PKCE callback, Nginx origin, sanitized API responses)

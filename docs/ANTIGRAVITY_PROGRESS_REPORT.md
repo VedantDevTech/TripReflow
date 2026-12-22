@@ -10,6 +10,8 @@
   - `c6b73fd` — Routing fixes (backward-scheduled first-mile `712m` wait elimination + layover scoring), live keyless road routing (`/api/road-route`), GTFS static parser, provider provenance & complete `docs/API_REQUIREMENTS.md`
   - `394b023` — Full DynamoDB CRUD across all 9 `/api/account/*` endpoints, internal DB key stripping (`src/lib/db/sanitize.ts`), typed CSRF-aware browser API client (`src/lib/account/client.ts`)
   - `6e2b9d9` — Complete frontend↔DynamoDB workspaces (`PlanJourneyWorkspace`, `MyJourneysWorkspace`, `ExpensesWorkspace`, `EmergencyContactsPanel`, `SettingsView`, `NotificationsWorkspace`, Personalized `DashboardHome` w/ live home city weather), sidebar truncation fix, **DynamoDB `PutCommand` key-spread hardening** (`src/lib/db/dynamodb-repository.ts`), and `tests/phase1-production-persistence.test.ts`
+  - `11d7c87` — Updated Phase 1 progress and audit ledgers
+  - **HeiGIT OpenRouteService Milestone (current):** Replaced deprecated `api.openrouteservice.org` with `https://api.heigit.org/openrouteservice/v2/directions` POST GeoJSON, bounded ORS error `2010` radius retries (`350 → 750 → 1500 m`), separate verified public `passengerAccess` pickup/drop-off coordinates (e.g., Pune Airport AeroMall vs. restricted airfield centroid), explicit `> 350 m` snap-offset confirmation gate, Leaflet road-polyline rendering strictly for walking/driving legs (never rail/metro/flight), road-transfer integration into routing & missed-connection recovery, and `9` new regression tests (`tests/road-routing-ors.test.ts`)
 - **Audit Scope:** Production Data Persistence, Lifecycle CRUD, Security/Sanitization, Routing Rank Quality, UI/UX Polish, Local vs. AWS Verification & API Readiness
 
 ---
@@ -233,7 +235,7 @@ To transition the remaining cloud persistence, AI, and live transit modules from
 |---|---|---|
 | **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `84 / 84` tests across `17` test suites** |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `93 / 93` tests across `18` test suites** |
 | **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
 | **Production Build** | `npm run build` (`next build`) | **PASS — `51/51` routes compiled cleanly (`Middleware 35.9 kB`)** |
 | **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |

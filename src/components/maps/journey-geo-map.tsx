@@ -3,6 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import {
+  AlertTriangle,
   Crosshair,
   Expand,
   Info,
@@ -14,10 +15,32 @@ import {
 } from "lucide-react";
 import {
   SEGMENT_STYLE_CONFIG,
+  getRoadRoutingProfileForMode,
   type JourneyGeoMapProps,
+  type MapRouteSegment,
   type MapSegmentStyle,
 } from "@/components/maps/map-types";
+import type { RoadSnappingSummary } from "@/lib/providers/road-routing";
 import { cn } from "@/lib/utils";
+
+interface ClientRoadRoutePayload {
+  ok: boolean;
+  errorCode?: string;
+  fallbackReason?: string;
+  geometry?: {
+    geometryType: "road_polyline" | "schematic_station_arc";
+    coordinatesLatLon: [number, number][];
+    distanceKm: number;
+    durationMinutes: number;
+  };
+  provenance?: {
+    source: string;
+    dataStatus: string;
+  };
+  snapping?: RoadSnappingSummary;
+}
+
+const clientRoadCache = new Map<string, ClientRoadRoutePayload>();
 
 const LazyLeafletCanvas = dynamic(
   () => import("@/components/maps/journey-geo-map-canvas"),
@@ -48,16 +71,160 @@ export function JourneyGeoMap({
   onDropCustomPin,
   heightClassName = "h-[380px] sm:h-[430px]",
   showLegendByDefault = true,
+  enableLiveRoadGeometry = true,
 }: JourneyGeoMapProps) {
   const [fitTrigger, setFitTrigger] = React.useState(0);
   const [recenterTrigger, setRecenterTrigger] = React.useState(0);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [showLegend, setShowLegend] = React.useState(showLegendByDefault);
+  const [roadPayloads, setRoadPayloads] = React.useState<
+    Record<string, ClientRoadRoutePayload>
+  >({});
+  const [confirmedSnapIds, setConfirmedSnapIds] = React.useState<Set<string>>(
+    () => new Set()
+  );
   const [deviceCoords, setDeviceCoords] = React.useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
   const [geoStatus, setGeoStatus] = React.useState<string | null>(null);
+
+  // Enrich ONLY walking/driving segments with actual road geometry from server /api/road-route.
+  // Railway, suburban local, metro, and flight segments are strictly excluded.
+  const roadSegmentSignature = React.useMemo(
+    () =>
+      segments
+        .filter((s) => !s.roadPositionsLatLon && getRoadRoutingProfileForMode(s.mode) !== null)
+        .map(
+          (s) =>
+            `${s.id}:${s.mode}:${s.fromStationCode ?? ""}:${s.toStationCode ?? ""}:${s.fromLat.toFixed(4)},${s.fromLon.toFixed(4)}->${s.toLat.toFixed(4)},${s.toLon.toFixed(4)}`
+        )
+        .join("|"),
+    [segments]
+  );
+
+  React.useEffect(() => {
+    if (!enableLiveRoadGeometry || !roadSegmentSignature) return;
+    let cancelled = false;
+
+    const routable = segments.filter(
+      (s) => !s.roadPositionsLatLon && getRoadRoutingProfileForMode(s.mode) !== null
+    );
+
+    const loadAll = async () => {
+      const updates: Record<string, ClientRoadRoutePayload> = {};
+      for (const seg of routable) {
+        const profile = getRoadRoutingProfileForMode(seg.mode);
+        if (!profile) continue;
+        const confirmed = confirmedSnapIds.has(seg.id);
+        const cacheKey = `${profile}:${seg.fromStationCode ?? ""}:${seg.toStationCode ?? ""}:${seg.fromLat.toFixed(4)},${seg.fromLon.toFixed(4)}->${seg.toLat.toFixed(4)},${seg.toLon.toFixed(4)}:c=${confirmed ? 1 : 0}`;
+        const hit = clientRoadCache.get(cacheKey);
+        if (hit) {
+          updates[seg.id] = hit;
+          continue;
+        }
+        try {
+          const qs = new URLSearchParams({
+            fromLat: String(seg.fromLat),
+            fromLon: String(seg.fromLon),
+            toLat: String(seg.toLat),
+            toLon: String(seg.toLon),
+            profile,
+          });
+          if (seg.mode) qs.set("mode", seg.mode);
+          if (seg.fromStationCode) qs.set("fromStation", seg.fromStationCode);
+          if (seg.toStationCode) qs.set("toStation", seg.toStationCode);
+          if (confirmed) qs.set("confirmSnap", "true");
+
+          const res = await fetch(`/api/road-route?${qs.toString()}`);
+          const data = (await res.json()) as ClientRoadRoutePayload;
+          if (!cancelled && data && (data.geometry || data.errorCode)) {
+            clientRoadCache.set(cacheKey, data);
+            updates[seg.id] = data;
+          }
+        } catch {
+          // Graceful schematic fallback if offline
+        }
+      }
+      if (!cancelled && Object.keys(updates).length > 0) {
+        setRoadPayloads((prev) => ({ ...prev, ...updates }));
+      }
+    };
+
+    void loadAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [enableLiveRoadGeometry, roadSegmentSignature, confirmedSnapIds, segments]);
+
+  const enrichedSegments = React.useMemo<MapRouteSegment[]>(() => {
+    return segments.map((seg) => {
+      if (seg.roadPositionsLatLon) return seg;
+      const payload = roadPayloads[seg.id];
+      if (!payload?.geometry) return seg;
+
+      // Never silently display a road geometry requiring snap confirmation (> 350 m)
+      const needsConfirm =
+        Boolean(payload.snapping?.requiresUserConfirmation) &&
+        !confirmedSnapIds.has(seg.id);
+      if (
+        !payload.ok ||
+        payload.geometry.geometryType !== "road_polyline" ||
+        needsConfirm
+      ) {
+        return {
+          ...seg,
+          snapping: payload.snapping,
+        };
+      }
+
+      return {
+        ...seg,
+        roadPositionsLatLon: payload.geometry.coordinatesLatLon,
+        geometryType: "road_polyline",
+        geometrySource: payload.provenance?.source,
+        distanceKm: payload.geometry.distanceKm,
+        durationMinutes: payload.geometry.durationMinutes,
+        snapping: payload.snapping,
+      };
+    });
+  }, [segments, roadPayloads, confirmedSnapIds]);
+
+  const pendingSnapConfirmations = React.useMemo(
+    () =>
+      segments
+        .filter((s) => {
+          const p = roadPayloads[s.id];
+          return (
+            Boolean(p?.snapping?.requiresUserConfirmation) &&
+            !confirmedSnapIds.has(s.id)
+          );
+        })
+        .map((s) => ({
+          id: s.id,
+          label: s.label,
+          snapping: roadPayloads[s.id]!.snapping!,
+        })),
+    [segments, roadPayloads, confirmedSnapIds]
+  );
+
+  const unavailableRoadNotes = React.useMemo(
+    () =>
+      segments
+        .filter((s) => roadPayloads[s.id]?.errorCode === "no_routable_road")
+        .map((s) => ({
+          id: s.id,
+          label: s.label,
+          reason:
+            roadPayloads[s.id]?.fallbackReason ??
+            "No publicly routable road found near this location.",
+        })),
+    [segments, roadPayloads]
+  );
+
+  const hasAnyRoadPolyline = enrichedSegments.some(
+    (s) => s.geometryType === "road_polyline"
+  );
 
   React.useEffect(() => {
     if (!isFullscreen) return;
@@ -203,7 +370,7 @@ export function JourneyGeoMap({
       >
         <LazyLeafletCanvas
           markers={markers}
-          segments={segments}
+          segments={enrichedSegments}
           deviceCoords={deviceCoords}
           selectedMarkerId={selectedMarkerId}
           onSelectMarker={onSelectMarker}
@@ -240,11 +407,58 @@ export function JourneyGeoMap({
               })}
             </ul>
             <p className="text-[10px] text-muted-foreground/90 leading-snug pt-0.5 border-t border-border">
-              Arcs connect verified station coordinates schematically rather than exact rail/road track geometry.
+              {hasAnyRoadPolyline
+                ? "Solid driving/walking segments use OpenRouteService/OSM street geometry. Rail, metro & flight links remain schematic arcs."
+                : "Arcs connect verified station coordinates schematically rather than exact rail/road track geometry."}
             </p>
           </div>
         )}
       </div>
+
+      {/* Explicit Confirmation Gate for Significant Snap Offsets (> 350 m) */}
+      {pendingSnapConfirmations.length > 0 && (
+        <div className="space-y-1.5 border-t border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs">
+          {pendingSnapConfirmations.map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-600" />
+                <p className="text-[11px] text-foreground">
+                  <strong>{item.label}:</strong> nearest public road is{" "}
+                  <strong>{item.snapping.maxOffsetMeters} m</strong> away (above
+                  350 m threshold). Not applied silently.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfirmedSnapIds((prev) => {
+                    const next = new Set(prev);
+                    next.add(item.id);
+                    return next;
+                  })
+                }
+                className="shrink-0 rounded-md border border-amber-600/40 bg-background px-2.5 py-1 text-[11px] font-medium text-amber-700 hover:bg-amber-500/10"
+              >
+                Use adjusted road point
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Honest Warning when No Public Road Exists (ORS Error 2010 Exhausted) */}
+      {unavailableRoadNotes.length > 0 && (
+        <div className="space-y-1 border-t border-rose-500/30 bg-rose-500/10 px-4 py-2 text-[11px] text-foreground">
+          {unavailableRoadNotes.map((item) => (
+            <p key={item.id}>
+              <strong>{item.label}:</strong> {item.reason}
+            </p>
+          ))}
+        </div>
+      )}
 
       {/* Status & Accessible Textual Summary */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/35 px-4 py-2 text-[11px] text-muted-foreground">

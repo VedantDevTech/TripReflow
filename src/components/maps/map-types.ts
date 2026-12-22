@@ -1,3 +1,4 @@
+import type { RoadSnappingSummary } from "@/lib/providers/road-routing";
 import type { LocationCategory, TransportMode } from "@/types/journey";
 
 export type MapSegmentStyle =
@@ -49,6 +50,15 @@ export interface MapRouteSegment {
   isSelected?: boolean;
   /** Subtle curvature offset (-0.18..0.18) so parallel original vs alternative corridors don't overlap */
   curveOffset?: number;
+  /** Optional verified road polyline ([lat, lon][]) for driving/walking legs only */
+  roadPositionsLatLon?: [number, number][];
+  geometryType?: "road_polyline" | "schematic_station_arc";
+  geometrySource?: string;
+  distanceKm?: number;
+  durationMinutes?: number;
+  snapping?: RoadSnappingSummary;
+  fromStationCode?: string;
+  toStationCode?: string;
 }
 
 export interface JourneyGeoMapProps {
@@ -66,7 +76,10 @@ export interface JourneyGeoMapProps {
     role: "origin" | "destination"
   ) => void;
   heightClassName?: string;
+  /** Optional explicit user confirmation when road snapping > 350 m is encountered */
   showLegendByDefault?: boolean;
+  /** Disable client-side /api/road-route enrichment for static previews */
+  enableLiveRoadGeometry?: boolean;
 }
 
 export const SEGMENT_STYLE_CONFIG: Record<
@@ -186,4 +199,26 @@ export function computeHaversineKm(
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Pure client-safe check identifying modes that use public road/pedestrian routing.
+ * Strictly returns `null` for rail, suburban local, metro, and flight segments.
+ */
+export function getRoadRoutingProfileForMode(
+  mode?: TransportMode
+): "driving" | "walking" | null {
+  switch (mode) {
+    case "walking":
+      return "walking";
+    case "taxi":
+    case "shared_cab":
+    case "auto_rickshaw":
+    case "bus_govt":
+    case "bus_private":
+    case "personal_vehicle":
+      return "driving";
+    default:
+      return null;
+  }
 }

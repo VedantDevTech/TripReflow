@@ -4,7 +4,11 @@ import {
   SlidingWindowRateLimiter,
   extractClientRateLimitKey,
 } from "@/lib/providers/rate-limiter";
-import { fetchRoadOrWalkingGeometry } from "@/lib/providers/road-routing";
+import {
+  fetchRoadOrWalkingGeometry,
+  isRoadRoutableMode,
+  resolveRoadEndpoint,
+} from "@/lib/providers/road-routing";
 
 const roadApiClientLimiter = new SlidingWindowRateLimiter({
   maxRequests: 60,
@@ -12,8 +16,12 @@ const roadApiClientLimiter = new SlidingWindowRateLimiter({
 });
 
 /**
- * GET /api/road-route?fromLat=18.5289&fromLon=73.8744&toLat=18.5793&toLon=73.9089&profile=driving
- * Returns road or pedestrian route geometry, distance, duration, and full provenance metadata.
+ * GET /api/road-route
+ * Supports direct coordinates (`fromLat`, `fromLon`, `toLat`, `toLon`) AND/OR
+ * verified station access points (`fromStation`, `toStation`).
+ * Optional: `profile=driving|walking`, `mode=<TransportMode>`, `confirmSnap=true`.
+ *
+ * Security: `ROAD_ROUTING_API_KEY` stays strictly server-side and is never returned or logged.
  */
 export async function GET(request: NextRequest) {
   const clientKey = extractClientRateLimitKey(request);
@@ -34,46 +42,85 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const fromCheck = validateGeographicCoordinates(
-    request.nextUrl.searchParams.get("fromLat"),
-    request.nextUrl.searchParams.get("fromLon")
-  );
-  const toCheck = validateGeographicCoordinates(
-    request.nextUrl.searchParams.get("toLat"),
-    request.nextUrl.searchParams.get("toLon")
-  );
+  const sp = request.nextUrl.searchParams;
+  const rawMode = sp.get("mode");
+  if (rawMode) {
+    const modeProfile = isRoadRoutableMode(rawMode);
+    if (!modeProfile) {
+      return NextResponse.json(
+        {
+          ok: false,
+          errorCode: "unsupported_mode",
+          errorMessage: `Road routing is not applicable to ${rawMode} segments (rail, metro, and flight corridors use station/airport arcs).`,
+        },
+        { status: 400 }
+      );
+    }
+  }
 
-  if (!fromCheck.valid || !toCheck.valid) {
+  const fromStation = sp.get("fromStation");
+  const toStation = sp.get("toStation");
+
+  const fromResolved = resolveRoadEndpoint({
+    lat: sp.get("fromLat") ? Number(sp.get("fromLat")) : null,
+    lon: sp.get("fromLon") ? Number(sp.get("fromLon")) : null,
+    stationCodeOrId: fromStation,
+  });
+  const toResolved = resolveRoadEndpoint({
+    lat: sp.get("toLat") ? Number(sp.get("toLat")) : null,
+    lon: sp.get("toLon") ? Number(sp.get("toLon")) : null,
+    stationCodeOrId: toStation,
+  });
+
+  // Fallback check for explicit invalid coordinates
+  const fromValid =
+    fromResolved !== null &&
+    validateGeographicCoordinates(fromResolved.lat, fromResolved.lon).valid;
+  const toValid =
+    toResolved !== null &&
+    validateGeographicCoordinates(toResolved.lat, toResolved.lon).valid;
+
+  if (!fromValid || !toValid || !fromResolved || !toResolved) {
     return NextResponse.json(
       {
         ok: false,
         errorCode: "invalid_coordinates",
         errorMessage:
-          "Valid finite fromLat, fromLon, toLat, and toLon query parameters are required.",
+          "Valid origin and destination coordinates or known station codes are required.",
       },
       { status: 400 }
     );
   }
 
-  const rawProfile = request.nextUrl.searchParams.get("profile");
-  const profile = rawProfile === "walking" ? "walking" : "driving";
+  const rawProfile = sp.get("profile");
+  const profile =
+    rawProfile === "walking" || rawMode === "walking" ? "walking" : "driving";
+  const confirmSnapOffset =
+    sp.get("confirmSnap") === "true" || sp.get("confirmSnap") === "1";
 
   try {
     const result = await fetchRoadOrWalkingGeometry({
-      fromLat: fromCheck.lat,
-      fromLon: fromCheck.lon,
-      toLat: toCheck.lat,
-      toLon: toCheck.lon,
+      fromLat: fromResolved.lat,
+      fromLon: fromResolved.lon,
+      toLat: toResolved.lat,
+      toLon: toResolved.lon,
+      fromStationCodeOrId: fromStation,
+      toStationCodeOrId: toStation,
       profile,
+      confirmSnapOffset,
     });
 
     return NextResponse.json(
       {
-        ok: true,
+        ok: result.ok,
+        errorCode: result.errorCode,
+        fallbackReason: result.fallbackReason,
         geometry: result.geometry,
         provenance: result.provenance,
+        snapping: result.snapping,
       },
       {
+        status: result.errorCode === "no_routable_road" ? 422 : 200,
         headers: { "Cache-Control": "private, max-age=300" },
       }
     );

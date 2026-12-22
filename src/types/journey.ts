@@ -83,6 +83,23 @@ export interface NearbyTerminalConnector {
   summary: string;
 }
 
+export type PassengerAccessPointType =
+  | "terminal_curb"
+  | "station_entrance"
+  | "pickup_dropoff_zone"
+  | "bus_bay"
+  | "metro_gate";
+
+export interface PassengerAccessPoint {
+  latitude: number;
+  longitude: number;
+  label: string;
+  accessType: PassengerAccessPointType;
+  /** True only for verified public entrances, curbs, pickup/drop-off zones or bays */
+  isVerifiedPublicAccess: boolean;
+  sourceNote: string;
+}
+
 export interface StationHub {
   id: string;
   code: string;
@@ -93,8 +110,11 @@ export interface StationHub {
   parentCityId: string;
   state: string;
   country?: string;
+  /** Geographical reference centroid / landmark coordinate (may sit on airfield/track footprint) */
   latitude?: number;
   longitude?: number;
+  /** Separate verified public passenger entrance, curb, pickup or drop-off coordinate for road routing */
+  passengerAccess?: PassengerAccessPoint;
   dataSource?: LocationDataSource;
   isApproximateDemoLocation?: boolean;
   aliases: string[];

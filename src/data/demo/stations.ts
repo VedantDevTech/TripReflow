@@ -57,6 +57,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5289,
     longitude: 73.8744,
+    passengerAccess: {
+      latitude: 18.5288,
+      longitude: 73.8744,
+      label: "Pune Junction Main Entrance (HH Prince Aga Khan Rd Drop-off)",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public south-side station drop-off road outside Platform 1",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "pune junction",
@@ -119,6 +127,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5194,
     longitude: 73.9308,
+    passengerAccess: {
+      latitude: 18.5194,
+      longitude: 73.9308,
+      label: "Hadapsar Terminal Public Forecourt",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public terminal approach road",
+    },
     dataSource: "verified_station_index",
     aliases: ["hadapsar", "hadapsar station", "hadapsar terminal"],
     supportedModes: ["indian_railways", "auto_rickshaw", "taxi", "bus_govt"],
@@ -150,6 +166,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5314,
     longitude: 73.8519,
+    passengerAccess: {
+      latitude: 18.5314,
+      longitude: 73.8519,
+      label: "Shivajinagar Station Main Entrance",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public road entrance connecting to Pune Metro interchange",
+    },
     dataSource: "verified_station_index",
     aliases: ["shivajinagar", "shivaji nagar", "shivajinagar station"],
     supportedModes: ["indian_railways", "metro", "bus_govt", "auto_rickshaw"],
@@ -180,6 +204,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5018,
     longitude: 73.8636,
+    passengerAccess: {
+      latitude: 18.5018,
+      longitude: 73.8636,
+      label: "Swargate MSRTC Main Bus Bay Entrance",
+      accessType: "bus_bay",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Jedhe Chowk bus terminal access",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "swargate",
@@ -217,6 +249,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5987,
     longitude: 73.7604,
+    passengerAccess: {
+      latitude: 18.5987,
+      longitude: 73.7604,
+      label: "Wakad Highway Coach Pickup Bay",
+      accessType: "bus_bay",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public service-road boarding bay near Wakad Bridge",
+    },
     dataSource: "verified_station_index",
     aliases: ["wakad", "pune wakad", "wakad bridge", "wakad bus stop"],
     supportedModes: ["bus_govt", "bus_private", "taxi", "auto_rickshaw"],
@@ -248,6 +288,15 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5793,
     longitude: 73.9089,
+    passengerAccess: {
+      latitude: 18.5862,
+      longitude: 73.9193,
+      label: "Pune Airport AeroMall / New Airport Rd Pickup & Drop-off",
+      accessType: "pickup_dropoff_zone",
+      isVerifiedPublicAccess: true,
+      sourceNote:
+        "Public cab/auto pickup and drop-off zone on New Airport Road (separate from restricted airfield centroid)",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "pune airport",
@@ -308,6 +357,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5308,
     longitude: 73.8536,
+    passengerAccess: {
+      latitude: 18.5308,
+      longitude: 73.8536,
+      label: "District Court Metro Public Gate",
+      accessType: "metro_gate",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public street-level metro interchange entrance",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "civil court metro",
@@ -329,6 +386,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5482,
     longitude: 73.9033,
+    passengerAccess: {
+      latitude: 18.5482,
+      longitude: 73.9033,
+      label: "Kalyani Nagar Metro Station Entrance",
+      accessType: "metro_gate",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Nagar Road metro access gate",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "kalyani nagar",
@@ -364,6 +429,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.5606,
     longitude: 73.9163,
+    passengerAccess: {
+      latitude: 18.5606,
+      longitude: 73.9163,
+      label: "Ramwadi Metro Station Public Gate",
+      accessType: "metro_gate",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Nagar Road metro access gate",
+    },
     dataSource: "verified_station_index",
     aliases: ["ramwadi", "ramwadi metro", "nagar road metro"],
     supportedModes: ["metro", "bus_govt", "auto_rickshaw"],
@@ -502,6 +575,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.9696,
     longitude: 72.8193,
+    passengerAccess: {
+      latitude: 18.9696,
+      longitude: 72.8193,
+      label: "Mumbai Central Main Forecourt Drop-off",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Bellasis Road station entrance",
+    },
     dataSource: "verified_station_index",
     aliases: ["mumbai central", "bct", "mmct station"],
     supportedModes: ["indian_railways", "mumbai_local", "taxi"],
@@ -543,6 +624,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 18.9398,
     longitude: 72.8354,
+    passengerAccess: {
+      latitude: 18.9398,
+      longitude: 72.8354,
+      label: "CSMT Main Entrance (Dr. D.N. Road Curb)",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public taxi/bus drop-off outside CSMT",
+    },
     dataSource: "verified_station_index",
     aliases: ["csmt", "cst", "mumbai csmt", "victoria terminus"],
     supportedModes: ["indian_railways", "mumbai_local", "bus_govt", "taxi"],
@@ -574,6 +663,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 19.186,
     longitude: 72.9759,
+    passengerAccess: {
+      latitude: 19.186,
+      longitude: 72.9759,
+      label: "Thane West SATIS Bus & Station Entrance",
+      accessType: "pickup_dropoff_zone",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public SATIS commuter deck and station entrance",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "thane",
@@ -617,6 +714,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 19.2354,
     longitude: 73.1305,
+    passengerAccess: {
+      latitude: 19.2354,
+      longitude: 73.1305,
+      label: "Kalyan Junction West Public Entrance",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public auto/cab pickup road west side",
+    },
     dataSource: "verified_station_index",
     aliases: ["kalyan", "kalyan junction", "kalyan jn"],
     supportedModes: [
@@ -640,6 +745,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 19.3814,
     longitude: 72.8312,
+    passengerAccess: {
+      latitude: 19.3814,
+      longitude: 72.8312,
+      label: "Vasai Road Station Public Entrance",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public station drop-off zone",
+    },
     dataSource: "verified_station_index",
     aliases: ["vasai", "vasai road", "vasai road station", "bsr"],
     supportedModes: ["indian_railways", "mumbai_local", "taxi", "auto_rickshaw"],
@@ -657,6 +770,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 19.0178,
     longitude: 72.8478,
+    passengerAccess: {
+      latitude: 19.0178,
+      longitude: 72.8478,
+      label: "Dadar East MSRTC Bus Stand Bay",
+      accessType: "bus_bay",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Dadar TT Circle bus bay access",
+    },
     dataSource: "verified_station_index",
     aliases: ["dadar", "dadar east", "dadar shivneri stand", "dadar bus stand"],
     supportedModes: ["bus_govt", "indian_railways", "mumbai_local", "taxi"],
@@ -674,6 +795,15 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 19.0896,
     longitude: 72.8656,
+    passengerAccess: {
+      latitude: 19.1021,
+      longitude: 72.8736,
+      label: "Mumbai Airport T2 Sahar Elevated Forecourt Drop-off",
+      accessType: "terminal_curb",
+      isVerifiedPublicAccess: true,
+      sourceNote:
+        "Public T2 Sahar landside access road (separate from restricted airfield centroid)",
+    },
     dataSource: "verified_station_index",
     aliases: ["mumbai airport", "csmi airport", "bom t2", "mumbai t2"],
     supportedModes: ["flight", "metro", "taxi", "auto_rickshaw"],
@@ -768,6 +898,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 19.1285,
     longitude: 72.9281,
+    passengerAccess: {
+      latitude: 19.1285,
+      longitude: 72.9281,
+      label: "Kanjurmarg West Station Entrance",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public JVLR/LBS side auto drop-off",
+    },
     dataSource: "verified_station_index",
     aliases: ["kanjurmarg", "kanjurmarg station", "mumbai-kanjurmarg"],
     supportedModes: ["mumbai_local", "auto_rickshaw", "bus_govt"],
@@ -814,6 +952,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 28.6429,
     longitude: 77.2191,
+    passengerAccess: {
+      latitude: 28.6429,
+      longitude: 77.2191,
+      label: "New Delhi Station Ajmeri Gate Public Drop-off",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Ajmeri Gate & Airport Express Metro concourse side",
+    },
     dataSource: "verified_station_index",
     aliases: ["new delhi", "new delhi station", "ndls"],
     supportedModes: ["indian_railways", "metro", "taxi", "auto_rickshaw"],
@@ -856,6 +1002,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 28.5879,
     longitude: 77.2538,
+    passengerAccess: {
+      latitude: 28.5879,
+      longitude: 77.2538,
+      label: "Hazrat Nizamuddin Main Public Entrance",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Ring Road station forecourt",
+    },
     dataSource: "verified_station_index",
     aliases: ["nizamuddin", "hazrat nizamuddin", "h nizamuddin"],
     supportedModes: ["indian_railways", "metro", "taxi", "auto_rickshaw"],
@@ -887,6 +1041,15 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 28.5562,
     longitude: 77.1,
+    passengerAccess: {
+      latitude: 28.5551,
+      longitude: 77.0844,
+      label: "Delhi IGI Terminal 3 Departure Drop-off Ramp",
+      accessType: "terminal_curb",
+      isVerifiedPublicAccess: true,
+      sourceNote:
+        "Public elevated T3 landside ramp (separate from restricted airfield centroid)",
+    },
     dataSource: "verified_station_index",
     aliases: ["delhi airport", "igi airport", "indira gandhi airport", "del t3"],
     supportedModes: ["flight", "metro", "taxi"],
@@ -1133,6 +1296,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 12.9784,
     longitude: 77.5695,
+    passengerAccess: {
+      latitude: 12.9784,
+      longitude: 77.5695,
+      label: "KSR Bengaluru Main Entrance / Majestic Forecourt",
+      accessType: "station_entrance",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public Tank Bund Road entrance",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "ksr bengaluru",
@@ -1174,6 +1345,14 @@ export const DEMO_STATIONS: StationHub[] = [
     country: "India",
     latitude: 13.1986,
     longitude: 77.7066,
+    passengerAccess: {
+      latitude: 13.1986,
+      longitude: 77.7066,
+      label: "Kempegowda Airport Terminal 1 Public Curb & Pickup Lanes",
+      accessType: "terminal_curb",
+      isVerifiedPublicAccess: true,
+      sourceNote: "Public T1 landside curb and KIA Vayu Vajra bus bay",
+    },
     dataSource: "verified_station_index",
     aliases: [
       "bengaluru airport",
@@ -1292,4 +1471,60 @@ export function findStationWithCoordinates(
         s.aliases.some((a) => a.toLowerCase() === clean)
     ) ?? null
   );
+}
+
+/**
+ * Resolves the preferred public road-routing coordinate for a station hub.
+ * Always prefers verified `passengerAccess` pickup/drop-off/entrance coordinates
+ * over geographical/airfield centroids so cars and pedestrians route to real public curbs.
+ */
+export function resolvePassengerAccessPoint(station: StationHub): {
+  latitude: number;
+  longitude: number;
+  label: string;
+  accessType?: import("@/types/journey").PassengerAccessPointType;
+  isVerifiedPublicAccess: boolean;
+  offsetFromCentroidMeters: number;
+} | null {
+  const centroidLat = station.latitude;
+  const centroidLon = station.longitude;
+
+  if (
+    station.passengerAccess &&
+    station.passengerAccess.isVerifiedPublicAccess
+  ) {
+    const access = station.passengerAccess;
+    let offsetMeters = 0;
+    if (typeof centroidLat === "number" && typeof centroidLon === "number") {
+      const toRad = (d: number) => (d * Math.PI) / 180;
+      const dLat = toRad(access.latitude - centroidLat);
+      const dLon = toRad(access.longitude - centroidLon);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(centroidLat)) *
+          Math.cos(toRad(access.latitude)) *
+          Math.sin(dLon / 2) ** 2;
+      offsetMeters = Math.round(6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+    return {
+      latitude: access.latitude,
+      longitude: access.longitude,
+      label: access.label,
+      accessType: access.accessType,
+      isVerifiedPublicAccess: true,
+      offsetFromCentroidMeters: offsetMeters,
+    };
+  }
+
+  if (typeof centroidLat === "number" && typeof centroidLon === "number") {
+    return {
+      latitude: centroidLat,
+      longitude: centroidLon,
+      label: station.name,
+      isVerifiedPublicAccess: false,
+      offsetFromCentroidMeters: 0,
+    };
+  }
+
+  return null;
 }

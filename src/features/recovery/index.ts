@@ -75,6 +75,21 @@ export interface RecoveryEvaluationParams {
   destinationArrivalDeadlineMinutes?: number;
   /** Scheduled stops & commercial boarding rules for Leg 2 when validating intermediate intercepts */
   leg2ScheduledStops?: TrainScheduledStop[];
+  /**
+   * Optional verified road-routing overrides keyed by recovery alternative `id`
+   * (or `<mode>:<fromCode>-><toCode>`). Unconfirmed snap adjustments (> 350 m) are
+   * NEVER silently applied unless `allowUnconfirmedSnap` is explicitly true.
+   */
+  verifiedRoadTransfers?: Record<
+    string,
+    {
+      durationMinutes: number;
+      distanceKm: number;
+      source: string;
+      requiresUserConfirmation?: boolean;
+    }
+  >;
+  allowUnconfirmedSnap?: boolean;
 }
 
 export interface RecoveryEvaluationSummary {
@@ -115,6 +130,8 @@ export function evaluateRecoveryOptions(
     maxExtraBudgetINR,
     destinationArrivalDeadlineMinutes,
     leg2ScheduledStops = OFFICIAL_FOG_MODE_JOURNEY.leg2.scheduledStops ?? [],
+    verifiedRoadTransfers,
+    allowUnconfirmedSnap = false,
   } = params;
 
   const passengers = Math.max(1, Math.round(rawPassengers));
@@ -188,9 +205,27 @@ export function evaluateRecoveryOptions(
       const alternativeTotalGroupCostINR =
         baseJourneyGroupCostINR + totalAdditionalCostINR;
 
+      const roadOverride = verifiedRoadTransfers?.[alt.id];
+      const canApplyRoadOverride =
+        roadOverride &&
+        (!roadOverride.requiresUserConfirmation || allowUnconfirmedSnap) &&
+        alt.modes.some(
+          (m) =>
+            m === "taxi" ||
+            m === "shared_cab" ||
+            m === "auto_rickshaw" ||
+            m === "bus_govt" ||
+            m === "bus_private" ||
+            m === "walking"
+        );
+
+      const effectiveTransferDurationMinutes = canApplyRoadOverride
+        ? Math.max(1, Math.round(roadOverride.durationMinutes))
+        : alt.transferDurationMinutes;
+
       const requiredSwitchDepartureMinutes =
         effectiveAlternativeDepartureMinutes -
-        alt.transferDurationMinutes -
+        effectiveTransferDurationMinutes -
         alt.reportingLeadMinutes;
 
       const transferSlackMinutes =
@@ -427,7 +462,9 @@ export function evaluateRecoveryOptions(
         ).fullLabel,
         transferSlackMinutes,
         timeSavedVsNextBestMinutes: 0,
-        additionalDistanceKm: alt.additionalDistanceKm ?? 0,
+        additionalDistanceKm: canApplyRoadOverride
+          ? roadOverride.distanceKm
+          : (alt.additionalDistanceKm ?? 0),
         transfersCount: alt.transfersCount ?? Math.max(1, alt.modes.length - 1),
         restOpportunityMinutes: alt.restOpportunityMinutes ?? 360,
         reliability: alt.reliability ?? "moderate",
