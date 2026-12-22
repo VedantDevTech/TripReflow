@@ -1,3 +1,7 @@
+import type {
+  ProviderDataProvenance,
+  ProviderDataStatus,
+} from "@/lib/providers/types";
 import type { DataFreshness } from "@/types/journey";
 
 export const OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
@@ -72,6 +76,9 @@ export interface WeatherForecastResponse {
   providerAvailable: boolean;
   cacheStatus: WeatherCacheStatus;
   freshness: DataFreshness;
+  dataStatus?: ProviderDataStatus;
+  coverageLimitations?: string[];
+  provenance?: ProviderDataProvenance;
   forecastTimestampISO: string | null;
   fetchedAtISO: string | null;
   current: CurrentWeatherObservation | null;
@@ -211,6 +218,11 @@ export interface FetchOpenMeteoOptions {
   timeoutMs?: number;
 }
 
+const OPEN_METEO_COVERAGE_LIMITATIONS = [
+  "Forecast horizon is 7 days (up to 16 days max on Open-Meteo); journeys beyond forecast window fall back to seasonal advisories.",
+  "Visibility values reflect gridded meteorological model output rather than trackside railway signal or airport RVR sensors.",
+];
+
 /**
  * Fetches live current, hourly, and 7-day forecast data from Open-Meteo (`https://api.open-meteo.com/v1/forecast`)
  * with coordinate validation, in-flight request deduplication, configurable TTL caching, retry, and honest fallback states.
@@ -237,6 +249,15 @@ export async function fetchOpenMeteoWeather(
       providerAvailable: false,
       cacheStatus: "unavailable",
       freshness: "insufficient",
+      dataStatus: "estimated",
+      coverageLimitations: [coordCheck.reason],
+      provenance: {
+        source: "Open-Meteo Forecast API",
+        lastUpdatedISO: null,
+        freshness: "insufficient",
+        dataStatus: "estimated",
+        coverageLimitations: [coordCheck.reason],
+      },
       forecastTimestampISO: null,
       fetchedAtISO: null,
       current: null,
@@ -257,10 +278,20 @@ export async function fetchOpenMeteoWeather(
   const cached = weatherMemoryCache.get(key);
 
   if (!options.bypassCache && cached && now - cached.storedAtEpochMs < ttlMs) {
+    const fresh = computeWeatherFreshness(cached.data.fetchedAtISO, now);
     return {
       ...cached.data,
       cacheStatus: "cached_fresh",
-      freshness: computeWeatherFreshness(cached.data.fetchedAtISO, now),
+      freshness: fresh,
+      dataStatus: "live",
+      provenance: {
+        source: cached.data.dataSource,
+        lastUpdatedISO: cached.data.fetchedAtISO,
+        freshness: fresh,
+        dataStatus: "live",
+        coverageLimitations:
+          cached.data.coverageLimitations ?? OPEN_METEO_COVERAGE_LIMITATIONS,
+      },
     };
   }
 
@@ -398,15 +429,39 @@ export async function fetchOpenMeteoWeather(
 
     // Serve cached stale data transparently if available instead of failing hard
     if (cached) {
+      const staleFreshness = computeWeatherFreshness(
+        cached.data.fetchedAtISO,
+        Date.now()
+      );
+      const effectiveFreshness =
+        staleFreshness === "live" ? "recent" : staleFreshness;
+      const staleLimitations = [
+        ...OPEN_METEO_COVERAGE_LIMITATIONS,
+        `Upstream refresh failed (${lastErrorCode}); serving last cached forecast from ${cached.data.fetchedAtISO}.`,
+      ];
       return {
         ...cached.data,
         providerAvailable: false,
         cacheStatus: "cached_stale",
-        freshness: computeWeatherFreshness(cached.data.fetchedAtISO),
+        freshness: effectiveFreshness,
+        dataStatus: "estimated",
+        coverageLimitations: staleLimitations,
+        provenance: {
+          source: cached.data.dataSource,
+          lastUpdatedISO: cached.data.fetchedAtISO,
+          freshness: effectiveFreshness,
+          dataStatus: "estimated",
+          coverageLimitations: staleLimitations,
+        },
         errorCode: lastErrorCode,
         errorMessage: `${lastErrorMessage} Showing last cached forecast from ${cached.data.fetchedAtISO}.`,
       };
     }
+
+    const unavailableLimitations = [
+      ...OPEN_METEO_COVERAGE_LIMITATIONS,
+      lastErrorMessage,
+    ];
 
     return {
       ok: false,
@@ -420,6 +475,15 @@ export async function fetchOpenMeteoWeather(
       providerAvailable: false,
       cacheStatus: "unavailable",
       freshness: "insufficient",
+      dataStatus: "estimated",
+      coverageLimitations: unavailableLimitations,
+      provenance: {
+        source: "Open-Meteo Forecast API (https://api.open-meteo.com/v1/forecast)",
+        lastUpdatedISO: null,
+        freshness: "insufficient",
+        dataStatus: "estimated",
+        coverageLimitations: unavailableLimitations,
+      },
       forecastTimestampISO: null,
       fetchedAtISO: null,
       current: null,
@@ -548,6 +612,15 @@ function normalizeOpenMeteoPayload(params: {
     providerAvailable: true,
     cacheStatus: "live",
     freshness: "live",
+    dataStatus: "live",
+    coverageLimitations: OPEN_METEO_COVERAGE_LIMITATIONS,
+    provenance: {
+      source: "Open-Meteo Forecast API (https://api.open-meteo.com/v1/forecast)",
+      lastUpdatedISO: fetchedAtISO,
+      freshness: "live",
+      dataStatus: "live",
+      coverageLimitations: OPEN_METEO_COVERAGE_LIMITATIONS,
+    },
     forecastTimestampISO: current?.observedAtISO ?? hourly[0]?.timeISO ?? null,
     fetchedAtISO,
     current,

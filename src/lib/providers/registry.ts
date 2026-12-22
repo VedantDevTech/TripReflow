@@ -1,8 +1,4 @@
 import {
-  buildSchematicArcPositions,
-  computeHaversineKm,
-} from "@/components/maps/map-types";
-import {
   searchIndexedGeoLocations,
   searchLocationsWithOpenMeteoGeocoding,
   type StructuredGeoLocation,
@@ -11,6 +7,7 @@ import {
   fetchOpenMeteoWeather,
   type WeatherForecastResponse,
 } from "@/lib/providers/open-meteo-weather";
+import { fetchRoadOrWalkingGeometry } from "@/lib/providers/road-routing";
 import type {
   AuthorizationRequirement,
   BaseDomainProvider,
@@ -147,12 +144,22 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
       const filtered = locationCategoryFilter
         ? all.filter((l) => locationCategoryFilter.includes(l.category))
         : all;
+      const nowISO = new Date().toISOString();
       return {
         status: "ok",
         providerId,
         sourceLabel: "TripReflow Verified Station Index",
         isLive: false,
-        fetchedAtISO: new Date().toISOString(),
+        fetchedAtISO: nowISO,
+        provenance: {
+          source: "TripReflow Verified Station Index",
+          lastUpdatedISO: nowISO,
+          freshness: "recent",
+          dataStatus: "scheduled",
+          coverageLimitations: [
+            `Live ${displayName} feed requires authorized credentials (${requiredEnvVars.join(", ")}).`,
+          ],
+        },
         data: filtered,
       };
     },
@@ -186,31 +193,26 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
           `${displayName} does not expose turn-by-turn track/road geometry.`
         );
       }
+      if (domain === "walking_and_road_routing") {
+        const roadRes = await fetchRoadOrWalkingGeometry({
+          fromLat,
+          fromLon,
+          toLat,
+          toLon,
+          profile: "driving",
+        });
+        return {
+          status: "ok",
+          providerId,
+          sourceLabel: roadRes.provenance.source,
+          isLive: roadRes.provenance.dataStatus === "live",
+          fetchedAtISO:
+            roadRes.provenance.lastUpdatedISO ?? new Date().toISOString(),
+          provenance: roadRes.provenance,
+          data: roadRes.geometry,
+        };
+      }
       if (!isEnvConfigured(requiredEnvVars)) {
-        // Return explicit schematic fallback geometry if road routing key is absent
-        if (domain === "walking_and_road_routing") {
-          const distKm = computeHaversineKm(fromLat, fromLon, toLat, toLon);
-          const estWalkMinutes = Math.max(2, Math.round((distKm * 1.25) / 0.08));
-          return {
-            status: "ok",
-            providerId,
-            sourceLabel: "Schematic Geodesic Estimate (Road Routing Key Pending)",
-            isLive: false,
-            fetchedAtISO: new Date().toISOString(),
-            data: {
-              geometryType: "schematic_station_arc",
-              coordinatesLatLon: buildSchematicArcPositions({
-                fromLat,
-                fromLon,
-                toLat,
-                toLon,
-                curveOffset: 0.04,
-              }),
-              distanceKm: Number(distKm.toFixed(2)),
-              durationMinutes: estWalkMinutes,
-            },
-          };
-        }
         return guardCapability<StandardizedRouteGeometry>("getRouteGeometry");
       }
       return guardCapability<StandardizedRouteGeometry>("getRouteGeometry");
@@ -447,6 +449,7 @@ export const openMeteoWeatherProvider: WeatherDomainProvider = {
       sourceLabel: res.dataSource,
       isLive: res.cacheStatus === "live" || res.cacheStatus === "cached_fresh",
       fetchedAtISO: res.fetchedAtISO ?? new Date().toISOString(),
+      provenance: res.provenance,
       data: res,
     };
   },
@@ -544,11 +547,11 @@ export const openMeteoGeocodingProvider: GeocodingDomainProvider = {
     return {
       status: "ok",
       providerId: "indexed-and-open-meteo-geocoder",
-      sourceLabel: merged.providerAvailable
-        ? "Verified Station Index + Open-Meteo Geocoding"
-        : "Verified Station Index (Offline Fallback)",
+      sourceLabel: merged.provenance.source,
       isLive: merged.providerAvailable,
-      fetchedAtISO: new Date().toISOString(),
+      fetchedAtISO:
+        merged.provenance.lastUpdatedISO ?? new Date().toISOString(),
+      provenance: merged.provenance,
       data: [...merged.indexedResults, ...merged.geocodedCities],
     };
   },

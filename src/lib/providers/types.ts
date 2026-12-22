@@ -9,6 +9,20 @@ import type {
   WeatherCondition,
 } from "@/types/journey";
 
+export type ProviderDataStatus =
+  | "live"
+  | "scheduled"
+  | "estimated"
+  | "simulated";
+
+export interface ProviderDataProvenance {
+  source: string;
+  lastUpdatedISO: string | null;
+  freshness: DataFreshness;
+  dataStatus: ProviderDataStatus;
+  coverageLimitations: string[];
+}
+
 /**
  * Standardized outcome envelope for all external transportation, routing, weather,
  * and geocoding providers. Never invents endpoints or scrapes restricted portals.
@@ -20,6 +34,7 @@ export type ProviderOperationResult<T> =
       sourceLabel: string;
       isLive: boolean;
       fetchedAtISO: string;
+      provenance?: ProviderDataProvenance;
       data: T;
     }
   | {

@@ -1176,14 +1176,32 @@ function assignMultiObjectiveWinners(
   return winners;
 }
 
+function computeMaxTransferWaitMinutes(route: EvaluatedCandidateRoute): number {
+  if (route.legSchedules.length < 2) return 0;
+  let maxWait = 0;
+  for (let i = 1; i < route.legSchedules.length; i += 1) {
+    const gap = Math.max(
+      0,
+      route.legSchedules[i]!.departureOffsetMinutes -
+        route.legSchedules[i - 1]!.arrivalOffsetMinutes
+    );
+    if (gap > maxWait) maxWait = gap;
+  }
+  return maxWait;
+}
+
 function computeBalancedScore(route: EvaluatedCandidateRoute): number {
   const reliabilityBonus =
     route.reliability === "high" ? -60 : route.reliability === "moderate" ? 0 : 75;
+  const maxWait = computeMaxTransferWaitMinutes(route);
+  // Penalize impractical layovers (> 3 hours) so concise transfers & direct routes rank ahead
+  const longWaitPenalty = maxWait > 180 ? (maxWait - 180) * 0.45 : 0;
   return (
     route.totalDurationMinutes * 0.55 +
     route.averageCostPerPassengerINR * 0.08 +
     route.transferCount * 45 +
-    reliabilityBonus
+    reliabilityBonus +
+    longWaitPenalty
   );
 }
 

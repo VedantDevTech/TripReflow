@@ -1,6 +1,7 @@
 import { DEMO_STATIONS } from "@/data/demo/stations";
 import { suggestLocations } from "@/features/routing/route-engine";
 import { validateGeographicCoordinates } from "@/lib/providers/open-meteo-weather";
+import type { ProviderDataProvenance } from "@/lib/providers/types";
 import type {
   LocationCategory,
   LocationDataSource,
@@ -138,16 +139,27 @@ export async function searchLocationsWithOpenMeteoGeocoding(params: {
   indexedResults: StructuredGeoLocation[];
   geocodedCities: StructuredGeoLocation[];
   providerAvailable: boolean;
+  provenance: ProviderDataProvenance;
 }> {
   const rawQuery = params.query.trim();
   const limit = Math.min(15, Math.max(1, params.limit ?? 8));
   const indexedResults = searchIndexedGeoLocations(rawQuery, limit);
+  const nowISO = new Date().toISOString();
 
   if (rawQuery.length < 2) {
     return {
       indexedResults,
       geocodedCities: [],
       providerAvailable: true,
+      provenance: {
+        source: "TripReflow Verified Station Index",
+        lastUpdatedISO: nowISO,
+        freshness: "live",
+        dataStatus: "scheduled",
+        coverageLimitations: [
+          "Queries shorter than 2 characters search local verified stations only.",
+        ],
+      },
     };
   }
 
@@ -159,6 +171,15 @@ export async function searchLocationsWithOpenMeteoGeocoding(params: {
       indexedResults,
       geocodedCities: cached.results,
       providerAvailable: true,
+      provenance: {
+        source: "TripReflow Verified Station Index + Open-Meteo Geocoding API",
+        lastUpdatedISO: new Date(cached.storedAt).toISOString(),
+        freshness: "live",
+        dataStatus: "live",
+        coverageLimitations: [
+          "Open-Meteo geocoding resolves cities and airports; transit timetable search requires verified corridor coverage.",
+        ],
+      },
     };
   }
 
@@ -169,6 +190,15 @@ export async function searchLocationsWithOpenMeteoGeocoding(params: {
       indexedResults,
       geocodedCities: deduped,
       providerAvailable: true,
+      provenance: {
+        source: "TripReflow Verified Station Index + Open-Meteo Geocoding API",
+        lastUpdatedISO: nowISO,
+        freshness: "live",
+        dataStatus: "live",
+        coverageLimitations: [
+          "Open-Meteo geocoding resolves cities and airports; transit timetable search requires verified corridor coverage.",
+        ],
+      },
     };
   }
 
@@ -263,6 +293,26 @@ export async function searchLocationsWithOpenMeteoGeocoding(params: {
       indexedResults,
       geocodedCities: outcome.items,
       providerAvailable: outcome.available,
+      provenance: outcome.available
+        ? {
+            source:
+              "TripReflow Verified Station Index + Open-Meteo Geocoding API",
+            lastUpdatedISO: new Date().toISOString(),
+            freshness: "live",
+            dataStatus: "live",
+            coverageLimitations: [
+              "Open-Meteo geocoding resolves cities and airports worldwide; intercity schedule search covers verified Indian corridors.",
+            ],
+          }
+        : {
+            source: "TripReflow Verified Station Index (Offline Fallback)",
+            lastUpdatedISO: new Date().toISOString(),
+            freshness: "recent",
+            dataStatus: "scheduled",
+            coverageLimitations: [
+              "External Open-Meteo geocoding was unreachable; showing verified local station index matches only.",
+            ],
+          },
     };
   } finally {
     inFlightGeocode.delete(cacheKey);

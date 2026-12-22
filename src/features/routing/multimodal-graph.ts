@@ -1473,7 +1473,36 @@ function convertStateToCandidateRoute(params: {
 }): CandidateRoute {
   const { state, nodes, originHub, destinationHub, badge, objective } = params;
 
-  const legs: JourneyLeg[] = state.traversedEdges.map((step, idx) => {
+  // When a route starts with a local on-demand / headway first-mile feeder (auto/cab/walk/metro)
+  // connecting into a fixed-timetable intercity leg, schedule the first-mile departure just-in-time
+  // instead of departing hours early and waiting unnecessarily at the curb!
+  const adjustedSteps = state.traversedEdges.map((step) => ({ ...step }));
+  for (let i = 0; i < adjustedSteps.length - 1; i += 1) {
+    const curr = adjustedSteps[i]!;
+    const next = adjustedSteps[i + 1]!;
+    const isFlexibleLocalFeeder =
+      (curr.edge.scheduleKind === "on_demand" ||
+        (curr.edge.scheduleKind === "frequency_headway" &&
+          curr.edge.durationMinutes <= 45)) &&
+      next.edge.scheduleKind === "fixed_timetable";
+
+    if (isFlexibleLocalFeeder && i === 0) {
+      const targetBuffer = computeRequiredTransferMinutes({
+        isFirstLeg: false,
+        prevEdge: curr.edge,
+        nextEdge: next.edge,
+      });
+      const waitGap = next.depOffset - curr.arrOffset;
+      if (waitGap > targetBuffer + 15) {
+        const shift = waitGap - targetBuffer;
+        // Shift just-in-time so passenger leaves home/station shortly before intercity boarding
+        curr.depOffset += shift;
+        curr.arrOffset += shift;
+      }
+    }
+  }
+
+  const legs: JourneyLeg[] = adjustedSteps.map((step, idx) => {
     const fromNode = nodes.get(step.edge.fromNodeId)!;
     const toNode = nodes.get(step.edge.toNodeId)!;
     return {
@@ -1497,8 +1526,21 @@ function convertStateToCandidateRoute(params: {
     };
   });
 
-  const firstEdge = state.traversedEdges[0]!;
-  const lastEdge = state.traversedEdges[state.traversedEdges.length - 1]!;
+  const firstEdge = adjustedSteps[0]!;
+  const lastEdge = adjustedSteps[adjustedSteps.length - 1]!;
+
+  // Recompute true inter-leg transfer gaps after just-in-time first-mile alignment
+  const transferGaps: number[] = [];
+  for (let i = 1; i < adjustedSteps.length; i += 1) {
+    transferGaps.push(
+      Math.max(0, adjustedSteps[i]!.depOffset - adjustedSteps[i - 1]!.arrOffset)
+    );
+  }
+  const maxTransferWaitMinutes =
+    transferGaps.length > 0 ? Math.max(...transferGaps) : 0;
+  const computedMinMargin =
+    transferGaps.length > 0 ? Math.min(...transferGaps) : 0;
+  const hasLongLayover = maxTransferWaitMinutes > 180;
 
   const intermediateCities = state.visitedCities
     .slice(1, -1)
@@ -1536,9 +1578,12 @@ function convertStateToCandidateRoute(params: {
         ? "moderate"
         : "variable";
 
-  const minMargin = Number.isFinite(state.minTransferMarginMinutes)
-    ? state.minTransferMarginMinutes
-    : 0;
+  const minMargin = computedMinMargin;
+
+  const waitLabel =
+    maxTransferWaitMinutes >= 60
+      ? `${Math.floor(maxTransferWaitMinutes / 60)}h ${maxTransferWaitMinutes % 60}m`
+      : `${maxTransferWaitMinutes}m`;
 
   const prefMap: Partial<Record<RouteObjectiveCategory, TravelPreference>> = {
     recommended: "best_overall",
@@ -1561,9 +1606,15 @@ function convertStateToCandidateRoute(params: {
     viaSummary:
       legs.length === 1
         ? `Direct ${MODE_SHORT_NAMES[legs[0]!.mode]} Corridor`
-        : intermediateCities.length > 0
-          ? `Connected via ${intermediateCities.join(" & ")} (${minMargin}m min transfer buffer)`
-          : `Door-to-door via ${intermediateNodeCodes.join(" → ")}`,
+        : hasLongLayover
+          ? `Connected via ${
+              intermediateCities.length > 0
+                ? intermediateCities.join(" & ")
+                : intermediateNodeCodes.join(" → ")
+            } (${waitLabel} layover wait)`
+          : intermediateCities.length > 0
+            ? `Connected via ${intermediateCities.join(" & ")} (${minMargin}m transfer)`
+            : `Door-to-door via ${intermediateNodeCodes.join(" → ")} (${minMargin}m transfer)`,
     intermediateHubs: Array.from(
       new Set([...intermediateCities, ...intermediateNodeCodes])
     ),
@@ -1581,9 +1632,14 @@ function convertStateToCandidateRoute(params: {
     reliabilityReason:
       legs.length === 1
         ? "Single-seat corridor with zero transfer dependencies."
-        : `Time-dependent multimodal connection with ${minMargin}m minimum transfer margin across ${legs.length} segments.`,
+        : hasLongLayover
+          ? `Includes an extended ${waitLabel} station/hub wait between connections. Consider a later departure or direct option if available.`
+          : `Connected journey across ${legs.length} segments with a ${minMargin}m transfer buffer.`,
     recommendedFor: mappedPref ? [mappedPref] : ["best_overall"],
-    recommendedBadge: badge,
+    recommendedBadge:
+      hasLongLayover && badge === "Recommended Balanced Route"
+        ? "Overnight / Long Layover Option"
+        : badge,
     estimatedEmissionsKgCo2: state.emissionsKgCo2,
     isIllustrativeDemo: true,
   };

@@ -69,6 +69,22 @@ describe("P1 Time-Dependent Multimodal Graph Router & Missed Connection Intellig
     expect(puneBengaluru.status).toBe("matched");
     expect(puneBengaluru.routes.length).toBeGreaterThanOrEqual(3);
 
+    // Ensure first-mile on-demand feeder does NOT leave at 6:30 AM and sit 712m at Wakad Bus Hub!
+    for (const r of puneBengaluru.routes) {
+      for (let i = 1; i < r.legSchedules.length; i += 1) {
+        const prev = r.legSchedules[i - 1]!;
+        const curr = r.legSchedules[i]!;
+        const waitGap = curr.departureOffsetMinutes - prev.arrivalOffsetMinutes;
+        if (
+          i === 1 &&
+          (prev.leg.mode === "taxi" || prev.leg.mode === "auto_rickshaw")
+        ) {
+          expect(waitGap).toBeLessThanOrEqual(45);
+        }
+      }
+      expect(r.minimumTransferMarginMinutes).toBeLessThan(300);
+    }
+
     const modesUsed = new Set(
       puneBengaluru.routes.flatMap((r) => r.legs.map((l) => l.mode))
     );
