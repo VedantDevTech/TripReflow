@@ -417,8 +417,9 @@ export async function sealTemporarySessionAccountState(
     REMEMBER_ME_SECONDS
   );
 
+  const nameValueBytes = utf8ByteLength(`${TEMP_PROFILE_COOKIE_NAME}=${token}`);
   const cookieValueBytes = utf8ByteLength(token);
-  if (cookieValueBytes > MAX_SAFE_COOKIE_VALUE_BYTES) {
+  if (nameValueBytes > MAX_SAFE_COOKIE_VALUE_BYTES) {
     logAuthDiagnostic({
       event: "temp_profile_cookie_oversized",
       runtime: "node",
@@ -429,7 +430,7 @@ export async function sealTemporarySessionAccountState(
       failureCategory: "temp_profile_oversized",
     });
     throw new Error(
-      `Temporary profile cookie (${cookieValueBytes} bytes) exceeded safe browser limit (${MAX_SAFE_COOKIE_VALUE_BYTES} bytes).`
+      `Temporary profile cookie name+value (${nameValueBytes} bytes) exceeded safe browser limit (${MAX_SAFE_COOKIE_VALUE_BYTES} bytes).`
     );
   }
 
@@ -474,7 +475,8 @@ export function applyTempProfileCookieToResponse(
 }
 
 /**
- * Encrypts short-lived OAuth PKCE & state cookie for `/api/auth/callback/cognito`.
+ * Encrypts short-lived OAuth PKCE & state cookie for `/api/auth/callback/cognito`,
+ * clamping `nextPath` so oversized query strings can never bloat the cookie.
  */
 export async function sealOAuthStateCookie(payload: {
   state: string;
@@ -483,11 +485,24 @@ export async function sealOAuthStateCookie(payload: {
   rememberMe: boolean;
 }): Promise<string> {
   const config = getServerAuthConfig();
+  const safeNextPath =
+    payload.nextPath.length <= 256 ? payload.nextPath : "/dashboard";
   const { token } = await encryptWebCryptoPayload(
-    payload,
+    {
+      state: payload.state,
+      codeVerifier: payload.codeVerifier,
+      nextPath: safeNextPath,
+      rememberMe: payload.rememberMe,
+    },
     config.sessionSecret,
     600
   );
+  const nameValueBytes = utf8ByteLength(`${OAUTH_PKCE_COOKIE_NAME}=${token}`);
+  if (nameValueBytes > MAX_SAFE_COOKIE_VALUE_BYTES) {
+    throw new Error(
+      `OAuth PKCE cookie name+value (${nameValueBytes} bytes) exceeded safe browser limit.`
+    );
+  }
   return token;
 }
 

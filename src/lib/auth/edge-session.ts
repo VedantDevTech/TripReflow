@@ -1,5 +1,5 @@
 import {
-  MAX_SAFE_COOKIE_VALUE_BYTES,
+  MAX_SAFE_SESSION_COOKIE_BYTES,
   classifySecretLength,
   utf8ByteLength,
   type AuthFailureCategory,
@@ -305,7 +305,7 @@ export function buildCompactSessionClaims(params: {
 }
 
 /**
- * Validates and encrypts compact session claims, enforcing `MAX_SAFE_COOKIE_VALUE_BYTES` (3500 bytes).
+ * Validates and encrypts compact session claims, enforcing `MAX_SAFE_SESSION_COOKIE_BYTES` (2048 bytes combined `name=value`).
  */
 export async function sealCompactSessionCookieValue(params: {
   sid: string;
@@ -318,7 +318,7 @@ export async function sealCompactSessionCookieValue(params: {
   rememberMe: boolean;
   secret: string;
   ttlSeconds: number;
-}): Promise<{ token: string; cookieValueBytes: number; expiresAtEpochSeconds: number }> {
+}): Promise<{ token: string; cookieValueBytes: number; nameValueBytes: number; expiresAtEpochSeconds: number }> {
   const claims = buildCompactSessionClaims(params);
   const { token, expiresAtEpochSeconds } = await encryptWebCryptoPayload(
     claims,
@@ -326,12 +326,13 @@ export async function sealCompactSessionCookieValue(params: {
     params.ttlSeconds
   );
   const cookieValueBytes = utf8ByteLength(token);
-  if (cookieValueBytes > MAX_SAFE_COOKIE_VALUE_BYTES) {
+  const nameValueBytes = utf8ByteLength(`${SESSION_COOKIE_NAME}=${token}`);
+  if (nameValueBytes > MAX_SAFE_SESSION_COOKIE_BYTES) {
     throw new Error(
-      `Session cookie value (${cookieValueBytes} bytes) exceeded safe browser limit (${MAX_SAFE_COOKIE_VALUE_BYTES} bytes).`
+      `Session cookie name+value (${nameValueBytes} bytes) exceeded safe 2KB ceiling (${MAX_SAFE_SESSION_COOKIE_BYTES} bytes).`
     );
   }
-  return { token, cookieValueBytes, expiresAtEpochSeconds };
+  return { token, cookieValueBytes, nameValueBytes, expiresAtEpochSeconds };
 }
 
 /**

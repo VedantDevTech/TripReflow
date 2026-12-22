@@ -7,9 +7,11 @@
  * - Reports ONLY non-sensitive metadata: byte lengths, runtime, boolean flags, and failure categories
  */
 
-/** Hard conservative ceiling well below browsers' 4096-byte RFC 6265 per-cookie limit */
+/** Strict ceiling for the primary `tripreflow_session` cookie (`name=value` bytes) */
+export const MAX_SAFE_SESSION_COOKIE_BYTES = 2048;
+/** Hard conservative ceiling well below browsers' 4096-byte RFC 6265 per-cookie limit (`name=value` bytes) */
 export const MAX_SAFE_COOKIE_VALUE_BYTES = 3500;
-/** RFC 6265 minimum guaranteed total cookie size in modern browsers */
+/** RFC 6265 minimum guaranteed total cookie size (`name + value`) in modern browsers */
 export const BROWSER_HARD_COOKIE_LIMIT_BYTES = 4096;
 
 export type AuthFailureCategory =

@@ -40,10 +40,12 @@ import * as sessionModule from "@/lib/auth/session";
 import {
   BROWSER_HARD_COOKIE_LIMIT_BYTES,
   MAX_SAFE_COOKIE_VALUE_BYTES,
+  MAX_SAFE_SESSION_COOKIE_BYTES,
   utf8ByteLength,
 } from "@/lib/auth/diagnostics";
 import {
   decryptWebCryptoPayload,
+  encryptWebCryptoPayload,
   unsealSessionTokenEdgeDetailed,
 } from "@/lib/auth/edge-session";
 import { generateCsrfToken } from "@/lib/auth/security";
@@ -133,15 +135,15 @@ describe("P0 Urgent Regression: Production Google OAuth Redirect Loop & Oversize
     const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    // Realistic production Cognito Google-federated tokens (combined > 5,000 bytes!)
-    const hugeAccessToken = makeRealisticCognitoJwt(1400, "access");
+    // Realistic oversized production Cognito Google-federated tokens (combined > 8,000 bytes!)
+    const hugeAccessToken = makeRealisticCognitoJwt(2800, "access");
     const hugeRefreshToken = `eyJjdHkiOiJKV1QiLCJlbmMiOiJBMjU2R0NNIiwiYWxnIjoiUlNBLU9BRVAifQ.${"R".repeat(
-      2600
+      4600
     )}`;
-    const hugeIdToken = makeRealisticCognitoJwt(1200, "id");
+    const hugeIdToken = makeRealisticCognitoJwt(2200, "id");
 
     expect(hugeAccessToken.length + hugeRefreshToken.length).toBeGreaterThan(
-      4500
+      8000
     );
 
     // -------------------------------------------------------------------------
@@ -167,6 +169,12 @@ describe("P0 Urgent Regression: Production Google OAuth Redirect Loop & Oversize
     );
     const state = authorizeUrl.searchParams.get("state")!;
     expect(state).toBeTruthy();
+
+    const pkceCookieVal = cookieJar.get(sessionModule.OAUTH_PKCE_COOKIE_NAME)!;
+    const pkceNameValBytes = utf8ByteLength(
+      `${sessionModule.OAUTH_PKCE_COOKIE_NAME}=${pkceCookieVal}`
+    );
+    expect(pkceNameValBytes).toBeLessThan(MAX_SAFE_SESSION_COOKIE_BYTES);
 
     const pkceSetCookie = oauthStartRes.headers.get("set-cookie") ?? "";
     expect(pkceSetCookie).toContain("HttpOnly");
@@ -216,10 +224,25 @@ describe("P0 Urgent Regression: Production Google OAuth Redirect Loop & Oversize
     expect(sessionCookieValue).toBeTruthy();
 
     const valueBytes = utf8ByteLength(sessionCookieValue);
-    // MUST stay dramatically below both our 3500B guard and RFC 6265 4096B hard limit!
-    expect(valueBytes).toBeLessThan(600);
-    expect(valueBytes).toBeLessThan(MAX_SAFE_COOKIE_VALUE_BYTES);
-    expect(valueBytes).toBeLessThan(BROWSER_HARD_COOKIE_LIMIT_BYTES);
+    const nameValueBytes = utf8ByteLength(
+      `${sessionModule.SESSION_COOKIE_NAME}=${sessionCookieValue}`
+    );
+    const fullHeaderBytes = utf8ByteLength(
+      `Set-Cookie: ${callbackRes.headers.get("set-cookie") ?? ""}`
+    );
+
+    // MUST stay dramatically below 2KB, 3500B, and RFC 6265 4096B hard limit!
+    expect(nameValueBytes).toBeLessThan(600);
+    expect(nameValueBytes).toBeLessThan(MAX_SAFE_SESSION_COOKIE_BYTES);
+    expect(nameValueBytes).toBeLessThan(MAX_SAFE_COOKIE_VALUE_BYTES);
+    expect(nameValueBytes).toBeLessThan(BROWSER_HARD_COOKIE_LIMIT_BYTES);
+    expect(valueBytes).toBeLessThan(500);
+    // Print safe non-secret measurements for CI/audit visibility
+    process.stdout.write(
+      `[measured-cookies] pkce_name_val=${pkceNameValBytes}B session_val=${valueBytes}B session_name_val=${nameValueBytes}B set_cookie_header=${fullHeaderBytes}B raw_tokens=${
+        hugeAccessToken.length + hugeRefreshToken.length
+      }B\n`
+    );
 
     // Check raw Set-Cookie security attributes & total header size
     const setCookieAll = callbackRes.headers.get("set-cookie") ?? "";
@@ -332,12 +355,16 @@ describe("P0 Urgent Regression: Production Google OAuth Redirect Loop & Oversize
     syncResponseCookies(prefsRes);
     expect(prefsRes.status).toBe(200);
 
-    // Temporary profile cookie must also remain well below 4096 bytes
+    // Temporary profile cookie must also remain well below 2KB combined name=value
     const tempProfileCookie = cookieJar.get(
       sessionModule.TEMP_PROFILE_COOKIE_NAME
     )!;
-    expect(utf8ByteLength(tempProfileCookie)).toBeLessThan(
-      MAX_SAFE_COOKIE_VALUE_BYTES
+    const tempNameValBytes = utf8ByteLength(
+      `${sessionModule.TEMP_PROFILE_COOKIE_NAME}=${tempProfileCookie}`
+    );
+    expect(tempNameValBytes).toBeLessThan(MAX_SAFE_SESSION_COOKIE_BYTES);
+    process.stdout.write(
+      `[measured-cookies] temp_profile_name_val=${tempNameValBytes}B\n`
     );
 
     // -------------------------------------------------------------------------
@@ -478,5 +505,45 @@ describe("P0 Urgent Regression: Production Google OAuth Redirect Loop & Oversize
       expect(wrongKey.reason).toBe("decrypt_failed");
       expect(wrongKey.cookieValueBytes).toBe(created.cookieValueBytes);
     }
+
+    // Expired session cookie must be rejected by both Edge Middleware and Node helper
+    const { token: expiredToken } = await encryptWebCryptoPayload(
+      { v: 2, sid: "expired-sid", sub: "expired-sub", em: "e@example.com" },
+      TEST_SECRET,
+      -60
+    );
+    const expiredCheck = await unsealSessionTokenEdgeDetailed(
+      expiredToken,
+      TEST_SECRET
+    );
+    expect(expiredCheck.ok).toBe(false);
+    if (!expiredCheck.ok) {
+      expect(expiredCheck.reason).toBe("expired");
+    }
+    const expiredMwRes = await middleware(
+      new NextRequest("http://127.0.0.1:3001/dashboard", {
+        headers: {
+          host: "127.0.0.1:3001",
+          "x-forwarded-host": "tripreflow.vedantai.me",
+          "x-forwarded-proto": "https",
+          cookie: `tripreflow_session=${expiredToken}`,
+        },
+      })
+    );
+    expect(expiredMwRes.status).toBe(307);
+    expect(expiredMwRes.headers.get("location")).toBe(
+      "https://tripreflow.vedantai.me/login?next=%2Fdashboard"
+    );
+
+    // Oversized ?next= parameter must be clamped inside PKCE cookie so it stays compact
+    const giantNextPkce = await sessionModule.sealOAuthStateCookie({
+      state: "state-with-long-next-1234567890",
+      codeVerifier: "pkce-verifier-with-high-entropy-1234567890",
+      nextPath: `/dashboard?q=${"a".repeat(2500)}`,
+      rememberMe: false,
+    });
+    expect(
+      utf8ByteLength(`${sessionModule.OAUTH_PKCE_COOKIE_NAME}=${giantNextPkce}`)
+    ).toBeLessThan(600);
   });
 });
