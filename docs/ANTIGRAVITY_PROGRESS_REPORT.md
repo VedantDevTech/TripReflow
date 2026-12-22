@@ -1,11 +1,51 @@
 # TripReflow — Antigravity Engineering, Functional Verification & Security Audit Report
 
 - **Project:** TripReflow (`https://github.com/VedantDevTech/TripReflow`)
-- **Live Production Platform:** `https://tripreflow.vedantai.me` (`200 OK` — Operational on AWS EC2 `t3.small`, Ubuntu Linux, Nginx, PM2, HTTPS)
+- **Active Feature Branch:** `development/production-completion` *(based on `main` after `31592ab`; `main` and live EC2 untouched)*
+- **Live Production Platform:** `https://tripreflow.vedantai.me` (`200 OK` — Operational on AWS EC2 `t3.small`, Ubuntu Linux, Nginx, PM2, HTTPS; last confirmed production commit `66afd24`)
 - **Live Interactive Guest Demo:** `https://tripreflow.vedantai.me/demo` (`200 OK` — Zero-login workspace)
 - **Live Health Endpoint:** `https://tripreflow.vedantai.me/api/health` (`{"application":"TripReflow","status":"operational","version":"0.3.0",...}`)
-- **Latest Urgent Incident Fix (2026-12-22):** P0 Production Google OAuth Redirect Loop (`/api/auth/callback/cognito` → `/onboarding` → `/login`)
-- **Audit Scope:** Production Readiness, Auth Cookie Architecture, Functional Verification, Mathematical Consistency, Data Integrity & Security Hardening
+- **Verified Production Cloud Persistence:** Amazon Cognito + Google OAuth + compact opaque `tripreflow_session` cookie (`377 B` value / `396 B` `name=value`) + Amazon DynamoDB production table (`{"configured": true, "storageMode": "dynamodb"}` confirmed on `/api/account/profile`)
+- **Phase 1 Production Completion Milestones (`development/production-completion`):**
+  - `c6b73fd` — Routing fixes (backward-scheduled first-mile `712m` wait elimination + layover scoring), live keyless road routing (`/api/road-route`), GTFS static parser, provider provenance & complete `docs/API_REQUIREMENTS.md`
+  - `394b023` — Full DynamoDB CRUD across all 9 `/api/account/*` endpoints, internal DB key stripping (`src/lib/db/sanitize.ts`), typed CSRF-aware browser API client (`src/lib/account/client.ts`)
+  - `6e2b9d9` — Complete frontend↔DynamoDB workspaces (`PlanJourneyWorkspace`, `MyJourneysWorkspace`, `ExpensesWorkspace`, `EmergencyContactsPanel`, `SettingsView`, `NotificationsWorkspace`, Personalized `DashboardHome` w/ live home city weather), sidebar truncation fix, **DynamoDB `PutCommand` key-spread hardening** (`src/lib/db/dynamodb-repository.ts`), and `tests/phase1-production-persistence.test.ts`
+- **Audit Scope:** Production Data Persistence, Lifecycle CRUD, Security/Sanitization, Routing Rank Quality, UI/UX Polish, Local vs. AWS Verification & API Readiness
+
+---
+
+## 0A. Phase 1 Production Completion Status (`development/production-completion`)
+
+### Feature-by-Feature Implementation & DynamoDB Integration Matrix
+
+| Frontend Module / Endpoint | Backend API | DynamoDB Persistence | Status |
+|---|---|---|---|
+| **User Profile & Onboarding** (`SettingsView`, `OnboardingWizard`) | `GET/POST/PATCH /api/account/profile` | `USER#<sub>` / `PROFILE` | **Complete & Wired** (no silent default overwrites; temp session banner hidden when `dynamoConfigured === true`) |
+| **Travel Preferences** (`SettingsView`, `OnboardingWizard`) | `GET/PUT /api/account/preferences` | `USER#<sub>` / `PREFERENCES` | **Complete & Wired** (includes `defaultTravelClass` & `defaultBudgetINR`) |
+| **Journey Lifecycle** (`PlanJourneyWorkspace`, `MyJourneysWorkspace`) | `GET/POST/PATCH/DELETE /api/account/journeys` | `USER#<sub>` / `JOURNEY#<id>` + `#SEG#` + `GSI1` | **Complete & Wired** (save w/ `idempotencyKey`, edit/rename/notes/cost/deadline, duplicate, status tabs: `All`, `Upcoming`, `Active`, `Saved`, `Disrupted`, `Completed`, cascading delete w/ confirmation) |
+| **Saved Recovery Alternatives** (`MyJourneysWorkspace`, `/api/account/recoveries`) | `GET/POST/DELETE /api/account/recoveries` | `USER#<sub>` / `JOURNEY#<jId>#REC#<altId>` | **Complete & Wired** (backend CRUD + sanitized frontend display; live recovery save triggers ready) |
+| **Favourites (Stations, Airports, Destinations & Routes)** (`PlanJourneyWorkspace`, `DashboardHome`) | `GET/POST/DELETE /api/account/favourites` | `USER#<sub>` / `FAVDEST#<locationId>` | **Complete & Wired** (star origin/destination/route directly from Plan Journey + quick-pick chips) |
+| **Recent Search History** (`PlanJourneyWorkspace`, `DashboardHome`) | `GET/POST/DELETE /api/account/searches` | `USER#<sub>` / `SEARCH#<ts>#<id>` (90d TTL) | **Complete & Wired** (record, repeat, delete individual, clear all) |
+| **Travel Expenses** (`ExpensesWorkspace`, `DashboardHome`) | `GET/POST/PATCH/DELETE /api/account/expenses` | `USER#<sub>` / `EXPENSE#<date>#<id>` | **Complete & Wired** (all 8+ categories: rail, flight, bus, metro, local_cab_auto, accommodation, food, miscellaneous + recovery_delta; edit/delete across dates; journey-wise breakdown; estimated vs. actual; budget remaining & overspend alert; Recharts category chart; formula-safe CSV export) |
+| **Notifications** (`NotificationsWorkspace`, `DashboardHome`) | `GET/POST/PATCH /api/account/notifications` | `USER#<sub>` / `NOTIF_PREFS` & `NOTIF#<ts>#<id>` | **Complete & Wired** (in-app mark read / mark all read; SMS push requires Amazon SNS setup) |
+| **Emergency Contacts** (`EmergencyContactsPanel` in `SettingsView`) | `GET/POST/DELETE /api/account/emergency-contacts` | `USER#<sub>` / `EMERGENCY_CONTACT#<id>` | **Complete & Wired** (explicit consent checkbox + timestamp enforced server-side) |
+| **Personalized Dashboard** (`DashboardHome`) | Server context + `/api/geocode` + `/api/weather` | User's real DynamoDB counts + live weather | **Complete & Wired** (upcoming/active/saved counts, next departure countdown, favourites, recent searches, expenses, notifications, live home city weather; zero hardcoded stats in auth mode) |
+| **Multimodal Graph Routing** (`PlanJourneyWorkspace`, `multimodal-graph.ts`) | Local deterministic engine + `/api/road-route` | N/A (stateless routing) | **Complete & Fixed** (`enableGraphDiscovery: true` wired in UI; eliminated Pune→Bengaluru `712m` first-mile wait via backward scheduling; added >180m layover labels & balanced-score penalty) |
+| **Internal DB Key Sanitization** (`src/lib/db/sanitize.ts`) | All 9 `/api/account/*` handlers | Strips `PK`, `SK`, `GSI1PK`, `GSI1SK`, `ownerSub`, `entityType`, `ttlEpochSeconds` | **Complete & Tested** |
+| **Guest Demo Isolation** (`/demo`) | `demo-provider.ts` | Never writes to or reads from DynamoDB | **Complete & Tested** (`UnauthorizedOwnershipError` enforced on `GUEST_DEMO_SUB`) |
+
+### Production Bug Caught & Fixed in `src/lib/db/dynamodb-repository.ts` (`6e2b9d9`)
+- During Phase 1 integration testing (`tests/phase1-production-persistence.test.ts`), `duplicateJourney()` exposed a real key-spread ordering bug in **`DynamoTravelRepository`**: `PutCommand` placed `...record` *after* `PK`, `SK`, `GSI1PK`, `GSI1SK`, and `entityType`. When duplicating an existing journey returned from DynamoDB, the old `SK` (`JOURNEY#jrn-001`) silently overwrote the new `SK` (`JOURNEY#<copyId>`).
+- **Fix:** Reordered every `PutCommand` across all 14 write sites in `src/lib/db/dynamodb-repository.ts` so `...record` always comes *before* explicit DynamoDB key/index attributes, and sanitized `existing.journey` + child segments with `stripInternalDbKeys` before duplicating.
+
+### Local Simulated Tests vs. Verified AWS-Backed Production Checks
+- **Verified Directly Against Live AWS Production (by owner / prior probes):**
+  - EC2 Ubuntu + Nginx + HTTPS + PM2 (`https://tripreflow.vedantai.me`, `/demo`, `/api/health` -> `200 OK`)
+  - Amazon Cognito + Google OAuth 2.0 login + compact opaque `tripreflow_session` cookie (`377 B` val / `396 B` `name=value` verified in regression tests, login verified live)
+  - Amazon DynamoDB table + EC2 IAM instance profile (`{"configured": true, "storageMode": "dynamodb"}` verified on production `/api/account/profile`)
+- **Verified Locally via Automated Test Suite (Simulated / In-Memory DynamoDB Mock):**
+  - All `17/17` Vitest suites (`84/84` tests), including `tests/phase1-production-persistence.test.ts` (full journey lifecycle, duplicate segments, cascade delete, favourites, search delete/clear-all, expense edit across dates, notification mark-read, internal key stripping, 2-user isolation, guest separation, DB error classification).
+  - *Honest distinction:* New Phase 1 UI workspaces & CRUD extensions on `development/production-completion` have **not** yet been deployed to live EC2 or smoke-tested against the production DynamoDB table.
 
 ---
 
@@ -193,22 +233,25 @@ To transition the remaining cloud persistence, AI, and live transit modules from
 |---|---|---|
 | **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `82 / 82` tests across `16` test suites** |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `84 / 84` tests across `17` test suites** |
 | **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
 | **Production Build** | `npm run build` (`next build`) | **PASS — `51/51` routes compiled cleanly (`Middleware 35.9 kB`)** |
 | **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |
 
 ---
 
-## 8. Remaining Production Blockers
+## 8. Remaining Incomplete Functionality & Cloud Configuration
 
-- **Zero application or deployment blockers** for the live public platform (`https://tripreflow.vedantai.me`) and Guest Demo (`https://tripreflow.vedantai.me/demo`).
-- **Note on Live Server Preservation:** Per operational instructions, the currently deployed EC2 instance (`d3b4ad3`) was **not** modified or redeployed automatically; when ready to roll these new repository commits onto EC2, run `cd /var/www/tripreflow && ./deploy/update.sh`.
+- **Ready in Code on `development/production-completion` (Pending Merge & EC2 Deploy):**
+  - Phase 1 full DynamoDB UI workspaces, `PutCommand` key-spread hardening, internal DB key sanitization, sidebar label polish, and first-mile `712m` wait scheduling fix.
+- **Requires External APIs / Future Milestones (See [API_REQUIREMENTS.md](./API_REQUIREMENTS.md)):**
+  - Licensed live Indian Railways schedules & running status, GTFS-RT suburban/metro feeds, ONDC/GDS bus APIs, Amadeus/Duffel flight APIs, OpenRouteService key (currently keyless rate-limited OSRM fallback), live road traffic, Amazon Bedrock AI Copilot, Amazon S3 + OCR ticket parsing, and Amazon SNS email/SMS dispatch.
+- **Note on Live Server Preservation:** Per operational instructions, `main` and the live EC2 instance were **not** modified or redeployed automatically.
 
 ---
 
 ## 9. Recommended Next Development Phase
 
-1. **Provision AWS Cognito & DynamoDB (`Phase 4A`):** Deploy `infra/dynamodb-table.cloudformation.yaml`, configure the Cognito User Pool + Google OAuth client (`docs/AUTH_SETUP.md`), and attach the least-privilege IAM role to the `t3.small` EC2 instance to enable persistent user accounts.
-2. **Connect First Authorized Transit & Road Routing Feeds (`Phase 4B`):** Wire a licensed Indian Railways PNR/running-status API, GTFS-RT urban feeds, and OpenRouteService/Mapbox street polylines into `src/lib/providers/`.
-3. **Enable Live Amazon Bedrock Copilot & S3 Ticket OCR (`Phase 4C`):** Connect `BEDROCK_MISSION_MODEL_ID` to extend the deterministic Mission Planner parser to arbitrary conversational itineraries and enable PDF/SMS ticket import in `/documents`.
+1. **Merge & Deploy `development/production-completion` (after owner QA):** Review PR into `main`, run `./deploy/update.sh` on EC2, and run live authenticated smoke checks across `/plan` → Save Journey → `/journeys` → `/expenses` → `/settings` (Emergency Contacts) → Logout/Login against production DynamoDB.
+2. **Connect First Authorized Transit & Road Routing Keys (`Phase 2`):** Add a free OpenRouteService API key (`ROAD_ROUTING_API_KEY`) for guaranteed road geometry quota, then wire licensed rail/flight/GTFS-RT feeds into `src/lib/providers/`.
+3. **Enable Event-Driven Alerts & Live AI (`Phase 3`):** Provision optional EventBridge Scheduler + Lambda + SNS alerts and enable Amazon Bedrock (`BEDROCK_MISSION_MODEL_ID`) + S3 ticket extraction in `/documents`.

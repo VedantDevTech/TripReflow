@@ -2,33 +2,39 @@
 
 **Repository:** `https://github.com/VedantDevTech/TripReflow.git`  
 **Default Branch:** `main`  
-**Official Production Domain:** `https://tripreflow.vedantai.me` *(LIVE & OPERATIONAL on AWS EC2 `t3.small` — Ubuntu, Nginx, PM2, HTTPS)*  
+**Active Feature Branch:** `development/production-completion` *(Phase 1 Production Persistence, Full CRUD & UX Completion — `main` & live EC2 untouched)*  
+**Official Production Domain:** `https://tripreflow.vedantai.me` *(LIVE & OPERATIONAL on AWS EC2 `t3.small` — Ubuntu, Nginx, PM2, HTTPS, Cognito Google OAuth, DynamoDB `storageMode: "dynamodb"`)*  
 **Official Guest Demo URL:** `https://tripreflow.vedantai.me/demo`  
-**Last Updated:** 2026-12-21 (IST — Production Readiness, Functional Audit, Multi-Hop Synthesis, Boarding Rules, `0` npm Vulnerabilities & `72/72` Tests)
+**Last Updated:** 2026-12-22 (IST — Phase 1 Production Data Persistence, Lifecycle CRUD, Sanitization, First-Mile 712m Wait Fix, `0` npm Vulnerabilities & `84/84` Tests)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
 
-> **Transparency Principle:** Simulated demonstration timetables and scripted previews are never claimed as production-ready live feeds. Open-Meteo Forecast (`https://api.open-meteo.com/v1/forecast`), Open-Meteo Geocoding (`https://geocoding-api.open-meteo.com/v1/search`), and OpenStreetMap Leaflet tiles are **live-connected and verified**. Ubuntu EC2, Nginx, PM2, and Certbot scripts are complete and verified locally (`next build` + `next start -p 3001`); live production cutover on `https://tripreflow.vedantai.me` remains marked **Pending Verification** until executed on the owner's EC2 instance. Amazon Cognito, Amazon DynamoDB, and commercial rail/flight/bus transit APIs remain classified as `Requires external API` until owner credentials/agreements are configured.
+> **Transparency Principle:** Simulated demonstration timetables and scripted previews are never claimed as production-ready live feeds. Open-Meteo Forecast (`https://api.open-meteo.com/v1/forecast`), Open-Meteo Geocoding (`https://geocoding-api.open-meteo.com/v1/search`), OpenStreetMap Leaflet tiles, and rate-limited keyless road routing (`OSRM` fallback + `OpenRouteService` adapter) are **live-connected**. Live AWS EC2, HTTPS, Amazon Cognito + Google OAuth, compact opaque `tripreflow_session` cookies, and Amazon DynamoDB (`storageMode: "dynamodb"`) are **verified operational in production**. New Phase 1 UI CRUD workspaces on `development/production-completion` are verified locally via mocked DynamoDB integration tests (`84/84`) and await PR merge & EC2 deploy before being marked live-verified. Commercial rail/flight/bus/traffic APIs remain classified as `Requires external API` (`docs/API_REQUIREMENTS.md`).
 
 ---
 
 ## 1. Current Development Phase
 
-- **Phase 3B — Production Deployment Preparation & Hackathon Submission Readiness (`Completed` / `Verified`)**
-- Built on top of Phase 1, Phase 2A, Phase 2B, and Phase 3A without rebuilding or altering any working domain calculations:
-  1. Replaced all outdated `tripreflow.velourastores.in` references with the official production domain **`https://tripreflow.vedantai.me`** across metadata, canonical/OpenGraph headers, `.env.example`, `.env.production.example`, Cognito OAuth callback routes, and cloud setup guides.
-  2. Implemented a zero-secret health endpoint **`GET /api/health`** (`src/app/api/health/route.ts`) returning strictly `{ application, status, version, timestamp }` with `Cache-Control: no-store, max-age=0`.
-  3. Created an idempotent, non-destructive **Ubuntu EC2 + Node.js 22 + PM2 + Nginx + Certbot** deployment suite (`ecosystem.config.cjs`, `deploy/nginx/tripreflow.conf`, `deploy/setup-ubuntu.sh`, `deploy/deploy.sh`, `deploy/update.sh`, `deploy/rollback.sh`, `.env.production.example`, `docs/EC2_DEPLOYMENT.md`, `.gitattributes` LF enforcement).
-  4. Audited Guest Demo (`/demo`) and public pages so zero CTAs inside `/demo` redirect unauthenticated judges to `/login` and zero developer config jargon appears on public screens.
-  5. Redesigned the flagship GitHub `README.md` (retaining the genuine December 18 founder origin story strictly inside a concise Project Inspiration section while presenting commercial TravelTech scenarios everywhere else) and authored the `2:45` demonstration video script in `docs/DEMO_SCRIPT.md`.
-  6. Generalized all customer-facing scenario terminology across the landing page, Interactive Guest Demo (`/demo`), maps, notifications, and simulation engine into **Scenario A: Winter Fog & Missed Connections** (`Pune → Mumbai → New Delhi`) and **Scenario B: Smart Journey Simulator** (`Mumbai → Pune` — `Event Venue, Powai` → `Home` → `Office, Pune`), with an editable AI Mission Planner example and dynamic `Required Arrival Time` and `Missed Connection` controls.
-  7. Expanded automated test coverage to **`66/66` passing tests across `11` Vitest test suites**, including regression checks locking out personalized event/judge references from customer-facing UI and data.
+- **Post-Hackathon Phase 1 — Complete Production Data Persistence, Functional Integration & UX (`Completed on branch development/production-completion`, `Tested` locally)**
+- Verified commits pushed to `origin/development/production-completion`:
+  - `c6b73fd` — Backward-scheduled first-mile wait fix (eliminating Pune→Bengaluru `712m` wait margin), layover labeling/scoring penalty, `/api/road-route`, GTFS static parser, `/api/providers`, `docs/API_REQUIREMENTS.md` (12 domains).
+  - `394b023` — Full CRUD across all 9 `/api/account/*` routes, internal DynamoDB key sanitizer (`src/lib/db/sanitize.ts`), CSRF-aware client (`src/lib/account/client.ts`), expanded `src/types/account.ts`.
+  - `6e2b9d9` — `PlanJourneyWorkspace`, `MyJourneysWorkspace`, `ExpensesWorkspace`, `EmergencyContactsPanel`, `SettingsView`, `NotificationsWorkspace`, personalized `DashboardHome` (live home city weather), sidebar truncation fix, DynamoDB `PutCommand` key-spread hardening, and `tests/phase1-production-persistence.test.ts`.
+- Prior Phase 3B / P0 milestones remain intact on `main` (`66afd24` & `31592ab` — compact opaque session cookie + server-side encrypted token vault eliminating Google OAuth redirect loop).
 
 ---
 
 ## 2. Completed Features
 
+- **Phase 1 Production Persistence & Full Frontend↔DynamoDB Workspaces (`Completed` on branch, `Tested` locally):**
+  - **Journey Lifecycle (`MyJourneysWorkspace` + `PlanJourneyWorkspace`):** Save itineraries (`idempotencyKey` dedup), edit/rename/notes/estimated cost/arrival deadline, duplicate (clean child segments), transition status (`Saved`, `Upcoming`, `Active`, `Disrupted`, `Completed`), cascade delete with confirmation, expandable legs & saved recovery alternatives.
+  - **Personalized Dashboard (`DashboardHome`):** Real DynamoDB counts (`upcoming`, `active`, `saved`, `favourites`, `recentSearches`, total expenses, unread notifications), next departure countdown, live home city weather (`/api/geocode` + `/api/weather`), zero hardcoded personal stats in authenticated mode, and temporary session banner hidden when `dynamoConfigured === true`.
+  - **Favourites & Search History:** Star stations, airports, destinations & routes from Plan Journey; quick-pick chips; record/repeat/delete individual/clear-all search history.
+  - **Expense Management (`ExpensesWorkspace`):** All 8+ categories (`rail`, `flight`, `bus`, `metro`, `local_cab_auto`, `accommodation`, `food`, `miscellaneous`, `recovery_delta`), add/edit/delete across dates, journey-wise breakdown, estimated vs. actual, budget remaining & overspend indicator, Recharts category chart, and formula-safe CSV export.
+  - **Settings & Emergency Contacts:** `defaultTravelClass`, `defaultBudgetINR`, empty-friendly `homeCity`, and explicit-consent `EmergencyContactsPanel` (timestamped opt-in enforced server-side).
+  - **Internal DB Key Sanitization & Key-Spread Hardening:** `stripInternalDbKeys` / `stripInternalDbKeysList` on all 9 `/api/account/*` handlers; reordered all 14 `PutCommand` writes in `src/lib/db/dynamodb-repository.ts` so `...record` never overwrites `PK`, `SK`, `GSI1PK`, `GSI1SK`, or `entityType`.
+  - **Multimodal Routing & UI Polish:** Enabled `enableGraphDiscovery: true` in `PlanJourneyWorkspace`, eliminated Pune→Bengaluru `712m` first-mile wait margin via backward scheduling, added `>180m` layover labels + balanced-score penalty, fixed sidebar label truncation (`Mission Planner`, `Travel Copilot`, widened to `w-[17rem]`, `whitespace-nowrap`).
 - **Professional Scenario & Content Generalization (`Completed`, `Tested`):**
   - Generalized customer-facing scenarios into **Winter Fog & Missed Connections** (`Pune → Mumbai → New Delhi`) and **Smart Journey Simulator** (`Mumbai → Pune` — `Event Venue, Powai` → `Kanjurmarg Railway Station` → `Thane Railway Station` → `Pune Junction` → `Home` → `Rest & Personal Preparation` → `PMPML Bus Connection` → `Pune Metro` → `Kalyani Nagar` → `Office, Pune`), with an editable AI Mission Planner prompt and regression assertions in `tests/production-readiness.test.ts`.
 - **Phase 3B — Official Production Domain, Canonical Metadata & Secret-Free Health Probe (`Completed`, `Tested`):**
@@ -53,15 +59,17 @@ This living engineering report is updated on every meaningful push and audited a
 
 ## 3. Features In Progress
 
-- **Live EC2 Cutover & Optional Cloud Credential Provisioning (`Pending Owner Execution`):** Running `./deploy/setup-ubuntu.sh`, `./deploy/deploy.sh`, and `sudo certbot --nginx -d tripreflow.vedantai.me` on the owner's Ubuntu EC2 instance once DNS points to EC2.
+- **PR Review & EC2 Deployment of `development/production-completion` (`Pending Owner Approval`):** New Phase 1 DynamoDB UI workspaces and routing fixes are pushed and locally tested (`84/84`) but not yet merged to `main` or deployed to live EC2.
+- **Commercial Transit, Live Traffic, Bedrock & SNS Integrations (`Requires external API`):** Tracked in `docs/API_REQUIREMENTS.md`.
 
 ---
 
-## 4. Modified & Created Files (Phase 3B)
+## 4. Modified & Created Files (Phase 1 `development/production-completion`)
 
-- **Domain, Metadata, Health API, Scenario Generalization & UX Safeguards:** `package.json`, `src/config/site.ts`, `src/app/layout.tsx`, `src/app/demo/page.tsx`, `src/app/api/health/route.ts`, `src/lib/aws/config.ts`, `src/lib/db/demo-provider.ts`, `src/data/demo/{mission-planner,stations,content}.ts`, `src/features/simulation/hackathon-mission-sim.ts`, `src/components/maps/corridor-presets.ts`, `src/components/landing/mission-planner-section.tsx`, `src/components/dashboard/{guest-demo-hub,guest-scenarios-panel,dashboard-shell,weather-intelligence-view,settings-view,workspace-sections,live-journey-view,dashboard-home}.tsx`, `src/components/shared/auth-shell.tsx`, `.env.example`, `tests/production-readiness.test.ts`
-- **Ubuntu EC2 Deployment Suite:** `.gitignore`, `.gitattributes`, `.env.production.example`, `ecosystem.config.cjs`, `deploy/nginx/tripreflow.conf`, `deploy/setup-ubuntu.sh`, `deploy/deploy.sh`, `deploy/update.sh`, `deploy/rollback.sh`, `docs/EC2_DEPLOYMENT.md`, `docs/AUTH_SETUP.md`, `docs/AWS_SETUP.md`
-- **Submission Readiness Documentation & Visual Assets:** `README.md`, `docs/DEMO_SCRIPT.md`, `public/brand/readme-fog-corridor.svg`, `public/brand/readme-founder-mission.svg`, `docs/DEVELOPMENT_PROGRESS.md`
+- **Routing, Road Routing, GTFS & Provider Provenance (`c6b73fd`):** `src/features/routing/multimodal-graph.ts`, `src/features/routing/route-engine.ts`, `src/lib/providers/road-routing.ts`, `src/lib/providers/gtfs-static.ts`, `src/lib/providers/rate-limiter.ts`, `src/lib/providers/registry.ts`, `src/app/api/providers/route.ts`, `src/app/api/road-route/route.ts`, `docs/API_REQUIREMENTS.md`, `tests/p1-multimodal-graph-and-recovery.test.ts`
+- **DynamoDB CRUD, Sanitizer & Account APIs (`394b023`):** `src/lib/db/sanitize.ts`, `src/types/account.ts`, `src/lib/db/dynamodb-repository.ts`, `src/lib/account/client.ts`, `src/lib/auth/workspace-context.ts`, all 9 `src/app/api/account/*/route.ts`, `tests/p0-auth-and-onboarding.test.ts`
+- **Frontend Workspaces, Hardening & Integration Tests (`6e2b9d9`):** `src/config/dashboard-nav.ts`, `src/components/dashboard/{dashboard-shell,dashboard-home,my-journeys-workspace,expenses-workspace,plan-journey-workspace,emergency-contacts-panel,settings-view,workspace-sections,authenticated-section-page}.tsx`, `src/app/dashboard/page.tsx`, `src/lib/db/dynamodb-repository.ts`, `tests/phase1-production-persistence.test.ts`
+- **Progress & Audit Documentation:** `docs/ANTIGRAVITY_PROGRESS_REPORT.md`, `docs/DEVELOPMENT_PROGRESS.md`
 
 ---
 
@@ -109,9 +117,11 @@ This living engineering report is updated on every meaningful push and audited a
 | **Open-Meteo Forecast API** (`api.open-meteo.com/v1/forecast`) | **LIVE CONNECTED & VERIFIED** | Verified via production server (`Asia/Kolkata`, 168 hourly + 7 daily slots) |
 | **Open-Meteo Geocoding API** (`geocoding-api.open-meteo.com/v1/search`) | **LIVE CONNECTED & VERIFIED** | Live city lookup merged with local station index |
 | **OpenStreetMap Raster Tiles** (`tile.openstreetmap.org`) | **LIVE CONNECTED** | Client-side Leaflet rendering with mandatory OSM attribution |
-| **Amazon Cognito & Amazon DynamoDB** | Code `Completed` • `Requires external API` | Optional for `/demo`; activates when owner AWS env vars are set |
-| **Rail / Bus / Metro / Flight / Mobility / Road Routing APIs** | Interfaces `Completed` • `Requires external API` | Explicit `{ status: "unavailable" }` until commercial/GTFS keys supplied |
-| **Amazon Bedrock & Amazon S3** | `Requires external API` | Post-hackathon roadmap |
+| **Road Routing (`/api/road-route`)** | **LIVE KEYLESS (`OSRM` fallback) + `OpenRouteService` adapter** | 45 req/min limiter, 60m cache, geodesic fallback; register free ORS key for commercial quota |
+| **Amazon Cognito & Google OAuth 2.0** | **LIVE OPERATIONAL IN PRODUCTION** | `S256` PKCE, compact opaque `tripreflow_session` cookie (`377–396 B`), vaulted tokens |
+| **Amazon DynamoDB (`PAY_PER_REQUEST`) + IAM Profile** | **LIVE OPERATIONAL IN PRODUCTION** | Verified `{"configured": true, "storageMode": "dynamodb"}` on `/api/account/profile` |
+| **Rail / Bus / Metro / Flight / Mobility / Traffic APIs** | Adapters `Completed` • `Requires external API` | Documented across all 12 domains in `docs/API_REQUIREMENTS.md` |
+| **Amazon Bedrock, S3/OCR & SNS/EventBridge** | `Requires external API` | Post-Phase 1 roadmap |
 
 ---
 
@@ -146,12 +156,17 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `12` test files passed, `72/72` deterministic unit/regression tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+- **Result:** **PASS — `17` test files passed, `84/84` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+  - `tests/phase1-production-persistence.test.ts` (`2` passed — Full journey CRUD, duplicate segments, cascade delete, 2-user isolation, favourites, search history delete/clear-all, expense edit across dates, notification mark-read, internal key sanitization, guest separation, DB error classification)
+  - `tests/p0-oauth-cookie-loop-regression.test.ts` (`2` passed — `9,255 B` raw tokens vaulted server-side, `377 B` val / `396 B` `name=value` cookie, expiry & secret-hygiene diagnostics)
+  - `tests/p0-auth-and-onboarding.test.ts` (`4` passed — PKCE callback, Nginx origin, sanitized API responses)
+  - `tests/p0-dynamodb-repository.test.ts` (`1` passed)
+  - `tests/p1-multimodal-graph-and-recovery.test.ts` (`3` passed — 9-mode graph router, backward-scheduled first-mile eliminating `712m` wait, missed-connection recovery)
   - `tests/transfer-engine.test.ts` (`10` passed)
   - `tests/nexa-audit-regressions.test.ts` (`10` passed)
   - `tests/phase3a-recovery-and-budget.test.ts` (`8` passed)
   - `tests/production-readiness.test.ts` (`7` passed)
-  - `tests/journey-and-fog-integrity.test.ts` (`6` passed — Multi-hop hub synthesis, 6-preference math invariants, scheduled-stop boarding restrictions, unverified seat disclosures, local Mission Planner parser, API coordinate/timezone bounds & live README status)
+  - `tests/journey-and-fog-integrity.test.ts` (`6` passed)
   - `tests/navigation-and-datasets.test.ts` (`6` passed)
   - `tests/station-matching.test.ts` (`6` passed)
   - `tests/auth-and-db-security.test.ts` (`6` passed)
@@ -164,30 +179,30 @@ This living engineering report is updated on every meaningful push and audited a
 
 ## 13. Production Build & Production Server Results
 
-- **Command:** `npm run build` (`next build`) + `npm run start` (`next start -p 3001`)
-- **Result:** **PASS — Fresh Next.js 15 production bundle built cleanly without optional AWS credentials and verified live on `http://127.0.0.1:3001` across `/`, `/demo`, `/login`, `/signup`, `/api/health`, and `/api/weather`.**
+- **Command:** `npm run build` (`next build`)
+- **Result:** **PASS — `51/51` routes compiled cleanly (`Middleware 35.9 kB`).** Zero TypeScript, ESLint, or SSR/hydration build errors.
 
 ---
 
 ## 14. Known Bugs
 
-- **None identified.** All Nexa Phase 1, Phase 2B, and Phase 3A audit findings remain locked by `64` automated regression tests, and guest navigation inside `/demo` is isolated from protected route redirects.
+- **None open.** Fixed the DynamoDB `PutCommand` key-spread ordering bug (`...record` overwriting `PK`/`SK` on `duplicateJourney`) in `6e2b9d9` and locked it with `tests/phase1-production-persistence.test.ts`. All prior Nexa, P0 OAuth cookie loop, and Pune→Bengaluru `712m` wait issues remain locked by automated tests.
 
 ---
 
 ## 15. Technical Limitations
 
-1. **Simulated Transit Timetables & Schematic Arcs:** Live rail/bus/flight schedules, running GPS, and street-level track/road polylines require commercial/agency API keys.
-2. **Pending EC2 Cutover & Optional Cloud Credentials:** Production deployment scripts are ready for `https://tripreflow.vedantai.me`; live domain verification awaits execution on the owner's Ubuntu EC2 instance, and Cognito/DynamoDB remain optional until configured.
-3. **Public Open-Meteo & OSM Fair-Use Limits:** Suitable for hackathon evaluation; commercial traffic requires commercial weather/tile plans.
+1. **Simulated Transit Timetables & Schematic Arcs:** Live rail/bus/flight schedules, running GPS, and live road traffic require commercial/agency API keys (`docs/API_REQUIREMENTS.md`).
+2. **Branch Verification Boundary:** New Phase 1 UI CRUD workspaces on `development/production-completion` are verified locally with simulated in-memory DynamoDB mocks and have **not** yet been deployed to live EC2 or tested end-to-end against production DynamoDB.
+3. **Public Open-Meteo, OSRM & OSM Fair-Use Limits:** Commercial revenue traffic requires commercial weather/routing/tile plans.
 
 ---
 
 ## 16. Next Development Steps
 
-1. Execute `deploy/setup-ubuntu.sh`, `deploy/deploy.sh`, and `sudo certbot --nginx -d tripreflow.vedantai.me` on Ubuntu EC2 and verify `https://tripreflow.vedantai.me/demo` and `https://tripreflow.vedantai.me/api/health`.
-2. Record the `2:45` hackathon submission walkthrough following `docs/DEMO_SCRIPT.md`.
-3. Post-hackathon: connect Amazon Cognito + DynamoDB production credentials, Amazon Bedrock conversational agents, and licensed transit data providers.
+1. Review & merge `development/production-completion` into `main`, run `./deploy/update.sh` on EC2, and execute live authenticated end-to-end smoke checks (Save Journey → Refresh → Edit → Duplicate → Expense CRUD → Emergency Contact → Logout/Login) against production DynamoDB.
+2. Add a free OpenRouteService API key (`ROAD_ROUTING_API_KEY`) and begin onboarding licensed rail/flight/GTFS-RT feeds per `docs/API_REQUIREMENTS.md`.
+3. Enable optional AWS EventBridge/Lambda/SNS proactive alerts, Amazon Bedrock Copilot, and S3 ticket OCR extraction.
 
 ---
 
