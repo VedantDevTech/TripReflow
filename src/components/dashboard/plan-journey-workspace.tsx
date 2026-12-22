@@ -12,6 +12,7 @@ import {
   Info,
   Loader2,
   MapPin,
+  Plane,
   Star,
   TrainFront,
   Trash2,
@@ -47,6 +48,14 @@ import type {
   TravelPreference,
 } from "@/types/journey";
 import type { RailKitSearchResult } from "@/lib/providers/railkit-rail";
+import type {
+  FlightCabinClassCode,
+  SerpApiFlightSearchResult,
+} from "@/lib/providers/serpapi-flights";
+import {
+  DEFAULT_FLIGHT_TRANSFER_BUFFERS,
+  buildDoorToDoorFlightRoute,
+} from "@/features/routing/flight-multimodal";
 import { cn, formatDurationMinutes, formatINR } from "@/lib/utils";
 
 interface PlanJourneyWorkspaceProps {
@@ -95,6 +104,21 @@ export function PlanJourneyWorkspace({
   const [liveRailRoutes, setLiveRailRoutes] = React.useState<CandidateRoute[]>(
     []
   );
+  // Explicit user-triggered SerpApi flight search state (authenticated only — never runs in guest demo or autocomplete)
+  const [flightLoading, setFlightLoading] = React.useState(false);
+  const [flightCabinClass, setFlightCabinClass] =
+    React.useState<FlightCabinClassCode>(1);
+  const [flightQuotaText, setFlightQuotaText] = React.useState<string | null>(
+    null
+  );
+  const [flightConfigured, setFlightConfigured] = React.useState<
+    boolean | null
+  >(null);
+  const [flightResult, setFlightResult] =
+    React.useState<SerpApiFlightSearchResult | null>(null);
+  const [liveFlightRoutes, setLiveFlightRoutes] = React.useState<
+    CandidateRoute[]
+  >([]);
   const [notice, setNotice] = React.useState<{
     tone: "success" | "info" | "error";
     text: string;
@@ -124,7 +148,7 @@ export function PlanJourneyWorkspace({
     () =>
       searchAndRankDemoRoutes({
         stations: DEMO_STATIONS,
-        catalog: [...liveRailRoutes, ...DEMO_SEARCH_ROUTES],
+        catalog: [...liveFlightRoutes, ...liveRailRoutes, ...DEMO_SEARCH_ROUTES],
         fromInput,
         toInput,
         modeFilter,
@@ -142,6 +166,7 @@ export function PlanJourneyWorkspace({
         enableGraphDiscovery: true,
       }),
     [
+      liveFlightRoutes,
       liveRailRoutes,
       fromInput,
       toInput,
@@ -188,6 +213,133 @@ export function PlanJourneyWorkspace({
       cancelled = true;
     };
   }, [mode]);
+
+  // Load non-sensitive SerpApi flight readiness & quota snapshot (0 credits used!)
+  React.useEffect(() => {
+    if (mode !== "authenticated") return;
+    let cancelled = false;
+    fetch("/api/flights/search?status=true", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            config?: { configured?: boolean; disabled?: boolean };
+            quota?: {
+              effectiveUsedCount?: number;
+              monthlyLimit?: number;
+              externalUsedOffset?: number;
+            };
+          } | null
+        ) => {
+          if (cancelled || !data) return;
+          setFlightConfigured(
+            Boolean(data.config?.configured && !data.config?.disabled)
+          );
+          if (data.quota) {
+            const extNote =
+              (data.quota.externalUsedOffset ?? 0) > 0
+                ? ` (incl. ${data.quota.externalUsedOffset} external)`
+                : "";
+            setFlightQuotaText(
+              `${data.quota.effectiveUsedCount ?? 0}/${data.quota.monthlyLimit ?? 250} used${extNote}`
+            );
+          }
+        }
+      )
+      .catch(() => {
+        // Ignore status check failures quietly
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
+
+  const handleFetchLiveFlights = async () => {
+    if (mode !== "authenticated") return;
+    const rawFrom =
+      evaluation.originHub?.category === "airport"
+        ? evaluation.originHub.code
+        : evaluation.originHub?.nearbyHubCodes?.find((c) =>
+            DEMO_STATIONS.some(
+              (s) => s.category === "airport" && s.code === c
+            )
+          ) ?? fromInput.trim().toUpperCase();
+    const rawTo =
+      evaluation.destinationHub?.category === "airport"
+        ? evaluation.destinationHub.code
+        : evaluation.destinationHub?.nearbyHubCodes?.find((c) =>
+            DEMO_STATIONS.some(
+              (s) => s.category === "airport" && s.code === c
+            )
+          ) ?? toInput.trim().toUpperCase();
+
+    if (
+      !/^[A-Z]{3}$/.test(rawFrom) ||
+      !/^[A-Z]{3}$/.test(rawTo) ||
+      rawFrom === rawTo
+    ) {
+      setNotice({
+        tone: "info",
+        text: "Select valid 3-letter IATA airports (e.g., PNQ and BLR) before checking live flight fares.",
+      });
+      return;
+    }
+
+    setFlightLoading(true);
+    setNotice(null);
+    try {
+      const qs = new URLSearchParams({
+        from: rawFrom,
+        to: rawTo,
+        date: departureDate,
+        adults: String(passengers),
+        class: String(flightCabinClass),
+        trigger: "user",
+      });
+      const res = await fetch(`/api/flights/search?${qs.toString()}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as SerpApiFlightSearchResult;
+      setFlightResult(data);
+      if (data.quota) {
+        const extNote =
+          data.quota.externalUsedOffset > 0
+            ? ` (incl. ${data.quota.externalUsedOffset} external)`
+            : "";
+        setFlightQuotaText(
+          `${data.quota.effectiveUsedCount}/${data.quota.monthlyLimit} used${extNote}`
+        );
+      }
+      if (data.ok) {
+        const mappedRoutes = data.flights
+          .map((f) =>
+            buildDoorToDoorFlightRoute({ flight: f })
+          )
+          .filter((r) => r.isConnectionFeasible && r.hasVerifiedFare)
+          .map((r) => r.route);
+        setLiveFlightRoutes(mappedRoutes);
+        setNotice({
+          tone: "success",
+          text:
+            data.cacheStatus === "cached"
+              ? `Loaded ${data.flights.length} cached flight option(s) • 0 credits used.`
+              : `Fetched ${data.flights.length} flight option(s) from SerpApi Google Flights (not confirmed bookings or live tracking).`,
+        });
+      } else {
+        setNotice({
+          tone: "error",
+          text: data.errorMessage ?? "Unable to fetch flight options.",
+        });
+      }
+    } catch {
+      setNotice({
+        tone: "error",
+        text: "Network error while contacting the flight search endpoint.",
+      });
+    } finally {
+      setFlightLoading(false);
+    }
+  };
 
   const handleFetchLiveRailKitSchedule = async () => {
     if (mode !== "authenticated") return;
@@ -638,12 +790,15 @@ export function PlanJourneyWorkspace({
         arrivalDeadlineISO:
           deadlineDate && deadlineTime ? `${deadlineDate} ${deadlineTime}` : undefined,
         optimizationPreference: preference,
-        dataSourceStatus: route.id.startsWith("railkit-")
-          ? ("scheduled" as const)
-          : ("simulated" as const),
+        dataSourceStatus:
+          route.id.startsWith("railkit-") || route.id.startsWith("serpapi-")
+            ? ("scheduled" as const)
+            : ("simulated" as const),
         dataFreshnessLabel: route.id.startsWith("railkit-")
           ? "RailKit provider schedule (fare & live status unverified)"
-          : "Illustrative schedule dataset",
+          : route.id.startsWith("serpapi-")
+            ? "SerpApi flight search snapshot (not confirmed booking)"
+            : "Illustrative schedule dataset",
         intermediateStops: route.intermediateHubs ?? [],
         idempotencyKey,
       };
@@ -1155,6 +1310,174 @@ export function PlanJourneyWorkspace({
                 {railKitResult.alternativeTerminals
                   .slice(0, 4)
                   .map((t) => `${t.stationCode} (${t.note})`)
+                  .join(" • ")}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Explicit User-Triggered Live Flight Search (SerpApi — Authenticated Only) */}
+        {mode === "authenticated" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-teal/25 bg-brand-teal/5 px-3.5 py-2.5 text-xs">
+            <div className="space-y-0.5 min-w-0">
+              <p className="inline-flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
+                <Plane className="h-3.5 w-3.5 text-brand-teal" />
+                Live Flight Fares (SerpApi Google Flights)
+                {flightQuotaText && (
+                  <span className="rounded-md bg-background px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground border border-border">
+                    {flightQuotaText}
+                  </span>
+                )}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Manual search only (no guest demo credits, no polling). Results are search snapshots — not confirmed bookings, live tracking, or guaranteed seats.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                aria-label="Flight cabin class"
+                value={flightCabinClass}
+                onChange={(e) =>
+                  setFlightCabinClass(
+                    Number(e.target.value) as FlightCabinClassCode
+                  )
+                }
+                className="h-8 rounded-lg border border-border bg-background px-2 text-[11px]"
+              >
+                <option value={1}>Economy</option>
+                <option value={2}>Premium</option>
+                <option value={3}>Business</option>
+                <option value={4}>First</option>
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={flightLoading || flightConfigured === false}
+                onClick={handleFetchLiveFlights}
+              >
+                {flightLoading ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Searching...
+                  </>
+                ) : flightConfigured === false ? (
+                  "Flight API Disabled"
+                ) : (
+                  "Check Live Flight Fares"
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Upgraded Flight Search Cards with Provenance & Complete Door-to-Door Context */}
+        {flightResult?.ok && flightResult.flights.length > 0 && (
+          <div className="space-y-2.5 rounded-xl border border-border bg-secondary/35 p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-brand-teal/15 px-2 py-0.5 font-semibold text-brand-teal">
+                  Provider Flight Search ({flightResult.cacheStatus === "cached" ? "Cached 6h" : "Live Snapshot"})
+                </span>
+                <span className="text-muted-foreground">
+                  {flightResult.departureAirportCode} → {flightResult.arrivalAirportCode} on {flightResult.outboundDateISO} • {flightResult.adults} adult{flightResult.adults > 1 ? "s" : ""}
+                </span>
+              </div>
+              {flightResult.provenance.lastUpdatedISO && (
+                <span className="text-[11px] text-muted-foreground">
+                  Fetched: {new Date(flightResult.provenance.lastUpdatedISO).toLocaleString()}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {flightResult.flights.slice(0, 6).map((f) => {
+                const doorToDoorMins =
+                  f.totalDurationMinutes +
+                  DEFAULT_FLIGHT_TRANSFER_BUFFERS.domesticCheckInAndSecurityMinutes +
+                  DEFAULT_FLIGHT_TRANSFER_BUFFERS.baggageAndExitMinutes;
+                return (
+                  <div
+                    key={f.id}
+                    className="rounded-xl border border-border bg-card p-3 space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          {f.primaryAirline}{" "}
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {f.flightNumbers.join(" / ")}
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {f.cabinClass}
+                          {f.legs[0]?.airplane ? ` • ${f.legs[0].airplane}` : ""}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        {f.totalFareINR !== null ? (
+                          <p className="font-bold text-primary">
+                            {formatINR(f.totalFareINR)}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] font-medium text-amber-600">
+                            Fare unavailable
+                          </p>
+                        )}
+                        <p className="text-[10px] text-muted-foreground">
+                          {f.adultsCount > 1 ? `Total (${f.adultsCount} adults)` : "Search fare"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                      <span className="font-medium">
+                        {f.departureAirportCode} {f.departureLocalTime24} →{" "}
+                        {f.arrivalAirportCode} {f.arrivalLocalTime24}
+                        {f.arrivalDayOffset > 0 ? ` (+${f.arrivalDayOffset}d)` : ""}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {formatDurationMinutes(f.totalDurationMinutes)} •{" "}
+                        {f.stopsCount === 0
+                          ? "Direct"
+                          : `${f.stopsCount} stop${f.stopsCount > 1 ? "s" : ""}`}
+                      </span>
+                    </div>
+
+                    {f.layovers.length > 0 && (
+                      <p className="text-[10px] text-muted-foreground">
+                        Layover:{" "}
+                        {f.layovers
+                          .map(
+                            (lo) =>
+                              `${lo.airportCode} (${lo.durationMinutes}m${lo.isAirportChange ? `, Airport change → ${lo.nextDepartureAirportCode}` : ""})`
+                          )
+                          .join(" • ")}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border text-[10px] text-muted-foreground">
+                      <span>
+                        Est. door-to-door w/ buffers: {formatDurationMinutes(doorToDoorMins)}
+                      </span>
+                      <span>•</span>
+                      <span>Check-in {DEFAULT_FLIGHT_TRANSFER_BUFFERS.domesticCheckInAndSecurityMinutes}m + Baggage {DEFAULT_FLIGHT_TRANSFER_BUFFERS.baggageAndExitMinutes}m</span>
+                      {f.hasAirportChange && (
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-700">
+                          Airport Change
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {flightResult.alternativeAirports.length > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                <strong>Alternative airports (not substituted):</strong>{" "}
+                {flightResult.alternativeAirports
+                  .map((a) => `${a.airportCode} (${a.airportName})`)
                   .join(" • ")}
               </p>
             )}

@@ -12,7 +12,8 @@
   - `6e2b9d9` — Complete frontend↔DynamoDB workspaces (`PlanJourneyWorkspace`, `MyJourneysWorkspace`, `ExpensesWorkspace`, `EmergencyContactsPanel`, `SettingsView`, `NotificationsWorkspace`, Personalized `DashboardHome` w/ live home city weather), sidebar truncation fix, **DynamoDB `PutCommand` key-spread hardening** (`src/lib/db/dynamodb-repository.ts`), and `tests/phase1-production-persistence.test.ts`
   - `11d7c87` — Updated Phase 1 progress and audit ledgers
   - **HeiGIT OpenRouteService Milestone (`f8aef8c`):** Replaced deprecated `api.openrouteservice.org` with `https://api.heigit.org/openrouteservice/v2/directions` POST GeoJSON, bounded ORS error `2010` radius retries (`350 → 750 → 1500 m`), separate verified public `passengerAccess` pickup/drop-off coordinates, explicit `> 350 m` snap-offset confirmation gate, Leaflet road-polyline rendering strictly for walking/driving legs, road-transfer integration into routing & recovery, and `9` regression tests (`tests/road-routing-ors.test.ts`)
-  - **RailKit Indian Railway Data Integration (current):** Implemented verified `GET /api/v1/trains/between/{fromStnCode}/{toStnCode}?date=DD-MM-YYYY` adapter (`src/lib/providers/railkit-rail.ts`), atomic DynamoDB monthly quota enforcement (`src/lib/providers/railkit-quota.ts`, `RAIL_PROVIDER_MONTHLY_LIMIT=50`), 24h persistent schedule cache, in-flight request deduplication, build/test live-call guards, 11 honestly disabled unverified endpoint stubs (`train_info`, `live_tracking`, `live_tracking_v2`, `station_live`, `station_timetable`, `seat_availability`, `train_history`, `fare_lookup`, `train_delays`, `live_train_map`, `cancelled_trains`), authenticated-only `/api/rail/trains` route (blocking anonymous abuse), explicit user-triggered **Check Live Rail Schedule** control in `PlanJourneyWorkspace` (zero guest demo quota usage), exact `running_days` Mon–Sun bitmask & overnight rollover validation, alternative terminal transfer display (no silent substitution), and `6` mocked regression tests (`tests/railkit-provider.test.ts`)
+  - **RailKit Indian Railway Data Integration (`e4140f3`):** Implemented verified `GET /api/v1/trains/between/{fromStnCode}/{toStnCode}?date=DD-MM-YYYY` adapter (`src/lib/providers/railkit-rail.ts`), atomic DynamoDB monthly quota enforcement (`src/lib/providers/railkit-quota.ts`, `RAIL_PROVIDER_MONTHLY_LIMIT=50`), 24h persistent schedule cache, in-flight request deduplication, build/test live-call guards, 11 honestly disabled unverified endpoint stubs, authenticated-only `/api/rail/trains` route, explicit user-triggered **Check Live Rail Schedule** control in `PlanJourneyWorkspace`, exact `running_days` Mon–Sun bitmask & overnight rollover validation, alternative terminal transfer display (no silent substitution), and `6` mocked regression tests (`tests/railkit-provider.test.ts`)
+  - **SerpApi Google Flights Integration (current):** Implemented verified `GET https://serpapi.com/search.json` (`engine=google_flights`) adapter (`src/lib/providers/serpapi-flights.ts`), separate atomic DynamoDB monthly quota partition (`PROVIDER#SERPAPI_FLIGHTS`, `src/lib/providers/serpapi-flight-quota.ts`, `FLIGHT_PROVIDER_MONTHLY_LIMIT=250`, `FLIGHT_PROVIDER_EXTERNAL_USED_OFFSET`), passenger/date/route/class-aware 6h caching, conservative `FLIGHT_PROVIDER_DISABLED=true` default, strict `api_key` query-string redaction, `best_flights`/`other_flights` normalization & deduplication, airport-change & overnight detection (caught & fixed `diffCalendarDaysISO` arg order), door-to-door multimodal connector/buffer engine (`src/features/routing/flight-multimodal.ts`), recovery integration, protected `/api/flights/search` route, upgraded flight UI cards in `PlanJourneyWorkspace`, and `5` mocked regression tests (`tests/serpapi-flights.test.ts`)
 - **Audit Scope:** Production Data Persistence, Lifecycle CRUD, Security/Sanitization, Routing Rank Quality, UI/UX Polish, Local vs. AWS Verification & API Readiness
 
 ---
@@ -236,15 +237,23 @@ To transition the remaining cloud persistence, AI, and live transit modules from
 |---|---|---|
 | **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `99 / 99` tests across `19` test suites** |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `104 / 104` tests across `20` test suites** |
 | **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
-| **Production Build** | `npm run build` (`next build`) | **PASS — `52/52` routes compiled cleanly (`Middleware 35.9 kB`)** |
+| **Production Build** | `npm run build` (`next build`) | **PASS — `53/53` routes compiled cleanly (`Middleware 35.9 kB`)** |
 | **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |
 
 ---
 
 ## 8. Remaining Incomplete Functionality & Cloud Configuration
 
+- **Exact EC2 Environment Configuration for SerpApi Google Flights (do NOT commit real keys):**
+  - `FLIGHT_PROVIDER_API_BASE_URL=https://serpapi.com/search.json`
+  - `FLIGHT_PROVIDER_API_KEY=<server-only SerpApi key>`
+  - `FLIGHT_PROVIDER_DISABLED=true` *(set `false` only when ready for live authenticated searches)*
+  - `FLIGHT_PROVIDER_MONTHLY_LIMIT=250`
+  - `FLIGHT_PROVIDER_EXTERNAL_USED_OFFSET=0` *(increment to reflect manual/EC2 probes run outside TripReflow)*
+  - Uses separate DynamoDB partition `PK = PROVIDER#SERPAPI_FLIGHTS`, `SK = QUOTA#YYYY-MM` and `SK = CACHE#FLIGHT#<DEP>#<ARR>#<DATE>#ADT<n>#CLS<c>` (6h TTL).
+  - *Limitations:* Search results do NOT include live aircraft tracking, real-time delays, or confirmed seat availability/bookings.
 - **Exact EC2 Environment Configuration for RailKit (do NOT commit real keys):**
   - `RAIL_PROVIDER_API_BASE_URL=https://railkit-indian-railway-data.p.rapidapi.com`
   - `RAIL_PROVIDER_API_KEY=<server-only RapidAPI key>`

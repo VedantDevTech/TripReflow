@@ -11,6 +11,10 @@ import {
   getRailKitConfigSummary,
   searchRailKitTrainsBetween,
 } from "@/lib/providers/railkit-rail";
+import {
+  getFlightProviderConfigSummary,
+  searchSerpApiFlights,
+} from "@/lib/providers/serpapi-flights";
 import { fetchRoadOrWalkingGeometry } from "@/lib/providers/road-routing";
 import type {
   AuthorizationRequirement,
@@ -193,6 +197,44 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
           scheduledDepartureISO: `${t.departureDateISO}T${t.departureTime24}:00+05:30`,
           scheduledArrivalISO: `${t.arrivalDateISO}T${t.arrivalTime24}:00+05:30`,
           durationMinutes: t.durationMinutes,
+        }));
+        return {
+          status: "ok",
+          providerId,
+          sourceLabel: res.provenance.source,
+          isLive: res.cacheStatus === "live",
+          fetchedAtISO:
+            res.provenance.lastUpdatedISO ?? new Date().toISOString(),
+          provenance: res.provenance,
+          data: summaries,
+        };
+      }
+      if (domain === "flights") {
+        const res = await searchSerpApiFlights({
+          departureAirportCode: query.originCodeOrLatLon,
+          arrivalAirportCode: query.destinationCodeOrLatLon,
+          outboundDateISO: query.departureDateISO,
+          adults: query.passengers ?? 1,
+        });
+        if (!res.ok) {
+          return {
+            status: "unavailable",
+            providerId,
+            capability: "searchTransportationServices",
+            reason: res.errorMessage ?? "SerpApi flight search unavailable.",
+            requiredEnvVars,
+          };
+        }
+        const summaries: StandardizedServiceSummary[] = res.flights.map((f) => ({
+          serviceId: f.id,
+          operatorName: `${f.primaryAirline} (${f.cabinClass})`,
+          serviceCode: f.flightNumbers.join("/"),
+          mode: "flight",
+          fromCode: f.departureAirportCode,
+          toCode: f.arrivalAirportCode,
+          scheduledDepartureISO: `${f.departureLocalDateISO}T${f.departureLocalTime24}:00`,
+          scheduledArrivalISO: `${f.arrivalLocalDateISO}T${f.arrivalLocalTime24}:00`,
+          durationMinutes: f.totalDurationMinutes,
         }));
         return {
           status: "ok",
@@ -391,23 +433,23 @@ export const privateBusesProvider: PrivateBusesProvider =
 export const flightsProvider: FlightsProvider =
   createPendingAuthorizedTransitProvider({
     domain: "flights",
-    providerId: "domestic-aviation-gds-adapter",
-    displayName: "Domestic Aviation Schedule, Status & Fare Adapter",
-    authorizationRequirement: "commercial_agreement",
+    providerId: "serpapi-google-flights-adapter",
+    displayName: "Domestic Flights (SerpApi Google Flights Search Adapter)",
+    authorizationRequirement: "api_key_registration",
     requiredEnvVars: ["FLIGHT_PROVIDER_API_BASE_URL", "FLIGHT_PROVIDER_API_KEY"],
     locationCategoryFilter: ["airport", "city"],
     capabilities: {
       searchLocations: true,
       searchTransportationServices: true,
       getSchedules: true,
-      getRunningStatus: true,
+      getRunningStatus: false, // Flight search does NOT provide live aircraft tracking or real-time delays
       getFares: true,
-      getAvailability: true,
+      getAvailability: false, // Search results are NOT confirmed seat inventory or bookings
       getRouteGeometry: false,
-      getServiceDisruptions: true,
+      getServiceDisruptions: false,
     },
     complianceNotes:
-      "Compatible with Amadeus Self-Service/Enterprise, Duffel, Cirium, or FlightAware commercial API keys.",
+      "Verified GET https://serpapi.com/search.json (engine=google_flights). Disabled conservatively by default (FLIGHT_PROVIDER_DISABLED=true). Separate atomic DynamoDB monthly quota (250/mo + external offset), 6h passenger/date/route/class-aware cache, and api_key query redaction.",
   });
 
 export const cabsAndAutosProvider: CabsAndAutosProvider =
@@ -671,11 +713,18 @@ export const ALL_DOMAIN_PROVIDERS: readonly BaseDomainProvider[] = [
 
 export function listProviderDescriptors(): ProviderDescriptor[] {
   const railCfg = getRailKitConfigSummary();
+  const flightCfg = getFlightProviderConfigSummary();
   return ALL_DOMAIN_PROVIDERS.map((p) => {
     if (p.descriptor.domain === "indian_railways") {
       return {
         ...p.descriptor,
         isLiveConfigured: railCfg.configured && !railCfg.disabled,
+      };
+    }
+    if (p.descriptor.domain === "flights") {
+      return {
+        ...p.descriptor,
+        isLiveConfigured: flightCfg.configured && !flightCfg.disabled,
       };
     }
     return p.descriptor;
