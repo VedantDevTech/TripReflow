@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logAuthDiagnostic } from "@/lib/auth/diagnostics";
 import {
   SESSION_COOKIE_NAME,
-  unsealSessionTokenEdge,
+  unsealSessionTokenEdgeDetailed,
 } from "@/lib/auth/edge-session";
 import {
   buildPublicAppUrl,
@@ -43,9 +44,29 @@ export async function middleware(request: NextRequest) {
   }
 
   const rawSession = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = await unsealSessionTokenEdge(rawSession);
+  const result = await unsealSessionTokenEdgeDetailed(rawSession);
 
-  if (!session) {
+  if (!result.ok) {
+    // Emit safe diagnostics when a cookie was supplied OR secret config is missing/short
+    if (
+      result.reason !== "missing_cookie" ||
+      !result.secretConfigured ||
+      result.secretLengthBucket === "<32"
+    ) {
+      logAuthDiagnostic({
+        event: "middleware_session_rejected",
+        runtime: "edge",
+        level: "warn",
+        cookieName: SESSION_COOKIE_NAME,
+        cookiePresent: Boolean(rawSession),
+        cookieValueBytes: result.cookieValueBytes,
+        failureCategory: result.reason,
+        secretConfigured: result.secretConfigured,
+        secretLengthBucket: result.secretLengthBucket,
+        destination: pathname,
+      });
+    }
+
     const safeTarget = validateSafeRedirectPath(
       `${pathname}${search}`,
       "/dashboard"

@@ -4,10 +4,12 @@ import {
   authenticateWithCognitoPassword,
   mapCognitoErrorToSafeMessage,
 } from "@/lib/auth/cognito";
+import { logAuthDiagnostic } from "@/lib/auth/diagnostics";
 import {
   CSRF_COOKIE_NAME,
+  applySessionCookieToResponse,
+  createServerSession,
   getTemporarySessionAccountState,
-  setServerSessionCookie,
   verifyCognitoIdToken,
 } from "@/lib/auth/session";
 import {
@@ -98,7 +100,7 @@ export async function POST(request: Request) {
       }
     }
 
-    await setServerSessionCookie({
+    const createdSession = await createServerSession({
       sub: verified.sub,
       cognitoUsername: verified.cognitoUsername,
       email: verified.email,
@@ -110,10 +112,27 @@ export async function POST(request: Request) {
       refreshToken: tokens.refreshToken,
     });
 
-    return NextResponse.json({
+    const redirectTo = onboardingCompleted ? requestedNext : "/onboarding";
+    const response = NextResponse.json({
       ok: true,
-      redirectTo: onboardingCompleted ? requestedNext : "/onboarding",
+      redirectTo,
     });
+    applySessionCookieToResponse(response, createdSession);
+
+    logAuthDiagnostic({
+      event: "password_login_session_issued",
+      runtime: "node",
+      cookieName: "tripreflow_session",
+      cookiePresent: true,
+      cookieValueBytes: createdSession.cookieValueBytes,
+      headerEstimateBytes: createdSession.headerEstimateBytes,
+      storageBackend: createdSession.storageBackend,
+      tokenVaultStored: createdSession.tokenVaultStored,
+      onboardingCompleted,
+      destination: redirectTo,
+    });
+
+    return response;
   } catch (err) {
     const mapped = mapCognitoErrorToSafeMessage(err);
     return NextResponse.json(

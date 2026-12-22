@@ -1,6 +1,13 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
 import { getServerAuthConfig } from "@/lib/aws/config";
+import {
+  MAX_SAFE_COOKIE_VALUE_BYTES,
+  estimateSetCookieHeaderBytes,
+  logAuthDiagnostic,
+  utf8ByteLength,
+} from "@/lib/auth/diagnostics";
 import {
   CSRF_COOKIE_NAME,
   OAUTH_PKCE_COOKIE_NAME,
@@ -10,9 +17,19 @@ import {
   TEMP_PROFILE_COOKIE_NAME,
   decryptWebCryptoPayload,
   encryptWebCryptoPayload,
+  generateOpaqueSessionId,
+  getAuthCookieAttributes,
+  sealCompactSessionCookieValue,
   unsealSessionTokenEdge,
+  unsealSessionTokenEdgeDetailed,
   type AuthenticatedSession,
 } from "@/lib/auth/edge-session";
+import {
+  getSessionTokens,
+  revokeSessionTokens,
+  storeSessionTokens,
+  type SessionVaultBackend,
+} from "@/lib/auth/token-vault";
 import type {
   TravelPreferencesRecord,
   UserProfileRecord,
@@ -38,6 +55,17 @@ export interface TemporarySessionAccountState {
   ownerSub: string;
   profile?: UserProfileRecord;
   preferences?: TravelPreferencesRecord;
+}
+
+export interface CreatedServerSession {
+  sid: string;
+  token: string;
+  maxAgeSeconds: number;
+  cookieValueBytes: number;
+  headerEstimateBytes: number;
+  expiresAtEpochSeconds: number;
+  storageBackend: SessionVaultBackend | "cookie_only";
+  tokenVaultStored: boolean;
 }
 
 /**
@@ -99,22 +127,43 @@ export async function verifyCognitoIdToken(idToken: string): Promise<{
 }
 
 /**
- * Encrypts session claims + Cognito tokens into an AES-256-GCM authenticated token.
+ * Creates a compact encrypted browser cookie (`tripreflow_session`, ~300–450 bytes)
+ * containing an opaque `sid` and minimal identity claims ONLY.
+ * Large Cognito access/refresh tokens are encrypted and stored strictly server-side
+ * in `token-vault.ts` (DynamoDB when configured, encrypted local vault otherwise).
  */
-export async function sealSessionToken(
+export async function createServerSession(
   session: Omit<AuthenticatedSession, "expiresAtEpochSeconds">
-): Promise<{ token: string; maxAgeSeconds: number }> {
+): Promise<CreatedServerSession> {
   const config = getServerAuthConfig();
   if (!config.sessionSecret || config.sessionSecret.length < 32) {
     throw new Error("AUTH_SESSION_SECRET must be at least 32 characters.");
   }
 
+  const sid = session.sid?.trim() || generateOpaqueSessionId();
   const maxAgeSeconds = session.rememberMe
     ? REMEMBER_ME_SECONDS
     : STANDARD_SESSION_SECONDS;
 
-  const { token } = await encryptWebCryptoPayload(
-    {
+  let storageBackend: SessionVaultBackend | "cookie_only" = "cookie_only";
+  let tokenVaultStored = false;
+
+  if (session.accessToken || session.refreshToken) {
+    const stored = await storeSessionTokens({
+      sid,
+      ownerSub: session.sub,
+      cognitoUsername: session.cognitoUsername,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      ttlSeconds: maxAgeSeconds,
+    });
+    storageBackend = stored.backend;
+    tokenVaultStored = stored.stored;
+  }
+
+  const { token, cookieValueBytes, expiresAtEpochSeconds } =
+    await sealCompactSessionCookieValue({
+      sid,
       sub: session.sub,
       cognitoUsername: session.cognitoUsername,
       email: session.email,
@@ -122,18 +171,42 @@ export async function sealSessionToken(
       emailVerified: session.emailVerified,
       onboardingCompleted: session.onboardingCompleted,
       rememberMe: session.rememberMe,
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-    },
-    config.sessionSecret,
-    maxAgeSeconds
+      secret: config.sessionSecret,
+      ttlSeconds: maxAgeSeconds,
+    });
+
+  const secure = process.env.NODE_ENV === "production";
+  const headerEstimateBytes = estimateSetCookieHeaderBytes(
+    SESSION_COOKIE_NAME,
+    token,
+    { secure, maxAgeSeconds }
   );
 
-  return { token, maxAgeSeconds };
+  return {
+    sid,
+    token,
+    maxAgeSeconds,
+    cookieValueBytes,
+    headerEstimateBytes,
+    expiresAtEpochSeconds,
+    storageBackend,
+    tokenVaultStored,
+  };
 }
 
 /**
- * Decrypts and validates an AES-256-GCM session token.
+ * Seals a compact session cookie (ZERO Cognito access/refresh tokens inside cookie value).
+ * Preserved for direct unit testing & backwards compatibility.
+ */
+export async function sealSessionToken(
+  session: Omit<AuthenticatedSession, "expiresAtEpochSeconds">
+): Promise<{ token: string; maxAgeSeconds: number }> {
+  const created = await createServerSession(session);
+  return { token: created.token, maxAgeSeconds: created.maxAgeSeconds };
+}
+
+/**
+ * Decrypts and validates a session cookie token (claims only; no vault hydration).
  */
 export async function unsealSessionToken(
   token: string | undefined,
@@ -143,37 +216,129 @@ export async function unsealSessionToken(
 }
 
 /**
- * Sets the encrypted HTTP-only session cookie on the Next.js response cookie store.
+ * Attaches the compact HTTP-only session cookie directly to a `NextResponse`
+ * (preferred over `cookies().set()` for OAuth `307` redirects behind Nginx).
+ */
+export function applySessionCookieToResponse(
+  response: NextResponse,
+  created: Pick<CreatedServerSession, "token" | "maxAgeSeconds">
+): void {
+  response.cookies.set(
+    SESSION_COOKIE_NAME,
+    created.token,
+    getAuthCookieAttributes(created.maxAgeSeconds)
+  );
+}
+
+/**
+ * Clears session & temporary profile cookies directly on a `NextResponse`
+ * using matching attributes (`Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure`).
+ */
+export function clearSessionCookiesOnResponse(response: NextResponse): void {
+  const clearAttrs = getAuthCookieAttributes(0);
+  response.cookies.set(SESSION_COOKIE_NAME, "", clearAttrs);
+  response.cookies.set(TEMP_PROFILE_COOKIE_NAME, "", clearAttrs);
+}
+
+/**
+ * Sets the compact encrypted HTTP-only session cookie on the Next.js cookie store.
  */
 export async function setServerSessionCookie(
   session: Omit<AuthenticatedSession, "expiresAtEpochSeconds">
-): Promise<void> {
-  const { token, maxAgeSeconds } = await sealSessionToken(session);
+): Promise<CreatedServerSession> {
+  const created = await createServerSession(session);
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: maxAgeSeconds,
-  });
+  cookieStore.set(
+    SESSION_COOKIE_NAME,
+    created.token,
+    getAuthCookieAttributes(created.maxAgeSeconds)
+  );
+  return created;
 }
 
 /**
- * Clears the session cookie on logout.
+ * Clears the session cookie and revokes server-side vault tokens on logout.
  */
-export async function clearServerSessionCookie(): Promise<void> {
+export async function clearServerSessionCookie(
+  session?: Pick<AuthenticatedSession, "sid" | "sub" | "expiresAtEpochSeconds"> | null
+): Promise<void> {
+  if (session?.sid && session.sub) {
+    await revokeSessionTokens({
+      sid: session.sid,
+      ownerSub: session.sub,
+      expiresAtEpochSeconds: session.expiresAtEpochSeconds,
+    });
+  }
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  const clearAttrs = getAuthCookieAttributes(0);
+  cookieStore.set(SESSION_COOKIE_NAME, "", clearAttrs);
+  cookieStore.set(TEMP_PROFILE_COOKIE_NAME, "", clearAttrs);
 }
 
 /**
- * Reads the current authenticated server session (never exposes raw tokens to client props).
+ * Reads & validates the current authenticated server session and hydrates
+ * Cognito tokens strictly server-side from the encrypted token vault.
+ * Returns `null` if missing, invalid, expired, or explicitly revoked via logout.
  */
 export async function getServerSession(): Promise<AuthenticatedSession | null> {
   const cookieStore = await cookies();
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return unsealSessionTokenEdge(raw);
+  const result = await unsealSessionTokenEdgeDetailed(raw);
+
+  if (!result.ok) {
+    if (
+      result.reason !== "missing_cookie" ||
+      !result.secretConfigured ||
+      result.secretLengthBucket === "<32"
+    ) {
+      logAuthDiagnostic({
+        event: "node_session_rejected",
+        runtime: "node",
+        level: "warn",
+        cookieName: SESSION_COOKIE_NAME,
+        cookiePresent: Boolean(raw),
+        cookieValueBytes: result.cookieValueBytes,
+        failureCategory: result.reason,
+        secretConfigured: result.secretConfigured,
+        secretLengthBucket: result.secretLengthBucket,
+      });
+    }
+    return null;
+  }
+
+  const session = result.session;
+  if (session.sid) {
+    const vaultLookup = await getSessionTokens({
+      sid: session.sid,
+      ownerSub: session.sub,
+    });
+
+    if (vaultLookup.status === "revoked") {
+      logAuthDiagnostic({
+        event: "node_session_rejected",
+        runtime: "node",
+        level: "warn",
+        cookieName: SESSION_COOKIE_NAME,
+        cookiePresent: true,
+        cookieValueBytes: result.cookieValueBytes,
+        failureCategory: "vault_revoked",
+        storageBackend: vaultLookup.backend,
+      });
+      return null;
+    }
+
+    if (vaultLookup.status === "found") {
+      return {
+        ...session,
+        cognitoUsername:
+          vaultLookup.tokens.cognitoUsername || session.cognitoUsername,
+        accessToken: vaultLookup.tokens.accessToken,
+        refreshToken: vaultLookup.tokens.refreshToken,
+      };
+    }
+  }
+
+  return session;
 }
 
 export function toPublicUserSession(
@@ -216,16 +381,20 @@ export async function getTemporarySessionAccountState(
 }
 
 /**
- * Stores temporary encrypted session-scoped onboarding/profile state in an HTTP-only cookie
- * when DynamoDB is unavailable. Never writes to demo storage and never exposes secrets.
+ * Builds an encrypted HTTP-only temporary profile cookie token (strictly size-checked).
  */
-export async function setTemporarySessionAccountState(
+export async function sealTemporarySessionAccountState(
   ownerSub: string,
   updates: {
     profile?: UserProfileRecord;
     preferences?: TravelPreferencesRecord;
   }
-): Promise<TemporarySessionAccountState> {
+): Promise<{
+  merged: TemporarySessionAccountState;
+  token: string;
+  cookieValueBytes: number;
+  maxAgeSeconds: number;
+}> {
   const config = getServerAuthConfig();
   if (!config.sessionSecret || config.sessionSecret.length < 32) {
     throw new Error("AUTH_SESSION_SECRET must be at least 32 characters.");
@@ -248,16 +417,60 @@ export async function setTemporarySessionAccountState(
     REMEMBER_ME_SECONDS
   );
 
-  const cookieStore = await cookies();
-  cookieStore.set(TEMP_PROFILE_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: REMEMBER_ME_SECONDS,
-  });
+  const cookieValueBytes = utf8ByteLength(token);
+  if (cookieValueBytes > MAX_SAFE_COOKIE_VALUE_BYTES) {
+    logAuthDiagnostic({
+      event: "temp_profile_cookie_oversized",
+      runtime: "node",
+      level: "warn",
+      cookieName: TEMP_PROFILE_COOKIE_NAME,
+      cookiePresent: true,
+      cookieValueBytes,
+      failureCategory: "temp_profile_oversized",
+    });
+    throw new Error(
+      `Temporary profile cookie (${cookieValueBytes} bytes) exceeded safe browser limit (${MAX_SAFE_COOKIE_VALUE_BYTES} bytes).`
+    );
+  }
 
-  return merged;
+  return {
+    merged,
+    token,
+    cookieValueBytes,
+    maxAgeSeconds: REMEMBER_ME_SECONDS,
+  };
+}
+
+/**
+ * Stores temporary encrypted session-scoped onboarding/profile state in an HTTP-only cookie
+ * when DynamoDB is unavailable. Never writes to demo storage and never exposes secrets.
+ */
+export async function setTemporarySessionAccountState(
+  ownerSub: string,
+  updates: {
+    profile?: UserProfileRecord;
+    preferences?: TravelPreferencesRecord;
+  }
+): Promise<TemporarySessionAccountState> {
+  const sealed = await sealTemporarySessionAccountState(ownerSub, updates);
+  const cookieStore = await cookies();
+  cookieStore.set(
+    TEMP_PROFILE_COOKIE_NAME,
+    sealed.token,
+    getAuthCookieAttributes(sealed.maxAgeSeconds)
+  );
+  return sealed.merged;
+}
+
+export function applyTempProfileCookieToResponse(
+  response: NextResponse,
+  sealed: { token: string; maxAgeSeconds: number }
+): void {
+  response.cookies.set(
+    TEMP_PROFILE_COOKIE_NAME,
+    sealed.token,
+    getAuthCookieAttributes(sealed.maxAgeSeconds)
+  );
 }
 
 /**

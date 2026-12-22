@@ -2,9 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { exchangeCognitoOAuthCode } from "@/lib/auth/cognito";
 import {
+  classifySecretLength,
+  logAuthDiagnostic,
+  type AuthFailureCategory,
+} from "@/lib/auth/diagnostics";
+import { getAuthCookieAttributes } from "@/lib/auth/edge-session";
+import {
   OAUTH_PKCE_COOKIE_NAME,
+  applySessionCookieToResponse,
+  createServerSession,
   getTemporarySessionAccountState,
-  setServerSessionCookie,
   unsealOAuthStateCookie,
   verifyCognitoIdToken,
 } from "@/lib/auth/session";
@@ -13,6 +20,7 @@ import {
   safeEqualStrings,
   validateSafeRedirectPath,
 } from "@/lib/auth/security";
+import { getServerAuthConfig } from "@/lib/aws/config";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
 import { isDynamoUnavailableError } from "@/lib/db/errors";
 
@@ -22,10 +30,30 @@ import { isDynamoUnavailableError } from "@/lib/db/errors";
  * - Production: https://tripreflow.vedantai.me/api/auth/callback/cognito
  */
 export async function GET(request: NextRequest) {
-  const loginErrorRedirect = (code: string) => {
+  const clearPkceCookie = (res: NextResponse) => {
+    res.cookies.set(OAUTH_PKCE_COOKIE_NAME, "", getAuthCookieAttributes(0));
+    return res;
+  };
+
+  const loginErrorRedirect = (
+    code: AuthFailureCategory,
+    extra?: { cookiePresent?: boolean }
+  ) => {
+    const authConfig = getServerAuthConfig();
+    logAuthDiagnostic({
+      event: "oauth_callback_failed",
+      runtime: "node",
+      level: "warn",
+      cookieName: OAUTH_PKCE_COOKIE_NAME,
+      cookiePresent: extra?.cookiePresent,
+      failureCategory: code,
+      secretConfigured: Boolean(authConfig.sessionSecret),
+      secretLengthBucket: classifySecretLength(authConfig.sessionSecret),
+      destination: "/login",
+    });
     const target = buildPublicAppUrl(request, "/login");
     target.searchParams.set("error", code);
-    return NextResponse.redirect(target);
+    return clearPkceCookie(NextResponse.redirect(target));
   };
 
   const oauthError = request.nextUrl.searchParams.get("error");
@@ -42,11 +70,12 @@ export async function GET(request: NextRequest) {
 
   const cookieStore = await cookies();
   const rawPkceCookie = cookieStore.get(OAUTH_PKCE_COOKIE_NAME)?.value;
-  cookieStore.delete(OAUTH_PKCE_COOKIE_NAME);
 
   const pkceData = await unsealOAuthStateCookie(rawPkceCookie);
   if (!pkceData || !safeEqualStrings(pkceData.state, returnedState)) {
-    return loginErrorRedirect("oauth_state_mismatch");
+    return loginErrorRedirect("oauth_state_mismatch", {
+      cookiePresent: Boolean(rawPkceCookie),
+    });
   }
 
   try {
@@ -88,7 +117,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    await setServerSessionCookie({
+    // Store large Cognito access/refresh tokens strictly server-side behind an opaque `sid`
+    // and emit a tiny (~350-byte) encrypted HTTP-only cookie directly on the 307 redirect.
+    const createdSession = await createServerSession({
       sub: verified.sub,
       cognitoUsername: verified.cognitoUsername,
       email: verified.email,
@@ -102,8 +133,30 @@ export async function GET(request: NextRequest) {
 
     const safeNext = validateSafeRedirectPath(pkceData.nextPath, "/dashboard");
     const destination = onboardingCompleted ? safeNext : "/onboarding";
-    return NextResponse.redirect(buildPublicAppUrl(request, destination));
+    const response = clearPkceCookie(
+      NextResponse.redirect(buildPublicAppUrl(request, destination))
+    );
+    applySessionCookieToResponse(response, createdSession);
+
+    logAuthDiagnostic({
+      event: "oauth_callback_session_issued",
+      runtime: "node",
+      cookieName: "tripreflow_session",
+      cookiePresent: true,
+      cookieValueBytes: createdSession.cookieValueBytes,
+      headerEstimateBytes: createdSession.headerEstimateBytes,
+      storageBackend: createdSession.storageBackend,
+      tokenVaultStored: createdSession.tokenVaultStored,
+      onboardingCompleted,
+      secretConfigured: true,
+      secretLengthBucket: ">=32",
+      destination,
+    });
+
+    return response;
   } catch {
-    return loginErrorRedirect("oauth_exchange_failed");
+    return loginErrorRedirect("oauth_exchange_failed", {
+      cookiePresent: Boolean(rawPkceCookie),
+    });
   }
 }

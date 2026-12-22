@@ -3,15 +3,17 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import {
   CSRF_COOKIE_NAME,
+  applyTempProfileCookieToResponse,
   getServerSession,
   getTemporarySessionAccountState,
-  setTemporarySessionAccountState,
+  sealTemporarySessionAccountState,
 } from "@/lib/auth/session";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 import { dynamoTravelRepository } from "@/lib/db/dynamodb-repository";
 import {
   DatabaseNotConfiguredError,
   UnauthorizedOwnershipError,
+  isDynamoUnavailableError,
 } from "@/lib/db/errors";
 import type { TravelPreferencesRecord } from "@/types/account";
 
@@ -76,22 +78,34 @@ export async function GET() {
     );
   }
 
-  if (!dynamoTravelRepository.isConfigured) {
-    const tempState = await getTemporarySessionAccountState(session.sub);
-    return NextResponse.json({
-      configured: false,
-      storageMode: "temporary_session",
-      preferences: tempState?.preferences ?? null,
-    });
+  if (dynamoTravelRepository.isConfigured) {
+    try {
+      const preferences = await dynamoTravelRepository.getTravelPreferences(
+        session.sub
+      );
+      return NextResponse.json({
+        configured: true,
+        storageMode: "dynamodb",
+        preferences,
+      });
+    } catch (err) {
+      if (!isDynamoUnavailableError(err)) {
+        return NextResponse.json(
+          {
+            code: "LOAD_FAILED",
+            message: "Could not load travel preferences right now.",
+          },
+          { status: 500 }
+        );
+      }
+    }
   }
 
-  const preferences = await dynamoTravelRepository.getTravelPreferences(
-    session.sub
-  );
+  const tempState = await getTemporarySessionAccountState(session.sub);
   return NextResponse.json({
-    configured: true,
-    storageMode: "dynamodb",
-    preferences,
+    configured: false,
+    storageMode: "temporary_session",
+    preferences: tempState?.preferences ?? null,
   });
 }
 
@@ -139,18 +153,18 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!dynamoTravelRepository.isConfigured) {
+  const saveTemporaryFallback = async () => {
     const tempPreferences: TravelPreferencesRecord = {
       ownerSub: session.sub,
       ...parsed.data,
       updatedAtISO: new Date().toISOString(),
     };
 
-    await setTemporarySessionAccountState(session.sub, {
+    const sealedTemp = await sealTemporarySessionAccountState(session.sub, {
       preferences: tempPreferences,
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
       persistedToDatabase: false,
       storageMode: "temporary_session",
@@ -158,6 +172,12 @@ export async function POST(request: Request) {
         "Saved for your current browser session only — permanent cloud storage requires Amazon DynamoDB configuration.",
       preferences: tempPreferences,
     });
+    applyTempProfileCookieToResponse(response, sealedTemp);
+    return response;
+  };
+
+  if (!dynamoTravelRepository.isConfigured) {
+    return saveTemporaryFallback();
   }
 
   try {
@@ -172,11 +192,8 @@ export async function POST(request: Request) {
       preferences: saved,
     });
   } catch (err) {
-    if (err instanceof DatabaseNotConfiguredError) {
-      return NextResponse.json(
-        { code: err.code, message: err.message },
-        { status: 503 }
-      );
+    if (err instanceof DatabaseNotConfiguredError || isDynamoUnavailableError(err)) {
+      return saveTemporaryFallback();
     }
     if (err instanceof UnauthorizedOwnershipError) {
       return NextResponse.json(

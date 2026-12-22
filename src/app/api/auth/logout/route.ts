@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { revokeCognitoAccessToken } from "@/lib/auth/cognito";
+import { logAuthDiagnostic } from "@/lib/auth/diagnostics";
 import {
   CSRF_COOKIE_NAME,
-  clearServerSessionCookie,
+  clearSessionCookiesOnResponse,
   getServerSession,
 } from "@/lib/auth/session";
+import { revokeSessionTokens } from "@/lib/auth/token-vault";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 
 export async function POST(request: Request) {
@@ -28,6 +30,24 @@ export async function POST(request: Request) {
     await revokeCognitoAccessToken(session.accessToken);
   }
 
-  await clearServerSessionCookie();
-  return NextResponse.json({ ok: true, redirectTo: "/login" });
+  if (session?.sid && session.sub) {
+    await revokeSessionTokens({
+      sid: session.sid,
+      ownerSub: session.sub,
+      expiresAtEpochSeconds: session.expiresAtEpochSeconds,
+    });
+  }
+
+  const response = NextResponse.json({ ok: true, redirectTo: "/login" });
+  clearSessionCookiesOnResponse(response);
+
+  logAuthDiagnostic({
+    event: "session_logged_out",
+    runtime: "node",
+    cookieName: "tripreflow_session",
+    cookiePresent: false,
+    destination: "/login",
+  });
+
+  return response;
 }

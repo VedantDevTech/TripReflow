@@ -10,7 +10,11 @@ vi.mock("next/headers", () => ({
       return val !== undefined ? { name, value: val } : undefined;
     },
     set: (name: string, value: string) => {
-      cookieJar.set(name, value);
+      if (value === "") {
+        cookieJar.delete(name);
+      } else {
+        cookieJar.set(name, value);
+      }
     },
     delete: (name: string) => {
       cookieJar.delete(name);
@@ -24,6 +28,7 @@ vi.mock("@/lib/auth/cognito", async (importOriginal) => {
     ...actual,
     exchangeCognitoOAuthCode: vi.fn(),
     refreshCognitoTokens: vi.fn(),
+    revokeCognitoAccessToken: vi.fn(),
   };
 });
 
@@ -38,6 +43,7 @@ import {
   generateCsrfToken,
   verifyMutatingRequestSecurity,
 } from "@/lib/auth/security";
+import { clearLocalTokenVaultForTests } from "@/lib/auth/token-vault";
 import { getServerAuthConfig } from "@/lib/aws/config";
 import { GET as oauthCallbackGet } from "@/app/api/auth/callback/cognito/route";
 import {
@@ -47,11 +53,27 @@ import {
 import { POST as postPreferencesRoute } from "@/app/api/account/preferences/route";
 import { DEFAULT_TRAVEL_PREFERENCES } from "@/config/preferences-options";
 
+function syncResponseCookiesToJar(res: Response) {
+  const nextRes = res as unknown as {
+    cookies?: { getAll: () => { name: string; value: string; maxAge?: number }[] };
+  };
+  if (nextRes.cookies) {
+    for (const c of nextRes.cookies.getAll()) {
+      if (c.maxAge === 0 || c.value === "") {
+        cookieJar.delete(c.name);
+      } else {
+        cookieJar.set(c.name, c.value);
+      }
+    }
+  }
+}
+
 describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback Onboarding", () => {
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
     cookieJar.clear();
+    clearLocalTokenVaultForTests();
     vi.restoreAllMocks();
     process.env.AUTH_SESSION_SECRET =
       "p0-test-session-secret-with-at-least-32-bytes!!";
@@ -66,6 +88,7 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
   afterEach(() => {
     process.env = { ...originalEnv };
     cookieJar.clear();
+    clearLocalTokenVaultForTests();
   });
 
   it("never redirects production traffic to localhost, 127.0.0.1, or internal port 3001 behind Nginx/PM2", () => {
@@ -85,7 +108,6 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
       })
     ).toBe(false);
 
-    // Simulate PM2 bound to http://127.0.0.1:3001 behind Nginx proxy
     const pm2InternalRequest = new Request(
       "http://127.0.0.1:3001/api/auth/callback/cognito?code=abc&state=xyz",
       {
@@ -99,7 +121,7 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
 
     const origin = resolveValidatedAppOrigin(pm2InternalRequest, {
       nodeEnv: "production",
-      configuredAppUrl: "http://127.0.0.1:3001", // Even if env accidentally has loopback!
+      configuredAppUrl: "http://127.0.0.1:3001",
     });
     expect(origin).toBe("https://tripreflow.vedantai.me");
 
@@ -115,7 +137,6 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
       "https://tripreflow.vedantai.me/onboarding"
     );
 
-    // Rejects Host / X-Forwarded-Host header poisoning in production
     const poisonedRequest = new Request("http://127.0.0.1:3001/dashboard", {
       headers: {
         host: "evil-phishing.example.com",
@@ -130,7 +151,6 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
       })
     ).toBe("https://tripreflow.vedantai.me");
 
-    // Verify getServerAuthConfig also sanitizes loopback NEXT_PUBLIC_APP_URL in production
     (process.env as Record<string, string | undefined>).NODE_ENV = "production";
     process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3001";
     const prodConfig = getServerAuthConfig();
@@ -197,7 +217,6 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
     });
     cookieJar.set(sessionModule.OAUTH_PKCE_COOKIE_NAME, sealedPkce);
 
-    // 1. Mismatched OAuth state must fail safely and redirect to production /login
     const badStateReq = new NextRequest(
       "http://127.0.0.1:3001/api/auth/callback/cognito?code=oauth-code-1&state=wrong-state",
       {
@@ -214,7 +233,6 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
       "https://tripreflow.vedantai.me/login?error=oauth_state_mismatch"
     );
 
-    // 2. Valid OAuth callback for a brand-new Google user redirects to https://tripreflow.vedantai.me/onboarding
     cookieJar.set(sessionModule.OAUTH_PKCE_COOKIE_NAME, sealedPkce);
     vi.mocked(cognitoModule.exchangeCognitoOAuthCode).mockResolvedValueOnce({
       idToken: "mock-google-id-token",
@@ -242,6 +260,8 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
     );
 
     const okRes = await oauthCallbackGet(validCallbackReq);
+    syncResponseCookiesToJar(okRes);
+
     expect(okRes.status).toBe(307);
     expect(okRes.headers.get("location")).toBe(
       "https://tripreflow.vedantai.me/onboarding"
@@ -253,6 +273,10 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
     expect(savedSession?.sub).toBe("google-user-sub-001");
     expect(savedSession?.cognitoUsername).toBe("Google_10982736455");
     expect(savedSession?.onboardingCompleted).toBe(false);
+    expect(savedSession?.sid).toBeTruthy();
+    // Raw Cognito tokens must NEVER reside inside the cookie payload
+    expect(savedSession?.accessToken).toBeUndefined();
+    expect(savedSession?.refreshToken).toBeUndefined();
   });
 
   it("completes onboarding cleanly in temporary_session mode when DynamoDB is unconfigured and enforces sub isolation", async () => {
@@ -290,6 +314,8 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
     });
 
     const profileRes = await postProfileRoute(profileReq);
+    syncResponseCookiesToJar(profileRes);
+
     expect(profileRes.status).toBe(200);
     const profileJson = (await profileRes.json()) as {
       ok: boolean;
@@ -303,12 +329,10 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
     expect(profileJson.profile.preferredName).toBe("Meera");
     expect(profileJson.profile.onboardingCompleted).toBe(true);
 
-    // Session cookie itself must now have onboardingCompleted = true (prevents redirect loops)
     const updatedSession = await sessionModule.getServerSession();
     expect(updatedSession?.onboardingCompleted).toBe(true);
     expect(updatedSession?.name).toBe("Meera");
 
-    // Travel preferences also save in temporary_session mode without 503 failure
     const prefsReq = new Request(
       "http://localhost:3001/api/account/preferences",
       {
@@ -323,6 +347,8 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
       }
     );
     const prefsRes = await postPreferencesRoute(prefsReq);
+    syncResponseCookiesToJar(prefsRes);
+
     expect(prefsRes.status).toBe(200);
     const prefsJson = (await prefsRes.json()) as {
       ok: boolean;
@@ -333,7 +359,6 @@ describe("P0 Authentication, Nginx Reverse-Proxy Redirects & Session-Fallback On
     expect(prefsJson.persistedToDatabase).toBe(false);
     expect(prefsJson.storageMode).toBe("temporary_session");
 
-    // Cross-user check: if a DIFFERENT user signs in on the same browser, they NEVER inherit user 1's temporary profile
     await sessionModule.setServerSessionCookie({
       sub: "different-cognito-sub-002",
       email: "rohan@example.com",

@@ -4,7 +4,53 @@
 - **Live Production Platform:** `https://tripreflow.vedantai.me` (`200 OK` — Operational on AWS EC2 `t3.small`, Ubuntu Linux, Nginx, PM2, HTTPS)
 - **Live Interactive Guest Demo:** `https://tripreflow.vedantai.me/demo` (`200 OK` — Zero-login workspace)
 - **Live Health Endpoint:** `https://tripreflow.vedantai.me/api/health` (`{"application":"TripReflow","status":"operational","version":"0.3.0",...}`)
-- **Audit Scope:** Production Readiness, Functional Verification, Mathematical Consistency, Data Integrity & Security Hardening
+- **Latest Urgent Incident Fix (2026-12-22):** P0 Production Google OAuth Redirect Loop (`/api/auth/callback/cognito` → `/onboarding` → `/login`)
+- **Audit Scope:** Production Readiness, Auth Cookie Architecture, Functional Verification, Mathematical Consistency, Data Integrity & Security Hardening
+
+---
+
+## 0. Urgent P0 Incident Report — Production Google OAuth Redirect Loop
+
+### Observed Production Evidence
+```text
+GET /api/auth/oauth/google       307
+GET /api/auth/callback/cognito   307
+GET /onboarding                  307
+GET /login                       304
+GET /api/auth/csrf               200
+```
+- Cognito `invalid_scope` was already resolved.
+- Nginx previously failed with HTTP `502` due to oversized upstream response headers; increasing `proxy_buffer_size` to `32k` cleared the `502`, but the browser still bounced immediately from `/onboarding` back to `/login`.
+
+### Root Cause
+1. **Oversized encrypted `tripreflow_session` cookie (Primary Root Cause):** `src/lib/auth/session.ts` previously embedded the full raw Cognito `accessToken` (~1.4 KB) and Google-federated `refreshToken` (~2.6 KB JWE) directly inside the AES-256-GCM encrypted `tripreflow_session` browser cookie. After JSON serialization, AES-GCM IV/tag overhead, and base64url encoding, the single `Set-Cookie` header exceeded **4,500–6,000+ bytes** — surpassing both Nginx's default header buffer (explaining the prior `502`) and browsers' hard **4,096-byte RFC 6265 per-cookie limit**. The browser silently dropped `tripreflow_session` on the `307` callback redirect, causing `GET /onboarding` to arrive with zero session cookie and trigger `307 /login?next=%2Fonboarding`.
+2. **Redirect cookie attachment & fallback resilience:** OAuth handlers previously used `cookies().set()` before returning `NextResponse.redirect(...)` rather than attaching `Set-Cookie` headers directly to the redirect response, and lacked `isDynamoUnavailableError` fallback when checking DynamoDB on profile/preferences saves.
+3. **Lack of safe cookie/auth failure diagnostics:** Edge Middleware and Node session verification silently returned `null` without logging cookie byte length or failure category.
+
+### Fix Implemented
+1. **Compact opaque session cookie (`src/lib/auth/edge-session.ts`):**
+   - Replaced embedded Cognito JWTs with a compact `v2` AES-256-GCM encrypted cookie holding an opaque 256-bit random session ID (`sid`), minimal capped identity claims (`sub`, `un`, `em`, `nm`, `ev`, `ob`, `rm`), and `iat`/`exp`.
+   - Typical production cookie size dropped from **4,500–6,000+ bytes** to **`340` bytes value / `428` bytes full `Set-Cookie` header** (**< 11%** of the 4,096-byte browser ceiling).
+   - Added hard runtime guard `MAX_SAFE_COOKIE_VALUE_BYTES = 3500` so oversized cookies can never be silently emitted.
+   - Kept full Edge + Node WebCrypto (`AES-GCM` / `SHA-256`) consistency with zero Node-only imports in `src/middleware.ts`.
+2. **Server-side encrypted Cognito token vault (`src/lib/auth/token-vault.ts`):**
+   - Raw Cognito `accessToken` and `refreshToken` are now encrypted with `AES-256-GCM` (`AUTH_SESSION_SECRET`) and stored strictly server-side keyed by `SHA-256(sid)` — **never** placed in browser cookies, `localStorage`, `sessionStorage`, client JS, API responses, or logs.
+   - Automatically uses **Amazon DynamoDB** (`PK = SESSION#<sha256(sid)>`, `SK = TOKENS`, `ttlEpochSeconds`) when configured, and falls back seamlessly to an encrypted server-only local vault (`0o700` dir / `0o600` files under `SESSION_STORE_DIR` or `os.tmpdir()/tripreflow-sessions` + in-memory cache) when DynamoDB is unavailable.
+   - Logout writes a `revoked: true` tombstone until natural expiry so replaying a captured pre-logout cookie fails closed in `getServerSession()`.
+3. **Direct `NextResponse` cookie attachment (`oauth/google`, `callback/cognito`, `login`, `logout`, `session`, `csrf`, `account/profile`, `account/preferences`):**
+   - All `Set-Cookie` and cookie-clearing headers are now attached directly to the returned `NextResponse` with uniform `HttpOnly`, `Secure` (production), `SameSite=Lax`, and `Path=/` attributes.
+   - `account/profile` and `account/preferences` preserve `session.sid` and cleanly handle `isDynamoUnavailableError` in `temporary_session` mode (preventing onboarding redirect loops when DynamoDB is unavailable).
+4. **Safe structured diagnostics (`src/lib/auth/diagnostics.ts`):**
+   - Emits single-line JSON (`scope: "tripreflow.auth"`) reporting only `event`, `runtime` (`edge` | `node`), `cookieName`, `cookiePresent`, `cookieValueBytes`, `headerEstimateBytes`, `storageBackend`, `secretConfigured`, `secretLengthBucket` (`"0" | "<32" | ">=32"`), `onboardingCompleted`, and `failureCategory`.
+   - Zero secrets, tokens, session IDs, cookies, emails, or PII are ever logged.
+
+### Verification Results (Post-Fix)
+- `npm run typecheck` (`tsc --noEmit`): **PASS** (`0` errors)
+- `npm run lint` (`eslint src tests`): **PASS** (`0` errors, `0` warnings)
+- `npm run test` (`vitest run`): **PASS — `82 / 82` tests across `16` test suites**, including new `tests/p0-oauth-cookie-loop-regression.test.ts` validating realistic `4.5KB+` Cognito access + refresh tokens end-to-end across Google OAuth start → callback → `/onboarding` (`middleware`) → onboarding save (no DynamoDB) → `/dashboard` → token refresh (`POST /api/auth/session` reading vaulted refresh token) → logout (global revoke + replay blocked) + diagnostic secret hygiene
+- `npm run build` (`next build`): **PASS — `51/51` pages compiled**, `Middleware 35.9 kB` (clean Edge bundle with zero Node.js leaks)
+- Measured cookie size in regression test: **`cookieValueBytes: 340` bytes**, **`headerEstimateBytes: 428` bytes**
+- **EC2 note:** Per instructions, production EC2 was **not** modified directly. Once this commit is pushed, redeploy on EC2 (`./deploy/update.sh`) and verify `pm2 logs tripreflow` shows `oauth_callback_session_issued` with `cookieValueBytes` ~300–450 bytes.
 
 ---
 
@@ -147,9 +193,9 @@ To transition the remaining cloud persistence, AI, and live transit modules from
 |---|---|---|
 | **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `72 / 72` tests across `12` test suites** |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `82 / 82` tests across `16` test suites** |
 | **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
-| **Production Build** | `npm run build` (`next build`) | **PASS — `42/42` routes compiled cleanly** |
+| **Production Build** | `npm run build` (`next build`) | **PASS — `51/51` routes compiled cleanly (`Middleware 35.9 kB`)** |
 | **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |
 
 ---

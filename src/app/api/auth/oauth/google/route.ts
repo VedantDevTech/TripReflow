@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookies } from "next/headers";
 import { getServerAuthConfig } from "@/lib/aws/config";
+import {
+  estimateSetCookieHeaderBytes,
+  logAuthDiagnostic,
+  utf8ByteLength,
+} from "@/lib/auth/diagnostics";
+import { getAuthCookieAttributes } from "@/lib/auth/edge-session";
 import {
   OAUTH_PKCE_COOKIE_NAME,
   sealOAuthStateCookie,
@@ -15,6 +20,12 @@ export async function GET(request: NextRequest) {
   const config = getServerAuthConfig();
 
   if (!config.isGoogleOAuthReady || !config.cognitoDomain) {
+    logAuthDiagnostic({
+      event: "oauth_google_not_configured",
+      runtime: "node",
+      level: "warn",
+      failureCategory: "oauth_not_configured",
+    });
     const loginUrl = buildPublicAppUrl(request, "/login");
     loginUrl.searchParams.set("error", "oauth_not_configured");
     return NextResponse.redirect(loginUrl);
@@ -34,15 +45,6 @@ export async function GET(request: NextRequest) {
     rememberMe,
   });
 
-  const cookieStore = await cookies();
-  cookieStore.set(OAUTH_PKCE_COOKIE_NAME, sealedState, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 600,
-  });
-
   const authorizeUrl = new URL(`${config.cognitoDomain}/oauth2/authorize`);
   authorizeUrl.searchParams.set("response_type", "code");
   authorizeUrl.searchParams.set("client_id", config.clientId);
@@ -53,5 +55,23 @@ export async function GET(request: NextRequest) {
   authorizeUrl.searchParams.set("code_challenge", codeChallenge);
   authorizeUrl.searchParams.set("code_challenge_method", "S256");
 
-  return NextResponse.redirect(authorizeUrl.toString());
+  // Set PKCE cookie DIRECTLY on the 307 redirect response
+  const response = NextResponse.redirect(authorizeUrl.toString());
+  const pkceAttrs = getAuthCookieAttributes(600);
+  response.cookies.set(OAUTH_PKCE_COOKIE_NAME, sealedState, pkceAttrs);
+
+  logAuthDiagnostic({
+    event: "oauth_google_redirect_started",
+    runtime: "node",
+    cookieName: OAUTH_PKCE_COOKIE_NAME,
+    cookiePresent: true,
+    cookieValueBytes: utf8ByteLength(sealedState),
+    headerEstimateBytes: estimateSetCookieHeaderBytes(
+      OAUTH_PKCE_COOKIE_NAME,
+      sealedState,
+      { secure: pkceAttrs.secure, maxAgeSeconds: 600 }
+    ),
+  });
+
+  return response;
 }

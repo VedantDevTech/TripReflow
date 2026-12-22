@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { refreshCognitoTokens } from "@/lib/auth/cognito";
+import { logAuthDiagnostic } from "@/lib/auth/diagnostics";
 import {
   CSRF_COOKIE_NAME,
-  clearServerSessionCookie,
+  applySessionCookieToResponse,
+  clearSessionCookiesOnResponse,
+  createServerSession,
   getServerSession,
-  setServerSessionCookie,
   toPublicUserSession,
   verifyCognitoIdToken,
 } from "@/lib/auth/session";
+import { revokeSessionTokens } from "@/lib/auth/token-vault";
 import { verifyMutatingRequestSecurity } from "@/lib/auth/security";
 
 export async function GET() {
@@ -31,8 +34,8 @@ export async function GET() {
 }
 
 /**
- * POST /api/auth/session — refreshes the encrypted HTTP-only session cookie
- * using the server-held Cognito refresh token (never exposed to browser JS).
+ * POST /api/auth/session — refreshes the compact encrypted HTTP-only session cookie
+ * using the server-vaulted Cognito refresh token (never exposed to browser JS or cookies).
  */
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -64,7 +67,8 @@ export async function POST(request: Request) {
     });
     const verified = await verifyCognitoIdToken(refreshed.idToken);
 
-    await setServerSessionCookie({
+    const createdSession = await createServerSession({
+      sid: session.sid,
       sub: verified.sub,
       cognitoUsername: verified.cognitoUsername || session.cognitoUsername,
       email: verified.email || session.email,
@@ -76,21 +80,46 @@ export async function POST(request: Request) {
       refreshToken: session.refreshToken,
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
       user: {
         sub: verified.sub,
         email: verified.email || session.email,
-        name: verified.name || session.name,
+        name: session.name || verified.name,
         emailVerified: verified.emailVerified,
         onboardingCompleted: session.onboardingCompleted,
       },
     });
+    applySessionCookieToResponse(response, createdSession);
+
+    logAuthDiagnostic({
+      event: "session_refreshed",
+      runtime: "node",
+      cookieName: "tripreflow_session",
+      cookiePresent: true,
+      cookieValueBytes: createdSession.cookieValueBytes,
+      headerEstimateBytes: createdSession.headerEstimateBytes,
+      storageBackend: createdSession.storageBackend,
+      tokenVaultStored: createdSession.tokenVaultStored,
+    });
+
+    return response;
   } catch {
-    await clearServerSessionCookie();
-    return NextResponse.json(
-      { code: "SESSION_EXPIRED", message: "Your session has expired. Please sign in again." },
+    if (session.sid) {
+      await revokeSessionTokens({
+        sid: session.sid,
+        ownerSub: session.sub,
+        expiresAtEpochSeconds: session.expiresAtEpochSeconds,
+      });
+    }
+    const response = NextResponse.json(
+      {
+        code: "SESSION_EXPIRED",
+        message: "Your session has expired. Please sign in again.",
+      },
       { status: 401 }
     );
+    clearSessionCookiesOnResponse(response);
+    return response;
   }
 }
