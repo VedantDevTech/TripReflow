@@ -13,7 +13,8 @@
   - `11d7c87` — Updated Phase 1 progress and audit ledgers
   - **HeiGIT OpenRouteService Milestone (`f8aef8c`):** Replaced deprecated `api.openrouteservice.org` with `https://api.heigit.org/openrouteservice/v2/directions` POST GeoJSON, bounded ORS error `2010` radius retries (`350 → 750 → 1500 m`), separate verified public `passengerAccess` pickup/drop-off coordinates, explicit `> 350 m` snap-offset confirmation gate, Leaflet road-polyline rendering strictly for walking/driving legs, road-transfer integration into routing & recovery, and `9` regression tests (`tests/road-routing-ors.test.ts`)
   - **RailKit Indian Railway Data Integration (`e4140f3`):** Implemented verified `GET /api/v1/trains/between/{fromStnCode}/{toStnCode}?date=DD-MM-YYYY` adapter (`src/lib/providers/railkit-rail.ts`), atomic DynamoDB monthly quota enforcement (`src/lib/providers/railkit-quota.ts`, `RAIL_PROVIDER_MONTHLY_LIMIT=50`), 24h persistent schedule cache, in-flight request deduplication, build/test live-call guards, 11 honestly disabled unverified endpoint stubs, authenticated-only `/api/rail/trains` route, explicit user-triggered **Check Live Rail Schedule** control in `PlanJourneyWorkspace`, exact `running_days` Mon–Sun bitmask & overnight rollover validation, alternative terminal transfer display (no silent substitution), and `6` mocked regression tests (`tests/railkit-provider.test.ts`)
-  - **SerpApi Google Flights Integration (current):** Implemented verified `GET https://serpapi.com/search.json` (`engine=google_flights`) adapter (`src/lib/providers/serpapi-flights.ts`), separate atomic DynamoDB monthly quota partition (`PROVIDER#SERPAPI_FLIGHTS`, `src/lib/providers/serpapi-flight-quota.ts`, `FLIGHT_PROVIDER_MONTHLY_LIMIT=250`, `FLIGHT_PROVIDER_EXTERNAL_USED_OFFSET`), passenger/date/route/class-aware 6h caching, conservative `FLIGHT_PROVIDER_DISABLED=true` default, strict `api_key` query-string redaction, `best_flights`/`other_flights` normalization & deduplication, airport-change & overnight detection (caught & fixed `diffCalendarDaysISO` arg order), door-to-door multimodal connector/buffer engine (`src/features/routing/flight-multimodal.ts`), recovery integration, protected `/api/flights/search` route, upgraded flight UI cards in `PlanJourneyWorkspace`, and `5` mocked regression tests (`tests/serpapi-flights.test.ts`)
+  - **SerpApi Google Flights Integration (`a2a08c2`):** Implemented verified `GET https://serpapi.com/search.json` adapter, separate atomic DynamoDB quota (`PROVIDER#SERPAPI_FLIGHTS`, `250/mo` + external offset), 6h cache, `api_key` redaction, door-to-door multimodal buffers, recovery integration, `/api/flights/search`, upgraded flight UI cards, and `5` mocked tests (`tests/serpapi-flights.test.ts`)
+  - **FlightAPI Real-Time Flight Tracking Integration (current):** Implemented replaceable `FlightTrackingProviderAdapter` + verified `GET https://api.flightapi.io/airline/{API_KEY}` adapter (`src/lib/providers/flightapi-tracking.ts`) with key-based (not fixed-index) JSON array parsing, separate atomic DynamoDB trial credit store (`PROVIDER#FLIGHTAPI_TRACKING`, `30`-credit cap, hard trial-expiry guard `2026-12-29`), 10m caching, path-key redaction, strict gate-departure vs. takeoff separation, connection-risk recalculation (`src/features/recovery/flight-connection-risk.ts`), protected `/api/flights/track`, reusable `FlightTrackerPanel` inside `LiveJourneyView` (with manual delay fallback), and `5` mocked regression tests (`tests/flightapi-tracking.test.ts`)
 - **Audit Scope:** Production Data Persistence, Lifecycle CRUD, Security/Sanitization, Routing Rank Quality, UI/UX Polish, Local vs. AWS Verification & API Readiness
 
 ---
@@ -237,15 +238,24 @@ To transition the remaining cloud persistence, AI, and live transit modules from
 |---|---|---|
 | **TypeScript (`strict`)** | `npm run typecheck` | **PASS** (`0` errors) |
 | **ESLint (`src` & `tests`)** | `npm run lint` | **PASS** (`0` errors, `0` warnings) |
-| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `104 / 104` tests across `20` test suites** |
+| **Automated Unit & Regression Suite** | `npm run test` (`vitest v5.1.2`) | **PASS — `109 / 109` tests across `21` test suites** |
 | **Dependency Security Audit** | `npm audit` & `npm audit --omit=dev` | **PASS — `0` vulnerabilities** |
-| **Production Build** | `npm run build` (`next build`) | **PASS — `53/53` routes compiled cleanly (`Middleware 35.9 kB`)** |
+| **Production Build** | `npm run build` (`next build`) | **PASS — `54/54` routes compiled cleanly (`Middleware 35.9 kB`)** |
 | **Live Production Read-Only Probe** | `https://tripreflow.vedantai.me` | **PASS:** `/` -> `200 OK`, `/demo` -> `200 OK`, `/api/health` -> `200 OK` (`operational`), `/api/weather` -> `200 OK` (live Open-Meteo) |
 
 ---
 
 ## 8. Remaining Incomplete Functionality & Cloud Configuration
 
+- **Exact EC2 Environment Configuration for FlightAPI Tracking (do NOT commit real keys):**
+  - `FLIGHT_TRACKING_API_BASE_URL=https://api.flightapi.io/airline`
+  - `FLIGHT_TRACKING_API_KEY=<server-only FlightAPI key>`
+  - `FLIGHT_TRACKING_DISABLED=true` *(manual refresh only; keep disabled until ready)*
+  - `FLIGHT_TRACKING_CREDIT_LIMIT=30`
+  - `FLIGHT_TRACKING_EXTERNAL_USED_OFFSET=0` *(increment to account for external probes)*
+  - `FLIGHT_TRACKING_TRIAL_END=2026-12-29` *(auto-blocks upstream calls after expiry unless reconfigured)*
+  - Separate DynamoDB partition: `PK = PROVIDER#FLIGHTAPI_TRACKING`, `SK = TRIAL_QUOTA`.
+  - *Limitations:* 30-credit trial ends `2026-12-29`; no live aircraft GPS map coordinates, no background polling, and no automatic ticket cancellation/rebooking.
 - **Exact EC2 Environment Configuration for SerpApi Google Flights (do NOT commit real keys):**
   - `FLIGHT_PROVIDER_API_BASE_URL=https://serpapi.com/search.json`
   - `FLIGHT_PROVIDER_API_KEY=<server-only SerpApi key>`

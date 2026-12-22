@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { buildPuneMumbaiDelhiCorridorMap } from "@/components/maps/corridor-presets";
 import { JourneyGeoMap } from "@/components/maps/journey-geo-map";
+import { FlightTrackerPanel } from "@/components/dashboard/flight-tracker-panel";
 import { DIGITAL_TWIN_SCENARIOS } from "@/data/demo/digital-twin";
 import type { WorkspaceSectionId } from "@/config/dashboard-nav";
 import type { SavedJourneyRecord } from "@/types/account";
@@ -323,6 +324,9 @@ export function LiveJourneyView({
           </p>
         </div>
       </div>
+
+      {/* Real-Time Flight Status & Connection Impact (FlightAPI — manual refresh, 30-credit trial) */}
+      <FlightTrackerPanel mode={mode} compact />
 
       {/* Synchronized Map + Timeline */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

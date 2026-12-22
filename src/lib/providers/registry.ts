@@ -15,6 +15,10 @@ import {
   getFlightProviderConfigSummary,
   searchSerpApiFlights,
 } from "@/lib/providers/serpapi-flights";
+import {
+  getFlightTrackingConfigSummary,
+  trackFlightWithFlightApi,
+} from "@/lib/providers/flightapi-tracking";
 import { fetchRoadOrWalkingGeometry } from "@/lib/providers/road-routing";
 import type {
   AuthorizationRequirement,
@@ -254,7 +258,7 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
     async getSchedules() {
       return guardCapability<StandardizedScheduleStop[]>("getSchedules");
     },
-    async getRunningStatus() {
+    async getRunningStatus(serviceCode, dateISO) {
       if (domain === "indian_railways") {
         return unavailable<StandardizedRunningStatus>(
           providerId,
@@ -262,6 +266,64 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
           "Live running status requires verified RailKit live_tracking / live_tracking_v2 endpoint documentation and credentials.",
           requiredEnvVars
         );
+      }
+      if (domain === "flights") {
+        const match = /^([A-Z0-9]{2,3})\s*([0-9]{1,4}[A-Z]?)$/i.exec(
+          serviceCode.trim()
+        );
+        if (!match) {
+          return unavailable<StandardizedRunningStatus>(
+            providerId,
+            "getRunningStatus",
+            "Provide flight code as '<CARRIER> <NUMBER>' (e.g. '6E 107') for FlightAPI tracking.",
+            ["FLIGHT_TRACKING_API_BASE_URL", "FLIGHT_TRACKING_API_KEY"]
+          );
+        }
+        const cfg = getFlightTrackingConfigSummary();
+        if (!cfg.configured || cfg.disabled || cfg.trialExpired) {
+          return unavailable<StandardizedRunningStatus>(
+            providerId,
+            "getRunningStatus",
+            cfg.trialExpired
+              ? `FlightAPI trial expired on ${cfg.trialEndDateISO}.`
+              : "Live FlightAPI tracking is disabled or unconfigured.",
+            ["FLIGHT_TRACKING_API_BASE_URL", "FLIGHT_TRACKING_API_KEY"]
+          );
+        }
+        const res = await trackFlightWithFlightApi({
+          carrierCode: match[1]!,
+          flightNumber: match[2]!,
+          dateInput: dateISO,
+          departureAirportCode: "PNQ",
+        });
+        if (!res.ok || !res.flight) {
+          return unavailable<StandardizedRunningStatus>(
+            providerId,
+            "getRunningStatus",
+            res.errorMessage ?? "Live flight tracking unavailable.",
+            ["FLIGHT_TRACKING_API_BASE_URL", "FLIGHT_TRACKING_API_KEY"]
+          );
+        }
+        return {
+          status: "ok",
+          providerId: "flightapi-io",
+          sourceLabel: res.provenance.source,
+          isLive: res.cacheStatus === "live",
+          fetchedAtISO: res.flight.lastUpdatedISO,
+          provenance: res.provenance,
+          data: {
+            serviceCode: res.flight.fullFlightCode,
+            originDateISO: dateISO,
+            reportedDelayMinutes: res.flight.arrivalDelayMinutes ?? 0,
+            lastReportedStationCode:
+              res.flight.arrival.airportCode ??
+              res.flight.departure.airportCode ??
+              "",
+            observedAtISO: res.flight.lastUpdatedISO,
+            freshness: res.cacheStatus === "live" ? "live" : "recent",
+            isProviderConfirmedGps: false,
+          },
+        };
       }
       return guardCapability<StandardizedRunningStatus>("getRunningStatus");
     },
