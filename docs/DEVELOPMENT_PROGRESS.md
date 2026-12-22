@@ -5,7 +5,7 @@
 **Active Feature Branch:** `development/production-completion` *(Phase 1 Production Persistence, Full CRUD & UX Completion — `main` & live EC2 untouched)*  
 **Official Production Domain:** `https://tripreflow.vedantai.me` *(LIVE & OPERATIONAL on AWS EC2 `t3.small` — Ubuntu, Nginx, PM2, HTTPS, Cognito Google OAuth, DynamoDB `storageMode: "dynamodb"`)*  
 **Official Guest Demo URL:** `https://tripreflow.vedantai.me/demo`  
-**Last Updated:** 2026-12-22 (IST — Phase 1 Production Persistence + HeiGIT OpenRouteService POST GeoJSON, ORS 2010 Bounded Retries, Passenger-Access Points & `93/93` Tests)
+**Last Updated:** 2026-12-22 (IST — Phase 1 Production Persistence + HeiGIT ORS + RailKit Indian Railways Adapter, Atomic Quota & `99/99` Tests)
 
 This living engineering report is updated on every meaningful push and audited against actual source code. Status tags strictly distinguish:
 `Completed` • `In progress` • `Planned` • `Simulated` • `Requires external API` • `Tested`
@@ -120,7 +120,7 @@ This living engineering report is updated on every meaningful push and audited a
 | **Road Routing (`/api/road-route`)** | **HeiGIT ORS POST GeoJSON (`ROAD_ROUTING_API_KEY`) + OSRM Fallback** | Current `api.heigit.org/openrouteservice/v2/directions`, ORS 2010 bounded retries (`350–1500m`), public `passengerAccess` points, `>350m` snap confirmation gate, driving/walking only |
 | **Amazon Cognito & Google OAuth 2.0** | **LIVE OPERATIONAL IN PRODUCTION** | `S256` PKCE, compact opaque `tripreflow_session` cookie (`377–396 B`), vaulted tokens |
 | **Amazon DynamoDB (`PAY_PER_REQUEST`) + IAM Profile** | **LIVE OPERATIONAL IN PRODUCTION** | Verified `{"configured": true, "storageMode": "dynamodb"}` on `/api/account/profile` |
-| **Rail / Bus / Metro / Flight / Mobility / Traffic APIs** | Adapters `Completed` • `Requires external API` | Documented across all 12 domains in `docs/API_REQUIREMENTS.md` |
+| **Indian Railways (`RailKit RapidAPI`, `/api/rail/trains`)** | **Verified Schedule Adapter + Atomic 50/mo DynamoDB Quota** | Only `trains_between` enabled (`GET /api/v1/trains/between/{from}/{to}?date=DD-MM-YYYY`); 11 unverified endpoints disabled; auth + explicit user trigger required; 24h cache |
 | **Amazon Bedrock, S3/OCR & SNS/EventBridge** | `Requires external API` | Post-Phase 1 roadmap |
 
 ---
@@ -156,7 +156,8 @@ This living engineering report is updated on every meaningful push and audited a
 ## 12. Unit & Integration Test Results
 
 - **Command:** `npm run test` (`vitest run`)
-- **Result:** **PASS — `18` test files passed, `93/93` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+- **Result:** **PASS — `19` test files passed, `99/99` deterministic unit/regression/integration tests passed (`0` failures); `npm audit` & `npm audit --omit=dev` report `0` vulnerabilities.**
+  - `tests/railkit-provider.test.ts` (`6` passed — Pune↔CSMT, exact station vs. alternative Mumbai terminals, overnight rollover, `running_days` bitmask & intermediate boarding, invalid codes, empty payload, HTTP `403`/`429`/`504`/timeout, atomic concurrent quota & deduplication, missing/disabled creds, 11 disabled stubs, `/api/rail/trains` auth guard & secret hygiene)
   - `tests/road-routing-ors.test.ts` (`9` passed — HeiGIT endpoint upgrade, rail/metro/flight exclusion, POST GeoJSON parsing, airport passenger-access separation, ORS 2010 bounded retries + snap confirmation gate, exhausted 2010 handling, HTTP 429/403/500 & secret hygiene, transfer/recovery integration, `/api/road-route` mode guard)
   - `tests/phase1-production-persistence.test.ts` (`2` passed — Full journey CRUD, duplicate segments, cascade delete, 2-user isolation, favourites, search history delete/clear-all, expense edit across dates, notification mark-read, internal key sanitization, guest separation, DB error classification)
   - `tests/p0-oauth-cookie-loop-regression.test.ts` (`2` passed — `9,255 B` raw tokens vaulted server-side, `377 B` val / `396 B` `name=value` cookie, expiry & secret-hygiene diagnostics)
@@ -181,7 +182,7 @@ This living engineering report is updated on every meaningful push and audited a
 ## 13. Production Build & Production Server Results
 
 - **Command:** `npm run build` (`next build`)
-- **Result:** **PASS — `51/51` routes compiled cleanly (`Middleware 35.9 kB`).** Zero TypeScript, ESLint, or SSR/hydration build errors.
+- **Result:** **PASS — `52/52` routes compiled cleanly (`Middleware 35.9 kB`).** Zero TypeScript, ESLint, or SSR/hydration build errors.
 
 ---
 

@@ -13,6 +13,7 @@ import {
   Loader2,
   MapPin,
   Star,
+  TrainFront,
   Trash2,
   X,
 } from "lucide-react";
@@ -40,10 +41,12 @@ import type {
   SavedJourneyRecord,
 } from "@/types/account";
 import type {
+  CandidateRoute,
   EvaluatedCandidateRoute,
   SearchModeFilter,
   TravelPreference,
 } from "@/types/journey";
+import type { RailKitSearchResult } from "@/lib/providers/railkit-rail";
 import { cn, formatDurationMinutes, formatINR } from "@/lib/utils";
 
 interface PlanJourneyWorkspaceProps {
@@ -83,6 +86,15 @@ export function PlanJourneyWorkspace({
   const [savedRouteKeys, setSavedRouteKeys] = React.useState<Set<string>>(
     () => new Set()
   );
+  // Explicit user-triggered RailKit live schedule state (authenticated only — never runs in guest demo or autocomplete)
+  const [railKitLoading, setRailKitLoading] = React.useState(false);
+  const [railKitQuotaText, setRailKitQuotaText] = React.useState<string | null>(null);
+  const [railKitConfigured, setRailKitConfigured] = React.useState<boolean | null>(null);
+  const [railKitResult, setRailKitResult] =
+    React.useState<RailKitSearchResult | null>(null);
+  const [liveRailRoutes, setLiveRailRoutes] = React.useState<CandidateRoute[]>(
+    []
+  );
   const [notice, setNotice] = React.useState<{
     tone: "success" | "info" | "error";
     text: string;
@@ -112,7 +124,7 @@ export function PlanJourneyWorkspace({
     () =>
       searchAndRankDemoRoutes({
         stations: DEMO_STATIONS,
-        catalog: DEMO_SEARCH_ROUTES,
+        catalog: [...liveRailRoutes, ...DEMO_SEARCH_ROUTES],
         fromInput,
         toInput,
         modeFilter,
@@ -130,6 +142,7 @@ export function PlanJourneyWorkspace({
         enableGraphDiscovery: true,
       }),
     [
+      liveRailRoutes,
       fromInput,
       toInput,
       modeFilter,
@@ -143,6 +156,99 @@ export function PlanJourneyWorkspace({
       defaultBudgetINR,
     ]
   );
+
+  // Load non-sensitive RailKit readiness & monthly quota snapshot (0 external API calls!)
+  React.useEffect(() => {
+    if (mode !== "authenticated") return;
+    let cancelled = false;
+    fetch("/api/rail/trains?status=true", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            config?: { configured?: boolean; disabled?: boolean };
+            quota?: { usedCount?: number; monthlyLimit?: number; remainingCount?: number };
+          } | null
+        ) => {
+          if (cancelled || !data) return;
+          setRailKitConfigured(
+            Boolean(data.config?.configured && !data.config?.disabled)
+          );
+          if (data.quota) {
+            setRailKitQuotaText(
+              `${data.quota.usedCount ?? 0}/${data.quota.monthlyLimit ?? 50} used this month`
+            );
+          }
+        }
+      )
+      .catch(() => {
+        // Ignore status check failures quietly
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
+
+  const handleFetchLiveRailKitSchedule = async () => {
+    if (mode !== "authenticated") return;
+    const fromCode = evaluation.originHub?.category !== "city"
+      ? evaluation.originHub?.code
+      : fromInput.trim().toUpperCase();
+    const toCode = evaluation.destinationHub?.category !== "city"
+      ? evaluation.destinationHub?.code
+      : toInput.trim().toUpperCase();
+
+    if (!fromCode || !toCode || !/^[A-Z]{2,5}$/.test(fromCode) || !/^[A-Z]{2,5}$/.test(toCode)) {
+      setNotice({
+        tone: "info",
+        text: "Select exact railway stations (2–5 letter codes like PUNE and CSMT) before checking live RailKit schedules.",
+      });
+      return;
+    }
+
+    setRailKitLoading(true);
+    setNotice(null);
+    try {
+      const qs = new URLSearchParams({
+        from: fromCode,
+        to: toCode,
+        date: departureDate,
+        trigger: "user",
+      });
+      const res = await fetch(`/api/rail/trains?${qs.toString()}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as RailKitSearchResult;
+      setRailKitResult(data);
+      if (data.quota) {
+        setRailKitQuotaText(
+          `${data.quota.usedCount}/${data.quota.monthlyLimit} used this month`
+        );
+      }
+      if (data.ok) {
+        setLiveRailRoutes(data.routes);
+        setNotice({
+          tone: "success",
+          text:
+            data.cacheStatus === "cached"
+              ? `Loaded ${data.trains.length} cached RailKit schedule(s) (${data.excludedNonOperatingCount} excluded non-operating) • 0 quota used.`
+              : `Fetched ${data.trains.length} RailKit schedule(s) (${data.excludedNonOperatingCount} excluded non-operating) • Fares & live status not included on this endpoint.`,
+        });
+      } else {
+        setNotice({
+          tone: "error",
+          text: data.errorMessage ?? "Unable to fetch live RailKit schedule.",
+        });
+      }
+    } catch {
+      setNotice({
+        tone: "error",
+        text: "Network error while contacting the RailKit schedule endpoint.",
+      });
+    } finally {
+      setRailKitLoading(false);
+    }
+  };
 
   const activeRoute =
     evaluation.routes.find((r) => r.id === selectedRouteId) ??
@@ -532,8 +638,12 @@ export function PlanJourneyWorkspace({
         arrivalDeadlineISO:
           deadlineDate && deadlineTime ? `${deadlineDate} ${deadlineTime}` : undefined,
         optimizationPreference: preference,
-        dataSourceStatus: "simulated" as const,
-        dataFreshnessLabel: "Illustrative schedule dataset",
+        dataSourceStatus: route.id.startsWith("railkit-")
+          ? ("scheduled" as const)
+          : ("simulated" as const),
+        dataFreshnessLabel: route.id.startsWith("railkit-")
+          ? "RailKit provider schedule (fare & live status unverified)"
+          : "Illustrative schedule dataset",
         intermediateStops: route.intermediateHubs ?? [],
         idempotencyKey,
       };
@@ -978,6 +1088,78 @@ export function PlanJourneyWorkspace({
             />
           </div>
         </div>
+
+        {/* Explicit User-Triggered Live RailKit Schedule Lookup (Authenticated Only) */}
+        {mode === "authenticated" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs">
+            <div className="space-y-0.5 min-w-0">
+              <p className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                <TrainFront className="h-3.5 w-3.5 text-primary" />
+                Live Indian Railways Schedule (RailKit)
+                {railKitQuotaText && (
+                  <span className="rounded-md bg-background px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground border border-border">
+                    {railKitQuotaText}
+                  </span>
+                )}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Manual lookup only (no autocomplete or polling). Returns timetable schedule; fares, live delays &amp; seat availability are not fetched on this endpoint.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={railKitLoading || railKitConfigured === false}
+              onClick={handleFetchLiveRailKitSchedule}
+              className="shrink-0"
+            >
+              {railKitLoading ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  Fetching...
+                </>
+              ) : railKitConfigured === false ? (
+                "RailKit Not Configured"
+              ) : (
+                "Check Live Rail Schedule"
+              )}
+            </Button>
+          </div>
+        )}
+
+        {/* RailKit Data Provenance & Alternative Terminals (never silently substituted) */}
+        {railKitResult?.ok && (
+          <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-[11px] space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                Provider Schedule ({railKitResult.cacheStatus === "cached" ? "Cached 24h" : "Live"})
+              </span>
+              <span className="text-muted-foreground">
+                {railKitResult.fromStnCode} → {railKitResult.toStnCode} on {railKitResult.requestedDateISO} • {railKitResult.trains.length} operating train(s)
+              </span>
+              {railKitResult.excludedNonOperatingCount > 0 && (
+                <span className="text-muted-foreground">
+                  ({railKitResult.excludedNonOperatingCount} excluded non-operating weekday)
+                </span>
+              )}
+            </div>
+            {railKitResult.provenance.lastUpdatedISO && (
+              <p className="text-muted-foreground">
+                Updated: {new Date(railKitResult.provenance.lastUpdatedISO).toLocaleString()} • Fare &amp; seat availability unverified (schedule endpoint only).
+              </p>
+            )}
+            {railKitResult.alternativeTerminals.length > 0 && (
+              <p className="text-muted-foreground">
+                <strong>Alternative terminals (not substituted):</strong>{" "}
+                {railKitResult.alternativeTerminals
+                  .slice(0, 4)
+                  .map((t) => `${t.stationCode} (${t.note})`)
+                  .join(" • ")}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Presets & Recent Searches */}
         <div className="flex flex-wrap items-center gap-2 text-xs">

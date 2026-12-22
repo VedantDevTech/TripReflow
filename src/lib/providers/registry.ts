@@ -7,6 +7,10 @@ import {
   fetchOpenMeteoWeather,
   type WeatherForecastResponse,
 } from "@/lib/providers/open-meteo-weather";
+import {
+  getRailKitConfigSummary,
+  searchRailKitTrainsBetween,
+} from "@/lib/providers/railkit-rail";
 import { fetchRoadOrWalkingGeometry } from "@/lib/providers/road-routing";
 import type {
   AuthorizationRequirement,
@@ -163,7 +167,44 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
         data: filtered,
       };
     },
-    async searchTransportationServices() {
+    async searchTransportationServices(query) {
+      if (domain === "indian_railways") {
+        const res = await searchRailKitTrainsBetween({
+          fromStnCode: query.originCodeOrLatLon,
+          toStnCode: query.destinationCodeOrLatLon,
+          dateISO: query.departureDateISO,
+        });
+        if (!res.ok) {
+          return {
+            status: "unavailable",
+            providerId,
+            capability: "searchTransportationServices",
+            reason: res.errorMessage ?? "RailKit schedule lookup unavailable.",
+            requiredEnvVars,
+          };
+        }
+        const summaries: StandardizedServiceSummary[] = res.trains.map((t) => ({
+          serviceId: `${t.trainNumber}:${t.boardingStationCode}:${t.alightingStationCode}:${t.departureDateISO}`,
+          operatorName: `${t.trainName} (${t.trainType})`,
+          serviceCode: t.trainNumber,
+          mode: "indian_railways",
+          fromCode: t.boardingStationCode,
+          toCode: t.alightingStationCode,
+          scheduledDepartureISO: `${t.departureDateISO}T${t.departureTime24}:00+05:30`,
+          scheduledArrivalISO: `${t.arrivalDateISO}T${t.arrivalTime24}:00+05:30`,
+          durationMinutes: t.durationMinutes,
+        }));
+        return {
+          status: "ok",
+          providerId,
+          sourceLabel: res.provenance.source,
+          isLive: res.cacheStatus === "live",
+          fetchedAtISO:
+            res.provenance.lastUpdatedISO ?? new Date().toISOString(),
+          provenance: res.provenance,
+          data: summaries,
+        };
+      }
       return guardCapability<StandardizedServiceSummary[]>(
         "searchTransportationServices"
       );
@@ -172,6 +213,14 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
       return guardCapability<StandardizedScheduleStop[]>("getSchedules");
     },
     async getRunningStatus() {
+      if (domain === "indian_railways") {
+        return unavailable<StandardizedRunningStatus>(
+          providerId,
+          "getRunningStatus",
+          "Live running status requires verified RailKit live_tracking / live_tracking_v2 endpoint documentation and credentials.",
+          requiredEnvVars
+        );
+      }
       return guardCapability<StandardizedRunningStatus>("getRunningStatus");
     },
     async getFares() {
@@ -232,23 +281,23 @@ function createPendingAuthorizedTransitProvider<TDomain extends ProviderDomain>(
 export const indianRailwaysProvider: IndianRailwaysProvider =
   createPendingAuthorizedTransitProvider({
     domain: "indian_railways",
-    providerId: "indian-railways-authorized-adapter",
-    displayName: "Indian Railways Authorized Aggregator",
-    authorizationRequirement: "commercial_agreement",
+    providerId: "railkit-indian-railways-adapter",
+    displayName: "Indian Railways (RailKit RapidAPI Schedule Adapter)",
+    authorizationRequirement: "api_key_registration",
     requiredEnvVars: ["RAIL_PROVIDER_API_BASE_URL", "RAIL_PROVIDER_API_KEY"],
     locationCategoryFilter: ["railway_station", "interchange", "city"],
     capabilities: {
       searchLocations: true,
       searchTransportationServices: true,
-      getSchedules: true,
-      getRunningStatus: true,
-      getFares: true,
-      getAvailability: true,
+      getSchedules: false, // Pending verified train_info / station_timetable schemas
+      getRunningStatus: false, // Pending verified live_tracking / live_tracking_v2 schemas
+      getFares: false, // Pending verified fare_lookup schema
+      getAvailability: false, // Pending verified seat_availability schema
       getRouteGeometry: false,
-      getServiceDisruptions: true,
+      getServiceDisruptions: false, // Pending verified cancelled_trains / train_delays schemas
     },
     complianceNotes:
-      "Requires CRIS/IRCTC B2B partner authorization or licensed commercial rail status aggregator. Direct scraping of NTES/IRCTC is prohibited.",
+      "Verified endpoint: GET /api/v1/trains/between/{fromStnCode}/{toStnCode}?date=DD-MM-YYYY. Strict atomic DynamoDB monthly quota (default 50 req/month) + 24h caching. 11 additional endpoints remain disabled pending verified documentation. Confirm RapidAPI redistribution terms before public live access.",
   });
 
 export const suburbanTrainsProvider: SuburbanTrainsProvider =
@@ -621,5 +670,14 @@ export const ALL_DOMAIN_PROVIDERS: readonly BaseDomainProvider[] = [
 ] as const;
 
 export function listProviderDescriptors(): ProviderDescriptor[] {
-  return ALL_DOMAIN_PROVIDERS.map((p) => p.descriptor);
+  const railCfg = getRailKitConfigSummary();
+  return ALL_DOMAIN_PROVIDERS.map((p) => {
+    if (p.descriptor.domain === "indian_railways") {
+      return {
+        ...p.descriptor,
+        isLiveConfigured: railCfg.configured && !railCfg.disabled,
+      };
+    }
+    return p.descriptor;
+  });
 }
